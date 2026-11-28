@@ -2769,7 +2769,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             
                         notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag)
                         
-                        modulo_consumos.registrar_albaran_archivado(
+                        ok_cons = modulo_consumos.registrar_albaran_archivado(
                             fecha=fecha_registro,
                             proveedor=st.session_state.proveedor_ia,
                             centro=st.session_state.centro_destino,
@@ -2778,8 +2778,11 @@ if seccion_activa == "📡 Radar de Albaranes":
                             notas=notas_alb,
                             num_albaran=num_alb
                         )
+                        if not ok_cons:
+                            st.warning("⚠️ El stock se actualizó, pero no se pudo guardar el albarán en Registro_Albaranes_Compras.csv.")
                     except Exception as e_cons:
                         print(f"Error registrando compra en consumos: {e_cons}")
+                        st.warning(f"⚠️ No se pudo registrar la compra en Control de Consumos: {e_cons}")
 
                     # Eliminar de la cola de GitHub y sincronizar CSVs de forma síncrona y segura
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
