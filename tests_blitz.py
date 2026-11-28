@@ -327,6 +327,27 @@ def test_09_integridad_csvs(ns):
         float(r["Precio"])
 
 
+def test_10_consumos_semana_operativa_y_fechas():
+    import datetime
+    import modulo_consumos as mc
+
+    # Fechas sin '/' ni '-' no deben lanzar excepción en calcular_ciclo_operativo
+    ciclo_raro = mc.calcular_ciclo_operativo("27 nov 2026")
+    assert "id_semana" in ciclo_raro
+
+    # Filtrar exactamente por Mié-Dom de Sem3 (18/11 - 22/11) debe incluir los albaranes del martes 17/11
+    _, sems, _, _, _ = mc.cargar_datos_balance(
+        "📍 Blitz Juan de Borbón",
+        datetime.date(2026, 11, 18),
+        datetime.date(2026, 11, 22),
+    )
+    sem3 = next((s for s in sems if s["id_semana"] == "2026-M11-Sem3"), None)
+    assert sem3 is not None, "Falta 2026-M11-Sem3 al filtrar 18/11-22/11"
+    assert sem3["compras"] >= 1852.70, (
+        f"REGRESIÓN filtro Semana 3: compras={sem3['compras']} (faltan albaranes del lunes/martes)"
+    )
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -339,6 +360,7 @@ def main():
         ("07 Promoción 10+1 Cielo de Boca", lambda: test_07_promocion_cielo_de_boca(ns)),
         ("08 Modo borroso, edición manual y sin rotar", lambda: test_08_fotos_borrosas_sin_rotar_y_ui_dinamica(src, ns)),
         ("09 Integridad y no duplicidad de CSVs", lambda: test_09_integridad_csvs(ns)),
+        ("10 Filtro compras semana operativa (L-M incluidos)", lambda: test_10_consumos_semana_operativa_y_fechas()),
     ]
     fallos = []
     for nombre, fn in pruebas:
