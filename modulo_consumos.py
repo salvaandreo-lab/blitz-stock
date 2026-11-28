@@ -127,8 +127,15 @@ def calcular_ciclo_operativo(fecha_obj):
                     d, m, y = int(partes[0]), int(partes[1]), int(partes[2])
                     if y < 100: y += 2000
                 fecha_obj = datetime.date(y, m, d)
+            else:
+                fecha_obj = datetime.date.today()
         except Exception:
-            fecha_obj = datetime.date(2026, 10, 1)
+            fecha_obj = datetime.date.today()
+
+    if isinstance(fecha_obj, datetime.datetime):
+        fecha_obj = fecha_obj.date()
+    elif not isinstance(fecha_obj, datetime.date):
+        fecha_obj = datetime.date.today()
 
     # Lunes=0, Martes=1, Miércoles=2 ... Domingo=6
     # Si es Lunes o Martes, el albarán se preparó para la semana operativa que abre este Miércoles:
@@ -312,7 +319,8 @@ def cargar_datos_balance(centro_filtro, fecha_desde, fecha_hasta):
             reader = csv.DictReader(f)
             for r in reader:
                 f_obj = parsear_fecha_str(r.get("Fecha", ""))
-                if fecha_desde <= f_obj <= fecha_hasta:
+                ciclo_alb = calcular_ciclo_operativo(f_obj)
+                if (ciclo_alb["fecha_inicio_obj"] <= fecha_hasta and ciclo_alb["fecha_fin_obj"] >= fecha_desde) or (fecha_desde <= f_obj <= fecha_hasta):
                     c_norm = normalizar_nombre_centro(r.get("Centro", ""))
                     if es_global or c_norm == c_filtro_norm:
                         try:
