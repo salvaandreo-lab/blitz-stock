@@ -12,6 +12,62 @@ ARCHIVO_PEDIDOS = os.path.join(BASE_DIR, "Pedidos_Centros.json")
 ARCHIVO_EQUIVALENCIAS = os.path.join(BASE_DIR, "Equivalencias.csv")
 ARCHIVO_CATALOGO_PEDIDOS = os.path.join(BASE_DIR, "Catalogo_Pedidos.csv")
 
+# Orden exacto del listado en la app de Makro (para Telegram y resumen de Salva)
+ORDEN_MAKRO = [
+    "BAYETA PUNTO ROLLO",
+    "PAPEL ALUMINIO",
+    "SOBRASADA IBERICA 250 GRS",
+    "LAVAVAJILLAS MAQUINA 5 LITROS",
+    "LAVAVAJILLAS MANUAL 10 UND",
+    "PEPINILLO RODAJA 370GRS",
+    "CEBOLLA CARAMELIZADA 10 UND",
+    "ZANAHORIA RALLADA 3 UND",
+    "TOMATE CONFITADO 2 UND",
+    "AZUCAR GLASS",
+    "JALAPEÑOS EN RODAJAS",
+    "CEBOLLA CRISPY",
+    "SAL FINA 5KG",
+    "DESENGRASANTE PLANCHA",
+    "BAYETAS",
+    "ESTROPAJO SCOTCH BRITE",
+    "NANA´S",
+    "LEJIA",
+    "FREGONA 2 MOCHOS",
+    "BOLIGRAFOS",
+    "LIMPIA CRISTALES",
+    "BOLSAS BASURA",
+    "SACOS BASURA NEGRO 4 UND",
+    "ROLLO PAPEL COCINA 6 UND",
+    "PAPEL MANO",
+    "NATA LIQUIDA 1 LITRO",
+    "MANTEQUILLA BLOQUE 1 KG",
+    "PANKO",
+    "GUANTES NITRILO TALLA L",
+    "GUANTES NITRILO TALLA M",
+    "CUBIERTOS SET 50 UND",
+    "VASOS PLÁSTICO",
+    "SERVILLETAS",
+    "CHIPOTLE",
+    "MAYONESA BIBERON 770 ML",
+    "JALAPEÑO FRESCO",
+    "CEBOLLA MORADA",
+    "CEBOLLINO 125 GRS",
+    "REPOLLO FRESCO",
+    "GUACAMOLE",
+    "LECHUGA",
+]
+MAPA_ORDEN_MAKRO = {prod: idx for idx, prod in enumerate(ORDEN_MAKRO)}
+
+def clave_orden_producto_proveedor(proveedor, producto):
+    """Ordena los productos de Makro según su aparición en la app de Makro."""
+    prov_up = str(proveedor or "").strip().upper()
+    prod_up = str(producto or "").strip().upper()
+    if "MAKRO" in prov_up:
+        if prod_up in MAPA_ORDEN_MAKRO:
+            return (0, MAPA_ORDEN_MAKRO[prod_up], prod_up)
+        return (1, 9999, prod_up)
+    return (0, 0, prod_up)
+
 MAPA_CENTROS_CONFIG = {
     "ronda_sur": {
         "nombre": "Blitz Ronda Sur",
@@ -641,7 +697,11 @@ def render_interfaz_centro(centro_param):
                     resumen_telegram = []
                     for prov in sorted(items_por_prov.keys()):
                         resumen_telegram.append(f"\n🏢 *{prov.upper()}*")
-                        for it in items_por_prov[prov]:
+                        items_ordenados = sorted(
+                            items_por_prov[prov],
+                            key=lambda it: clave_orden_producto_proveedor(prov, it.get("producto", ""))
+                        )
+                        for it in items_ordenados:
                             resumen_telegram.append(f"  • *{it['cantidad']} {it['unidad']}* de {it['producto']}")
                         
                     items_txt = "\n".join(resumen_telegram) if resumen_telegram else "_(Sin productos de lista)_"
@@ -718,8 +778,13 @@ def render_panel_admin_pedidos():
                         except Exception:
                             df_items["proveedor"] = "Varios"
 
-                    # Ordenar por Proveedor y Producto
-                    df_items = df_items.sort_values(by=["proveedor", "producto"])
+                    # Ordenar por Proveedor y Producto (Makro sigue el orden exacto de su app)
+                    df_items["_prov_sort"] = df_items["proveedor"].astype(str).str.upper()
+                    df_items["_prod_sort"] = [
+                        clave_orden_producto_proveedor(p, prod)
+                        for p, prod in zip(df_items["proveedor"], df_items["producto"])
+                    ]
+                    df_items = df_items.sort_values(by=["_prov_sort", "_prod_sort"]).drop(columns=["_prov_sort", "_prod_sort"])
                     df_items_display = df_items[["proveedor", "producto", "unidad", "cantidad"]].copy()
                     df_items_display.columns = ["Proveedor", "Producto", "Unidad", "Cantidad Pedida"]
                     
