@@ -348,6 +348,22 @@ def test_10_consumos_semana_operativa_y_fechas():
     )
 
 
+def test_11_orden_makro_pedidos():
+    import py_compile
+    import gestion_pedidos_centros as gpc
+
+    py_compile.compile(os.path.join(BASE_DIR, "gestion_pedidos_centros.py"), doraise=True)
+    arts = gpc.obtener_articulos_maestros("ronda_sur")
+    makro = [a["nombre"] for a in arts if a.get("proveedor", "").upper() == "MAKRO"]
+    assert "JALAPEÑO FRESCO" in makro, "Falta JALAPEÑO FRESCO en Catalogo_Pedidos.csv"
+
+    makro_ord = sorted(makro, key=lambda p: gpc.clave_orden_producto_proveedor("MAKRO", p))
+    assert makro_ord[0] == "BAYETA PUNTO ROLLO", f"1º debe ser BAYETA PUNTO ROLLO: {makro_ord[:5]}"
+    assert makro_ord[1] == "PAPEL ALUMINIO", f"2º debe ser PAPEL ALUMINIO: {makro_ord[:5]}"
+    assert makro_ord[2] == "SOBRASADA IBERICA 250 GRS", f"3º debe ser SOBRASADA: {makro_ord[:5]}"
+    assert makro_ord.index("JALAPEÑO FRESCO") < makro_ord.index("CEBOLLA MORADA") < makro_ord.index("LECHUGA")
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -361,6 +377,7 @@ def main():
         ("08 Modo borroso, edición manual y sin rotar", lambda: test_08_fotos_borrosas_sin_rotar_y_ui_dinamica(src, ns)),
         ("09 Integridad y no duplicidad de CSVs", lambda: test_09_integridad_csvs(ns)),
         ("10 Filtro compras semana operativa (L-M incluidos)", lambda: test_10_consumos_semana_operativa_y_fechas()),
+        ("11 Orden Makro en Pedidos de Centros", lambda: test_11_orden_makro_pedidos()),
     ]
     fallos = []
     for nombre, fn in pruebas:
