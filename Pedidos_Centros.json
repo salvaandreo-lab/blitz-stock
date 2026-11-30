@@ -1,20 +1,212 @@
 {
   "ronda_sur": {
     "centro": "Blitz Ronda Sur",
-    "fecha": "26/11/2026 a las 12:39",
+    "fecha": "30/11/2026 a las 07:54",
     "recogida_aceite": "No",
-    "observaciones": "",
+    "observaciones": "2'5 cajas carne congelada.",
     "items": [
+      {
+        "producto": "BONIATO",
+        "unidad": "CAJAS",
+        "cantidad": 2,
+        "proveedor": "MORALES"
+      },
+      {
+        "producto": "PATATAS FRITAS",
+        "unidad": "CAJAS",
+        "cantidad": 8,
+        "proveedor": "MORALES"
+      },
+      {
+        "producto": "ALITAS POLLO TEX-MEX 2 BOLSAS",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "CROQUETAS JAMON 4 KG",
+        "unidad": "CAJAS",
+        "cantidad": 2,
+        "proveedor": "NICOLAS Y VALERO"
+      },
+      {
+        "producto": "NUGGETS POLLO",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
       {
         "producto": "TEQUEÑOS DE NUTELLA",
         "unidad": "BOLSAS",
-        "cantidad": 3,
+        "cantidad": 6,
         "proveedor": "MACANAO"
       },
       {
-        "producto": "BAYETA PUNTO ROLLO",
-        "unidad": "ROLLO",
+        "producto": "TEQUEÑOS DE QUESO",
+        "unidad": "BOLSAS",
+        "cantidad": 6,
+        "proveedor": "MACANAO"
+      },
+      {
+        "producto": "BACON DADOS 10 KG",
+        "unidad": "CAJAS",
+        "cantidad": 2,
+        "proveedor": "LUCAS CABALLERO"
+      },
+      {
+        "producto": "CARNE BURGUER 90 GRS (MARTES)",
+        "unidad": "CAJAS",
+        "cantidad": 3,
+        "proveedor": "PACO ROSA"
+      },
+      {
+        "producto": "CARNE BURGUER 90 GRS (VIERNES)",
+        "unidad": "CAJAS",
+        "cantidad": 6,
+        "proveedor": "PACO ROSA"
+      },
+      {
+        "producto": "CEBOLLA MORADA",
+        "unidad": "KG",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "LECHUGA",
+        "unidad": "BOLSAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "MAYONESA BIBERON 770 ML",
+        "unidad": "BOTELLAS",
+        "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "PAN POTATO ROLL 80 GRS 18 UNIDADES",
+        "unidad": "CAJAS",
+        "cantidad": 22,
+        "proveedor": "CIELO BOCA"
+      },
+      {
+        "producto": "SALSA BURGUER 6 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "LUCAS CABALLERO"
+      },
+      {
+        "producto": "SALSA RANCHERA 6 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "PEDRO DIAZ"
+      },
+      {
+        "producto": "TARTA QUESO CLASICA",
+        "unidad": "TARTAS",
+        "cantidad": 2,
+        "proveedor": "ANDRES MARMOL"
+      },
+      {
+        "producto": "TARTA QUESO LOTUS",
+        "unidad": "TARTAS",
+        "cantidad": 2,
+        "proveedor": "ANDRES MARMOL"
+      },
+      {
+        "producto": "TARTA QUESO PISTACHO",
+        "unidad": "TARTAS",
+        "cantidad": 1,
+        "proveedor": "ANDRES MARMOL"
+      },
+      {
+        "producto": "GUACAMOLE",
+        "unidad": "BOTE",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "NATA LIQUIDA 1 LITRO",
+        "unidad": "BOTELLAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "SOBRASADA IBERICA 250 GRS",
+        "unidad": "TARRINA",
+        "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "ACEITE FREIDORA",
+        "unidad": "GARRAFAS",
+        "cantidad": 2,
+        "proveedor": "MANZANO"
+      },
+      {
+        "producto": "AGUA 1´5 LITROS 6 UND",
+        "unidad": "PAQUETE",
+        "cantidad": 2,
+        "proveedor": "ESPUMOSOS"
+      },
+      {
+        "producto": "AGUA 500 ML 24 UND",
+        "unidad": "PAQUETE",
+        "cantidad": 6,
+        "proveedor": "ESPUMOSOS"
+      },
+      {
+        "producto": "COCA-COLA 2 LTRS 6 UND",
+        "unidad": "PAQUETE",
+        "cantidad": 1,
+        "proveedor": "ESPUMOSOS"
+      },
+      {
+        "producto": "CUBIERTOS SET 50 UND",
+        "unidad": "BOLSAS",
+        "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "JALAPEÑOS EN RODAJAS",
+        "unidad": "LATA",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "MAYONESA MONODOSIS 200 UND",
+        "unidad": "CAJAS",
+        "cantidad": 2,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "PANKO",
+        "unidad": "BOLSAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "TOMATE CONFITADO 2 UND",
+        "unidad": "BOTE",
         "cantidad": 4,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "GUANTES NITRILO TALLA L",
+        "unidad": "UNIDADES",
+        "cantidad": 3,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "PAPEL ALUMINIO",
+        "unidad": "ROLLOS",
+        "cantidad": 10,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "ROLLO PAPEL COCINA 6 UND",
+        "unidad": "PAQUETE",
+        "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
