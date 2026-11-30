@@ -361,6 +361,12 @@ def test_11_orden_makro_pedidos():
     assert makro_ord[0] == "BAYETA PUNTO ROLLO", f"1º debe ser BAYETA PUNTO ROLLO: {makro_ord[:5]}"
     assert makro_ord[1] == "PAPEL ALUMINIO", f"2º debe ser PAPEL ALUMINIO: {makro_ord[:5]}"
     assert makro_ord[2] == "SOBRASADA IBERICA 250 GRS", f"3º debe ser SOBRASADA: {makro_ord[:5]}"
+    assert (
+        makro_ord.index("LAVAVAJILLAS MANUAL 10 UND")
+        < makro_ord.index("BONIATO")
+        < makro_ord.index("PATATAS FRITAS")
+        < makro_ord.index("PEPINILLO RODAJA 370GRS")
+    )
     assert makro_ord.index("JALAPEÑO FRESCO") < makro_ord.index("CEBOLLA MORADA") < makro_ord.index("LECHUGA")
 
 
