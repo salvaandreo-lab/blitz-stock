@@ -525,6 +525,19 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     assert "gemini-flash-lite-latest" not in src
     assert "gemini-2.5-flash" not in src
 
+    # 9. Líneas tachadas / modificadas a mano: se extraen, piden confirmación y se excluyen de stock/compras
+    assert "REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO" in src
+    assert "Modificado albarán/tachado" in src
+    procesar = ns["procesar_articulos_albaran_ia"]
+    res_tach = procesar([
+        {"nombre": "MAYONESA", "cantidad": 2, "unidad": "CAJA", "precio_final": 12.30, "tachado": False, "motivo_tachado": ""},
+        {"nombre": "NUGGET POLLO SELECTO", "cantidad": 1, "unidad": "CAJA", "precio_final": 30.83, "tachado": True, "motivo_tachado": "Tachado E.P"},
+    ], "JOAQUÍN AYORA")
+    nug = next((a for a in res_tach if "NUGGET" in a["nombre"]), None)
+    may = next((a for a in res_tach if "MAYONESA" in a["nombre"]), None)
+    assert nug is not None and nug.get("tachado") is True and nug.get("ignorado") is True
+    assert may is not None and not may.get("ignorado", False)
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
