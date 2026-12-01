@@ -3,6 +3,7 @@ import time
 import json
 import csv
 import shutil
+import html
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -12,6 +13,7 @@ import functools
 print = functools.partial(print, flush=True)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+EXTENSIONES_ALBARAN = ('.png', '.jpg', '.jpeg', '.webp', '.pdf')
 
 MAPA_CENTROS = {
     "Entrada_Juan_Borbon": "Blitz Juan de Borbón",
@@ -36,30 +38,9 @@ def cargar_configuracion():
     return cfg
 
 def enviar_telegram(texto):
-    cfg = cargar_configuracion()
-    token = cfg.get("telegram_bot_token", "").strip()
-    chat_id = cfg.get("telegram_chat_id", "").strip()
-    if not token or not chat_id:
-        print("[Telegram] Token o Chat ID no configurados.")
-        return False
-        
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {
-        "chat_id": chat_id,
-        "text": texto,
-        "parse_mode": "HTML"
-    }
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     try:
-        req = urllib.request.Request(
-            url, 
-            data=data, 
-            headers={"Content-Type": "application/json; charset=utf-8"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            print("[Telegram] Mensaje enviado con éxito.")
-            return resp.status == 200
+        from sync_repo import enviar_telegram_seguro
+        return enviar_telegram_seguro(texto, parse_mode="HTML", timeout=5)
     except Exception as e:
         print(f"[Telegram] Error: {e}")
         return False
@@ -83,21 +64,32 @@ def procesar_nuevo_albaran(ruta_completa, notificar=True):
     _log_vigilante(f"Detectado {rel_path}")
     
     if notificar:
-        # 1. ENVIAR AVISO INMEDIATO A TELEGRAM (SIN ESPERAS, < 1 seg, formato HTML seguro y UTF-8)
-        mensaje = (
-            f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
-            f"📍 <b>Centro:</b> {centro}\n"
-            f"📄 <b>Archivo:</b> <code>{nom_archivo}</code>\n\n"
-            f"👀 <i>Foto subida desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>"
-        )
-        enviar_telegram(mensaje)
-        
-        # 2. Notificación local en Windows (no bloqueante)
+        # Evitar doble Telegram si Google Apps Script ya subió exactamente este archivo a GitHub
+        ya_en_nube = False
         try:
-            import threading
-            threading.Thread(target=lambda: toast("🍔 Blitz Stock", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
+            from sync_repo import existe_en_github
+            ya_en_nube = existe_en_github(rel_path)
         except Exception:
             pass
+        if not ya_en_nube:
+            # 1. ENVIAR AVISO INMEDIATO A TELEGRAM (HTML escapado y UTF-8)
+            mensaje = (
+                f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
+                f"📍 <b>Centro:</b> {html.escape(str(centro))}\n"
+                f"📄 <b>Archivo:</b> <code>{html.escape(str(nom_archivo))}</code>\n\n"
+                f"👀 <i>Albarán subido desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>"
+            )
+            enviar_telegram(mensaje)
+            
+            # 2. Notificación local en Windows (no bloqueante)
+            try:
+                import threading
+                threading.Thread(target=lambda: toast("🍔 Blitz Stock", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
+            except Exception:
+                pass
+        else:
+            _log_vigilante(f"Ya estaba en GitHub, se omite Telegram duplicado para {rel_path}")
+            return True
         
     # 3. Sincronizar de inmediato a GitHub para que aparezca en Streamlit Cloud
     try:
@@ -138,7 +130,7 @@ def sincronizar_pendientes_con_github():
             nom_carpeta = os.path.basename(carpeta)
             locales = [
                 f for f in sorted(os.listdir(carpeta))
-                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))
+                if f.lower().endswith(EXTENSIONES_ALBARAN)
                 and os.path.isfile(os.path.join(carpeta, f))
                 and os.path.getsize(os.path.join(carpeta, f)) > 0
             ]
@@ -217,7 +209,7 @@ def vigilar_carpetas():
     for carpeta in CARPETAS_ENTRADA:
         if os.path.exists(carpeta):
             for f in os.listdir(carpeta):
-                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                if f.lower().endswith(EXTENSIONES_ALBARAN):
                     archivos_conocidos.add(os.path.join(carpeta, f))
                     
     print(f"Estado inicial: {len(archivos_conocidos)} albaranes existentes monitorizados.")
@@ -245,7 +237,7 @@ def vigilar_carpetas():
         for carpeta in CARPETAS_ENTRADA:
             if os.path.exists(carpeta):
                 for f in os.listdir(carpeta):
-                    if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                    if f.lower().endswith(EXTENSIONES_ALBARAN):
                         ruta_p = os.path.join(carpeta, f)
                         try:
                             if os.path.isfile(ruta_p) and os.path.getsize(ruta_p) > 0:
