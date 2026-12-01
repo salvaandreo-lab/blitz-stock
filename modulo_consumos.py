@@ -7,6 +7,7 @@ Blitz Burger / Blitz Food S.L. - Versión 1 Original Restaurada
 import os
 import csv
 import json
+import calendar
 import datetime
 from datetime import timedelta
 try:
@@ -546,8 +547,13 @@ def render_modulo_consumos():
     # 1. ENCABEZADO CON SELECTOR DE FECHAS (ARRIBA DEL TODO PARA MÁXIMA COMODIDAD)
     st.markdown("### 📅 Período de Análisis (Filtro Desde / Hasta)")
     
+    _hoy_def = datetime.date.today()
     primer_dia_defecto = datetime.date(2026, 10, 1)
-    ultimo_dia_defecto = datetime.date(2026, 11, 30)
+    ultimo_dia_defecto = datetime.date(
+        _hoy_def.year,
+        _hoy_def.month,
+        calendar.monthrange(_hoy_def.year, _hoy_def.month)[1]
+    )
 
     col_f1, col_f2 = st.columns(2)
     with col_f1:
