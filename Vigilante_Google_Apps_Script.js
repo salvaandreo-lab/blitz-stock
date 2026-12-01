@@ -12,13 +12,24 @@
  * =========================================================================
  */
 
-const CONFIG = {
-  TELEGRAM_BOT_TOKEN: "9094467418:AAF_392aZ2KLYT9ZDxam_W3hnphsKXUFkLc",
-  TELEGRAM_CHAT_ID: "9177850452",
-  GITHUB_TOKEN: "ghp_" + "jQpQbpopJAvm18ZChSkktZKxe4xTdD1sgCMf",
-  GITHUB_REPO: "salvaandreo-lab/blitz-stock",
-  BRANCH: "main"
-};
+/**
+ * IMPORTANTE DE SEGURIDAD:
+ * Configura las credenciales en Google Apps Script -> Configuración del proyecto -> Propiedades de secuencia de comandos:
+ *   - TELEGRAM_BOT_TOKEN
+ *   - TELEGRAM_CHAT_ID
+ *   - GITHUB_TOKEN
+ * Nunca guardes tokens en texto plano dentro del código fuente.
+ */
+function obtenerConfig() {
+  const props = PropertiesService.getScriptProperties();
+  return {
+    TELEGRAM_BOT_TOKEN: props.getProperty("TELEGRAM_BOT_TOKEN") || "",
+    TELEGRAM_CHAT_ID: props.getProperty("TELEGRAM_CHAT_ID") || "",
+    GITHUB_TOKEN: props.getProperty("GITHUB_TOKEN") || "",
+    GITHUB_REPO: props.getProperty("GITHUB_REPO") || "salvaandreo-lab/blitz-stock",
+    BRANCH: props.getProperty("BRANCH") || "main"
+  };
+}
 
 const CENTROS = {
   "Entrada_Juan_Borbon": "Blitz Juan de Borbón",
@@ -29,6 +40,11 @@ const CENTROS = {
 };
 
 function vigilarAlbaranes() {
+  const CONFIG = obtenerConfig();
+  if (!CONFIG.GITHUB_TOKEN) {
+    Logger.log("Falta GITHUB_TOKEN en Propiedades del Script de Apps Script.");
+    return;
+  }
   const props = PropertiesService.getScriptProperties();
   let processedIds = (props.getProperty("PROCESSED_FILE_IDS") || "").split(",").filter(Boolean);
 
@@ -46,9 +62,9 @@ function vigilarAlbaranes() {
         const fileId = file.getId();
         const fileName = file.getName();
         
-        // 1. Solo procesar imágenes
+        // 1. Procesar imágenes y PDFs
         const ext = fileName.toLowerCase();
-        if (!ext.endsWith(".jpg") && !ext.endsWith(".jpeg") && !ext.endsWith(".png") && !ext.endsWith(".webp")) {
+        if (!ext.endsWith(".jpg") && !ext.endsWith(".jpeg") && !ext.endsWith(".png") && !ext.endsWith(".webp") && !ext.endsWith(".pdf")) {
           continue;
         }
 
@@ -62,34 +78,35 @@ function vigilarAlbaranes() {
           continue;
         }
 
-        // 4. Resolver nombre único en GitHub (si el escáner guardó varias fotos en el mismo minuto con igual nombre)
-        let githubPath = `${folderName}/${fileName}`;
-        let nombreFinal = fileName;
-        if (comprobarExisteEnGithub(githubPath)) {
-          const dotIdx = fileName.lastIndexOf(".");
-          const sufijo = "_" + fileId.slice(-4);
-          nombreFinal = dotIdx > 0 ? fileName.slice(0, dotIdx) + sufijo + fileName.slice(dotIdx) : fileName + sufijo;
-          githubPath = `${folderName}/${nombreFinal}`;
+        // 4. Evitar duplicar avisos si el vigilante local ya subió el archivo exacto a GitHub
+        const originalPath = `${folderName}/${fileName}`;
+        if (comprobarExisteEnGithub(originalPath, CONFIG)) {
+          Logger.log(`Ya presente en GitHub (omitido para no duplicar Telegram): ${originalPath}`);
+          processedIds.push(fileId);
+          continue;
         }
 
-        const existeEnGithub = comprobarExisteEnGithub(githubPath);
-        if (!existeEnGithub) {
+        const lock = LockService.getScriptLock();
+        lock.waitLock(10000);
+        try {
+          let githubPath = originalPath;
+          let nombreFinal = fileName;
+          if (comprobarExisteEnGithub(githubPath, CONFIG)) {
+            processedIds.push(fileId);
+            continue;
+          }
+
           Logger.log(`Nuevo albarán detectado: ${nombreFinal} en ${centroNombre}`);
-          
-          // Enviar aviso a Telegram
-          enviarTelegram(centroNombre, nombreFinal);
-          
-          // Subir imagen a GitHub
-          const subido = subirAGithub(file, githubPath, `Nuevo albarán en ${centroNombre}: ${nombreFinal}`);
+          const subido = subirAGithub(file, githubPath, `Nuevo albarán en ${centroNombre}: ${nombreFinal}`, CONFIG);
           if (subido) {
+            enviarTelegram(centroNombre, nombreFinal, CONFIG);
             Logger.log(`Subido con éxito a GitHub: ${githubPath}`);
             processedIds.push(fileId);
           } else {
             Logger.log(`Reintentará en el próximo ciclo: ${githubPath}`);
           }
-        } else {
-          // Ya subido en una ejecución previa
-          processedIds.push(fileId);
+        } finally {
+          lock.releaseLock();
         }
       }
     }
@@ -102,7 +119,7 @@ function vigilarAlbaranes() {
   props.setProperty("PROCESSED_FILE_IDS", processedIds.join(","));
 }
 
-function comprobarExisteEnGithub(path) {
+function comprobarExisteEnGithub(path, CONFIG) {
   const cleanPath = path.split("/").map(encodeURIComponent).join("/");
   const url = `https://api.github.com/repos/${CONFIG.GITHUB_REPO}/contents/${cleanPath}`;
   const options = {
@@ -122,7 +139,7 @@ function comprobarExisteEnGithub(path) {
   }
 }
 
-function subirAGithub(file, path, commitMessage) {
+function subirAGithub(file, path, commitMessage, CONFIG) {
   const cleanPath = path.split("/").map(encodeURIComponent).join("/");
   const url = `https://api.github.com/repos/${CONFIG.GITHUB_REPO}/contents/${cleanPath}`;
   
@@ -157,13 +174,23 @@ function subirAGithub(file, path, commitMessage) {
   }
 }
 
-function enviarTelegram(centro, nombreArchivo) {
+function escapeHtml(text) {
+  return String(text || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function enviarTelegram(centro, nombreArchivo, CONFIG) {
+  if (!CONFIG || !CONFIG.TELEGRAM_BOT_TOKEN || !CONFIG.TELEGRAM_CHAT_ID) {
+    return false;
+  }
   const url = `https://api.telegram.org/bot${CONFIG.TELEGRAM_BOT_TOKEN}/sendMessage`;
   const texto = 
     `🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n` +
-    `📍 <b>Centro:</b> ${centro}\n` +
-    `📄 <b>Archivo:</b> <code>${nombreArchivo}</code>\n\n` +
-    `👀 <i>Foto subida desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>`;
+    `📍 <b>Centro:</b> ${escapeHtml(centro)}\n` +
+    `📄 <b>Archivo:</b> <code>${escapeHtml(nombreArchivo)}</code>\n\n` +
+    `👀 <i>Albarán subido desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>`;
 
   const payload = {
     chat_id: CONFIG.TELEGRAM_CHAT_ID,
