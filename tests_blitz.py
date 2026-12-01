@@ -393,7 +393,10 @@ def test_13_diciembre_y_persistencia_compras(src, ns):
     assert "datetime.date(2026, 11, 30)" not in mc_src, (
         "REGRESIÓN: ultimo_dia_defecto sigue anclado al 30/11/2026."
     )
-    assert "calendar.monthrange(" in mc_src
+    assert "rango_semana_actual(" in mc_src
+    assert mc.rango_semana_actual(datetime.date(2026, 12, 1)) == (datetime.date(2026, 11, 30), datetime.date(2026, 12, 6))
+    assert mc.rango_semana_actual(datetime.date(2026, 12, 6)) == (datetime.date(2026, 11, 30), datetime.date(2026, 12, 6))
+    assert mc.rango_semana_actual(datetime.date(2026, 12, 30)) == (datetime.date(2026, 12, 28), datetime.date(2027, 1, 3))
 
     # Ciclos operativos de diciembre 2026 y cruce de año
     c_dic1 = mc.calcular_ciclo_operativo("01/12/2026")
