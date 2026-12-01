@@ -31,7 +31,7 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Nunca modificar `chk_multi_` o `sel_pag2_` en `st.session_state` después de instanciar sus widgets (usar banderas previas `desmarcar_multi_` / `activar_multi_`).
 
 7. **Consumos, Ciclo Operativo y Pedidos del Local:**
-   - En `modulo_consumos.py`, mantener `ultimo_dia_defecto` dinámico al fin de mes actual (`calendar.monthrange`) y el filtro por ciclo operativo completo (incluyendo entregas de Lunes y Martes).
+   - En `modulo_consumos.py`, mantener `rango_semana_actual()` como rango por defecto (Lunes a Domingo de la semana actual en curso) y el filtro por ciclo operativo completo (incluyendo entregas de Lunes y Martes).
    - En `panel.py`, mantener el respaldo directo de escritura en `Registro_Albaranes_Compras.csv` y el aviso persistente `error_consumos_persistente`.
    - En `gestion_pedidos_centros.py`, mantener `ORDEN_MAKRO` para Telegram y el panel de administrador sin alterar el orden por zonas para los locales.
 
