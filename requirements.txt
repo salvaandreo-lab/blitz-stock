@@ -3,7 +3,9 @@ pandas>=2.0.0
 pillow>=10.0.0
 google-genai>=0.1.0
 openpyxl>=3.1.0
+xlrd>=2.0.1
+pymupdf>=1.24.0
 plotly>=5.18.0
 
 
-# Rebuild Streamlit Cloud: 2026-11-14 00:13
+# Rebuild Streamlit Cloud: 2026-12-01 16:45
