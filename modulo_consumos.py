@@ -584,6 +584,13 @@ def render_modulo_consumos():
     """
     render_html_seguro(header_html)
 
+    # Refrescar CSVs vivos desde GitHub (con caché corta) para no mostrar datos obsoletos en Cloud
+    try:
+        from sync_repo import descargar_csvs_maestros
+        descargar_csvs_maestros(["Registro_Albaranes_Compras.csv", "Registro_Ventas_Semanales.csv", "Registro_Ventas_Diarias.csv", "Config_Consumos.json"], ttl_segundos=20)
+    except Exception:
+        pass
+
     # 1. ENCABEZADO CON SELECTOR DE FECHAS (ARRIBA DEL TODO PARA MÁXIMA COMODIDAD)
     st.markdown("### 📅 Período de Análisis (Filtro Desde / Hasta)")
     
