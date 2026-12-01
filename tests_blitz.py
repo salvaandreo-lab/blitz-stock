@@ -445,6 +445,18 @@ def test_13_diciembre_y_persistencia_compras(src, ns):
             assert es_dup_vr is False and tipo_vr == "POSIBLE_DUPLICADO_AVISO", (
                 f"REGRESIÓN La Vaca Rosa: albarán distinto 1-005658 bloqueado indebidamente: {(es_dup_vr, tipo_vr, msg_vr)}"
             )
+            # Cualquier otro proveedor con nº distinto tampoco debe bloquearse
+            es_dup_gen, msg_gen, tipo_gen = verificar(
+                ruta_origen="",
+                proveedor="Morales",
+                num_albaran="MA-99999",
+                centro="Blitz Ronda Sur",
+                total_bi=128.50,
+                fecha_doc="01/12/2026",
+                pagina_actual=1,
+                total_paginas=1,
+            )
+            assert es_dup_gen is False, f"Albarán distinto MA-99999 bloqueado indebidamente: {(es_dup_gen, tipo_gen, msg_gen)}"
         finally:
             ns["ARCHIVO_COMPRAS_ALBARANES"] = orig_compras
     finally:
