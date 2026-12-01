@@ -1,0 +1,43 @@
+# Reglas Permanentes de Blitz_Stock (Memoria Anti-Regresiones)
+
+Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock` (tanto en ejecución local como en **Streamlit Cloud**). Cualquier agente o asistente debe respetar estas reglas antes de editar código o CSVs.
+
+## 1. Reglas Críticas que Nunca Deben Romperse
+
+1. **Persistencia en la Nube (`Equivalencias.csv` y CSVs):**
+   - La app se usa desde **Streamlit Cloud**, cuyo disco es efímero.
+   - Toda función que modifique `Equivalencias.csv` (`guardar_nueva_equivalencia`, `actualizar_precio_en_csv`, `confirmar_borrado_diccionario`, edición manual) **debe** llamar a `_sincronizar_equivalencias_nube()` / `sync_file("Equivalencias.csv")`.
+   - El archivado de albaranes debe sincronizar `Stock_Actual.csv`, `Historico_Precios.csv` y `Registro_Albaranes_Compras.csv` con `sync_file()`.
+
+2. **Bloques Protegidos en `panel.py`:**
+   - Prohibido modificar sin permiso explícito del usuario los bloques marcados como `[BLOQUE PROTEGIDO]`:
+     - Conversión de kilos a cajas/bolsas y precios homogéneos.
+     - Selección de variante por precio.
+
+3. **Albaranes Multipágina (Makro y Coca-Cola `1/2` y `2/2`):**
+   - Mantener en `prompt_estricto` la extracción de `pagina_actual` y `total_paginas` desde la esquina superior derecha.
+   - Mantener la opción multi-página en cola (`archivo_segunda_pagina`) y la compatibilidad en `notificaciones.py` (`arch.split("+")`).
+   - La página `2/2` de un albarán ya registrado en página `1/2` no debe bloquearse como falso duplicado.
+
+4. **Detector Anti-Duplicados (5 Niveles):**
+   - Mantener activas las 5 comprobaciones en `verificar_albaran_duplicado()`: huella MD5, `Registro_Albaranes_Compras.csv`, importe exacto, `Historico_Precios.csv` y `auditoria_completa_albaranes.json`.
+
+5. **Diccionario y UI de Vinculación:**
+   - En `buscar_equivalencia()`, mantener el emparejamiento por palabras clave (`paso 2e`) y las `palabras_criticas` (incluyendo `boniato`, `dulce`, `zero`) para evitar cruces erróneos.
+   - En los widgets dinámicos de vinculación (`Ref. Blitz`, `Unidad`, `Rendimiento`), mantener `maestro_final` / `ref_final` en el `key` del widget para que Streamlit refresque los valores al elegir otro producto.
+
+6. **Imágenes Borrosas y Preferencias de UI:**
+   - Mantener `preparar_imagen_ia()` con corrección EXIF automática y la casilla `chk_nitidez_` (sin añadir botón de rotar imagen, por petición expresa del usuario).
+   - Nunca modificar `chk_multi_` o `sel_pag2_` en `st.session_state` después de instanciar sus widgets (usar banderas previas `desmarcar_multi_` / `activar_multi_`).
+
+7. **Consumos, Ciclo Operativo y Pedidos del Local:**
+   - En `modulo_consumos.py`, mantener `ultimo_dia_defecto` dinámico al fin de mes actual (`calendar.monthrange`) y el filtro por ciclo operativo completo (incluyendo entregas de Lunes y Martes).
+   - En `panel.py`, mantener el respaldo directo de escritura en `Registro_Albaranes_Compras.csv` y el aviso persistente `error_consumos_persistente`.
+   - En `gestion_pedidos_centros.py`, mantener `ORDEN_MAKRO` para Telegram y el panel de administrador sin alterar el orden por zonas para los locales.
+
+## 2. Verificación Obligatoria Antes de Terminar
+
+Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
+1. Ejecuta `python tests_blitz.py` y asegúrate de que pasen **todas** las pruebas.
+2. Si has corregido un error nuevo, añade su prueba correspondiente a `tests_blitz.py` (en modo solo lectura) y documéntalo en esta lista.
+3. No sincronices a GitHub (`sync_repo.py`) si `tests_blitz.py` falla.
