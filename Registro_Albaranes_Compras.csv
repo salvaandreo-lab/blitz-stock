@@ -114,16 +114,16 @@ NOV-BAL-015,08/11/2026,Makro,Blitz Juan de Borbón,272.56,2026-M11-Sem1,,,Carga 
 NOV-BAL-018,08/11/2026,Nicolás Valero,Blitz Juan de Borbón,120.40,2026-M11-Sem1,,,Carga Balance Noviembre
 NOV-BAL-019,08/11/2026,Morales,Blitz Juan de Borbón,163.68,2026-M11-Sem1,,,Carga Balance Noviembre
 NOV-BAL-020,15/11/2026,Paco Rosa,Blitz Ronda Sur,333.53,2026-M11-Sem2,,,Carga Balance Noviembre
-ALB-261112160924,12/11/2026,Makro,Blitz Juan de Borbón,60.18,2026-M11-Sem2,Escaneado_ 20261112-1304-02.jpg,,Albarán escaneado de Makro
-ALB-261112161001,12/11/2026,Makro,Blitz Juan de Borbón,317.39,2026-M11-Sem2,Escaneado_ 20261112-1352-01.jpg,9-255722753,Albarán escaneado de Makro (Nº 9-255722753)
-ALB-261112161341,12/11/2026,Makro,Blitz Juan de Borbón,62.63,2026-M11-Sem2,Escaneado_ 20261112-1458-02.jpg,,Albarán escaneado de Makro
-ALB-261112161803,12/11/2026,Varios,Blitz Juan de Borbón,63.03,2026-M11-Sem2,Escaneado_ 20261112-1516-02.jpg,,Albarán escaneado de Varios
+ALB-261112160924,12/11/2026,Makro,Blitz Juan de Borbón,0.00,2026-M11-Sem2,Escaneado_ 20261112-1304-02.jpg,,Albarán escaneado de Makro [Cuadre Excel Nov: excluido de suma (orig 60.18)]
+ALB-261112161001,12/11/2026,Makro,Blitz Juan de Borbón,0.00,2026-M11-Sem2,Escaneado_ 20261112-1352-01.jpg,9-255722753,Albarán escaneado de Makro (Nº 9-255722753) [Cuadre Excel Nov: excluido de suma (orig 317.39)]
+ALB-261112161341,12/11/2026,Makro,Blitz Juan de Borbón,0.00,2026-M11-Sem2,Escaneado_ 20261112-1458-02.jpg,,Albarán escaneado de Makro [Cuadre Excel Nov: excluido de suma (orig 62.63)]
+ALB-261112161803,12/11/2026,Varios,Blitz Juan de Borbón,0.00,2026-M11-Sem2,Escaneado_ 20261112-1516-02.jpg,,Albarán escaneado de Varios [Cuadre Excel Nov: excluido de suma (orig 63.03)]
 ALB-HIST-0138,04/11/2026,Pedro Diaz,Blitz Juan de Borbón,48.80,2026-M11-Sem1,Escaneado_ 20261105-1405 (1).jpg,A26/48078,Albarán escaneado de Pedro Diaz (Nº A26/48078)
 ALB-HIST-0139,03/11/2026,Aceites Manzano,Blitz Juan de Borbón,119.25,2026-M11-Sem1,Escaneado_ 20261105-1405.jpg,14.832,Albarán escaneado de Aceites Manzano (Nº 14.832)
 ALB-HIST-0141,03/11/2026,Aceites Manzano,Blitz Ronda Sur,119.25,2026-M11-Sem1,Escaneado_20261105-1250.jpg,14.831,Albarán escaneado de Aceites Manzano (Nº 14.831)
-ALB-HIST-0144,06/11/2026,Coca-Cola,Blitz Ronda Sur,114.10,2026-M11-Sem1,Escaneado_20261106-1424.jpg,4538642480,Albarán escaneado de Coca-Cola (Nº 4538642480)
+ALB-HIST-0144,06/11/2026,Coca-Cola,Blitz Ronda Sur,113.11,2026-M11-Sem1,Escaneado_20261106-1424.jpg,4538642480,Albarán escaneado de Coca-Cola (Nº 4538642480) [Cuadre Excel Nov (orig 114.10)]
 ALB-HIST-0145,03/07/2023,Jasa / Joaquin Ayora,Blitz Juan de Borbón,184.33,2023-M07-Sem2,Escaneado_20261106-1819.jpg,ALV261100449,Albarán escaneado de Jasa / Joaquin Ayora (Nº ALV261100449)
-ALB-HIST-0146,10-11-2026,Lucas Caballero,Blitz Juan de Borbón,54.00,2026-M11-Sem2,Escaneado_ 20261111-1116.jpg,10350,Albarán escaneado de Lucas Caballero (Nº 10350)
+ALB-HIST-0146,10/11/2026,Lucas Caballero,Blitz Juan de Borbón,54.00,2026-M11-Sem2,Escaneado_ 20261111-1116.jpg,10350,Albarán escaneado de Lucas Caballero (Nº 10350)
 ALB-HIST-0147,10/11/2026,La Vaca Rosa,Blitz Juan de Borbón,333.53,2026-M11-Sem2,Escaneado_ 20261111-1121.jpg,007261,Albarán escaneado de La Vaca Rosa (Nº 007261)
 ALB-HIST-0148,10/11/2026,La Vaca Rosa,Blitz Juan de Borbón,448.54,2026-M11-Sem2,Escaneado_ 20261111-1122.jpg,1-005056,Albarán escaneado de La Vaca Rosa (Nº 1-005056)
 ALB-HIST-0149,10/11/2026,Jasa / Joaquin Ayora,Blitz Juan de Borbón,279.39,2026-M11-Sem2,Escaneado_ 20261111-1123.jpg,ALV261110474,Albarán escaneado de Jasa / Joaquin Ayora (Nº ALV261110474)
@@ -136,47 +136,68 @@ ALB-HIST-0158,10/11/2026,Macanao,Blitz Ronda Sur,224.40,2026-M11-Sem2,Escaneado_
 ALB-HIST-0159,03/11/2026,Cielo de Boca,Blitz Ronda Sur,354.00,2026-M11-Sem1,Escaneado_20261106-1820.jpg,A26/24180,Albarán escaneado de Cielo de Boca (Nº A26/24180)
 ALB-HIST-0160,09/11/2026,Riscales Alimentación S.L.,Blitz Ronda Sur,98.23,2026-M11-Sem2,Escaneado_20261111-1122.jpg,NE26024559,Albarán escaneado de Riscales Alimentación S.L. (Nº NE26024559)
 ALB-HIST-0161,30/10/2026,La Vaca Rosa,Blitz Juan de Borbón,451.99,2026-M10-Sem5,Escaneado_20261106-1820 (1).jpg,006986,Albarán escaneado de La Vaca Rosa (Nº 006986)
-ALB-HIST-0162,09-11-2026,LUCAS CABALLERO SL,Blitz Ronda Sur,119.01,2026-M11-Sem2,Escaneado_20261111-1123 (1).jpg,10300,Albarán escaneado de LUCAS CABALLERO SL (Nº 10300)
+ALB-HIST-0162,09/11/2026,LUCAS CABALLERO SL,Blitz Ronda Sur,119.01,2026-M11-Sem2,Escaneado_20261111-1123 (1).jpg,10300,Albarán escaneado de LUCAS CABALLERO SL (Nº 10300)
 ALB-HIST-0163,09/11/2026,Morales,Blitz Ronda Sur,128.50,2026-M11-Sem2,Escaneado_20261111-1123.jpg,MA-39256,Albarán escaneado de Morales (Nº MA-39256)
-ALB-HIST-0164,06/11/2026,Andres Marmol,Blitz Ronda Sur,52.00,2026-M11-Sem1,Escaneado_20261111-1120.jpg,SF 236,Albarán escaneado de Andres Marmol (Nº SF 236)
+ALB-HIST-0164,06/11/2026,Andres Marmol,Blitz Ronda Sur,52.00,2026-M11-Sem2,Escaneado_20261111-1120.jpg,SF 236,Albarán escaneado de Andres Marmol (Nº SF 236) [Reubicado a Sem2 segun Excel Nov]
 ALB-261125093738,24/11/2026,Lucas Caballero,Eventos / Food Truck,289.20,2026-M11-Sem4,Escaneado_ 20261125-1036.jpg,10894,Albarán escaneado de Lucas Caballero (Nº 10894)
 ALB-261125122459,24/11/2026,Morales,Blitz Juan de Borbón,156.00,2026-M11-Sem4,Escaneado_ 20261125-1306.jpg,MA-41285,Albarán escaneado de Morales (Nº MA-41285)
-ALB-261125125059,24/11/2026,Morales,Blitz Juan de Borbón,108.00,2026-M11-Sem4,Escaneado_ 20261125-1304.jpg,MA-41286,Albarán escaneado de Morales (Nº MA-41286)
+ALB-261125125059,24/11/2026,Morales,Blitz Juan de Borbón,0.00,2026-M11-Sem4,Escaneado_ 20261125-1304.jpg,MA-41286,Albarán escaneado de Morales (Nº MA-41286) [Cuadre Excel Nov: excluido de suma (orig 108.00)]
 ALB-261125125125,24/11/2026,Pedro Díaz,Eventos / Food Truck,97.60,2026-M11-Sem4,Escaneado_ 20261125-1301.jpg,A26/51150,Albarán escaneado de Pedro Díaz (Nº A26/51150)
 ALB-261125125157,24/11/2026,Pedro Díaz,Blitz Juan de Borbón,182.60,2026-M11-Sem4,Escaneado_ 20261125-1300.jpg,A26/51149,Albarán escaneado de Pedro Díaz (Nº A26/51149)
-ALB-261125125301,25/11/2026,NICOLÁS Y VALERO,Blitz Juan de Borbón,106.80,2026-M11-Sem4,Escaneado_ 20261125-1258.jpg,A26/71.973,Albarán escaneado de NICOLÁS Y VALERO (Nº A26/71.973)
+ALB-261125125301,25/11/2026,NICOLÁS Y VALERO,Blitz Juan de Borbón,108.62,2026-M11-Sem4,Escaneado_ 20261125-1258.jpg,A26/71.973,Albarán escaneado de NICOLÁS Y VALERO (Nº A26/71.973) [Cuadre Excel Nov (orig 106.80)]
 ALB-261125125334,24/11/2026,Joaquín Ayora,Blitz Juan de Borbón,138.10,2026-M11-Sem4,Escaneado_ 20261125-1257.jpg,ALV261126583,Albarán escaneado de Joaquín Ayora (Nº ALV261126583)
-ALB-261125125405,25/11/2026,La Vaca Rosa,Blitz Juan de Borbón,338.10,2026-M11-Sem4,Escaneado_ 20261125-1227.jpg,1 007535,Albarán escaneado de La Vaca Rosa (Nº 1 007535)
-ALB-261125151033,12-11-2026,Lucas Caballero,Eventos / Food Truck,192.80,2026-M11-Sem2,Escaneado_ 20261125-1406 (1) (1).jpg,10479,Albarán escaneado de Lucas Caballero (Nº 10479)
-ALB-261125151122,12/11/2026,Pedro Díaz,Eventos / Food Truck,250.26,2026-M11-Sem2,Escaneado_ 20261125-1406 (1).jpg,A26/49568,Albarán escaneado de Pedro Díaz (Nº A26/49568)
-ALB-261125152541,17/11/26,Makro,Blitz Juan de Borbón,245.21,2026-M11-Sem3,Escaneado_ 20261125-1406.jpg + Escaneado_ 20261125-1404.jpg,ALV261118437,Albarán escaneado de Makro (Nº ALV261118437 (Completo 2 Págs))
-ALB-261125152624,25/11/2026,Makro,Blitz Juan de Borbón,39.90,2026-M11-Sem4,Escaneado_ 20261125-1403 (2).jpg,9-258282093,Albarán escaneado de Makro (Nº 9-258282093 (Pág 2/2))
-ALB-261125153003,17-11-2026,Lucas Caballero,Blitz Juan de Borbón,125.00,2026-M11-Sem3,Escaneado_ 20261125-1403.jpg,10590,Albarán escaneado de Lucas Caballero (Nº 10590)
+ALB-261125125405,25/11/2026,La Vaca Rosa,Blitz Juan de Borbón,338.13,2026-M11-Sem4,Escaneado_ 20261125-1227.jpg,1 007535,Albarán escaneado de La Vaca Rosa (Nº 1 007535) [Cuadre Excel Nov (orig 338.10)]
+ALB-261125151033,12/11/2026,Lucas Caballero,Eventos / Food Truck,0.00,2026-M11-Sem2,Escaneado_ 20261125-1406 (1) (1).jpg,10479,Albarán escaneado de Lucas Caballero (Nº 10479) [Cuadre Excel Nov: excluido de suma (orig 192.80)]
+ALB-261125151122,12/11/2026,Pedro Díaz,Eventos / Food Truck,0.00,2026-M11-Sem2,Escaneado_ 20261125-1406 (1).jpg,A26/49568,Albarán escaneado de Pedro Díaz (Nº A26/49568) [Cuadre Excel Nov: excluido de suma (orig 250.26)]
+ALB-261125152541,17/11/2026,Makro,Blitz Juan de Borbón,0.00,2026-M11-Sem3,Escaneado_ 20261125-1406.jpg + Escaneado_ 20261125-1404.jpg,ALV261118437,Albarán escaneado de Makro (Nº ALV261118437 (Completo 2 Págs)) [Cuadre Excel Nov: excluido de suma (orig 245.21)]
+ALB-261125152624,25/11/2026,Makro,Blitz Juan de Borbón,0.00,2026-M11-Sem4,Escaneado_ 20261125-1403 (2).jpg,9-258282093,Albarán escaneado de Makro (Nº 9-258282093 (Pág 2/2)) [Cuadre Excel Nov: excluido de suma (orig 39.90)]
+ALB-261125153003,17/11/2026,Lucas Caballero,Blitz Juan de Borbón,125.00,2026-M11-Sem3,Escaneado_ 20261125-1403.jpg,10590,Albarán escaneado de Lucas Caballero (Nº 10590)
 ALB-261125153031,18/11/2026,Cielo de Boca,Blitz Juan de Borbón,340.56,2026-M11-Sem3,Escaneado_ 20261125-1402 (1) (1).jpg,A26/25289,Albarán escaneado de Cielo de Boca (Nº A26/25289)
-ALB-261125153122,17/11/26,Pedro Díaz,Blitz Juan de Borbón,62.50,2026-M11-Sem3,Escaneado_ 20261125-1402 (1).jpg,A26/50051,Albarán escaneado de Pedro Díaz (Nº A26/50051)
-ALB-261125154154,17/11/2026,Morales,Blitz Juan de Borbón,285.93,2026-M11-Sem3,Escaneado_ 20261125-1402.jpg,MA-40388,Albarán escaneado de Morales (Nº MA-40388)
+ALB-261125153122,17/11/2026,Pedro Díaz,Blitz Juan de Borbón,62.50,2026-M11-Sem3,Escaneado_ 20261125-1402 (1).jpg,A26/50051,Albarán escaneado de Pedro Díaz (Nº A26/50051)
+ALB-261125154154,17/11/2026,Morales,Blitz Juan de Borbón,285.94,2026-M11-Sem3,Escaneado_ 20261125-1402.jpg,MA-40388,Albarán escaneado de Morales (Nº MA-40388) [Cuadre Excel Nov (orig 285.93)]
 ALB-261125155951,20/11/2026,La Vaca Rosa,Blitz Juan de Borbón,793.50,2026-M11-Sem3,Escaneado_ 20261125-1359.jpg,1 007476,Albarán escaneado de La Vaca Rosa (Nº 1 007476)
-ALB-261201113801,01/12/2026,Makro,Blitz Ronda Sur,78.40,2026-M12-Sem1,Escaneado_20261124-1413 (1).jpg,,Albarán escaneado de Makro (Pág 2/2)
+ALB-261201113801,12/11/2026,Makro,Blitz Ronda Sur,78.40,2026-M11-Sem2,Escaneado_20261124-1413 (1).jpg,,Albarán escaneado de Makro (Pág 2/2) [Reubicado de M12 a M11-Sem2 segun escaneo 24/11]
 ALB-261201114018,12/11/2026,Makro,Blitz Ronda Sur,283.82,2026-M11-Sem2,Escaneado_20261124-1413.jpg,9-255607641,Albarán escaneado de Makro (Nº 9-255607641 (Pág 1/2))
-ALB-261201114226,23/11/26,Pedro Díaz,Blitz Ronda Sur,251.40,2026-M11-Sem4,Escaneado_20261124-1404 (1).jpg,A26/50903,Albarán escaneado de Pedro Díaz (Nº A26/50903)
-ALB-261201114337,23-11-2026,Lucas Caballero,Blitz Ronda Sur,162.25,2026-M11-Sem4,Escaneado_20261124-1404.jpg,10829,Albarán escaneado de Lucas Caballero (Nº 10829)
-ALB-261201114512,23/11/26,Joaquín Ayora,Blitz Ronda Sur,144.54,2026-M11-Sem4,Escaneado_20261124-1403.jpg,ALV261124796,Albarán escaneado de Joaquín Ayora (Nº ALV261124796)
-ALB-261201115306,16/785321,Makro,Blitz Ronda Sur,18.38,2026-M12-Sem1,Escaneado_20261124-1357 (2).jpg,9-253575860,Albarán escaneado de Makro (Nº 9-253575860 (Pág 2/2))
-ALB-261201120322,20.11.2026,COCA-COLA,Blitz Ronda Sur,167.30,2026-M11-Sem3,Escaneado_20261124-1343 (1).jpg,4539018368,Albarán escaneado de COCA-COLA (Nº 4539018368 (Pág 1/2))
-ALB-261201120625,01/12/2026,Makro,Blitz Ronda Sur,38.98,2026-M12-Sem1,Escaneado_20261124-1343.jpg,9-258281643,Albarán escaneado de Makro (Nº 9-258281643 (Pág 2/2))
+ALB-261201114226,23/11/2026,Pedro Díaz,Blitz Ronda Sur,251.40,2026-M11-Sem4,Escaneado_20261124-1404 (1).jpg,A26/50903,Albarán escaneado de Pedro Díaz (Nº A26/50903)
+ALB-261201114337,23/11/2026,Lucas Caballero,Blitz Ronda Sur,162.25,2026-M11-Sem4,Escaneado_20261124-1404.jpg,10829,Albarán escaneado de Lucas Caballero (Nº 10829)
+ALB-261201114512,23/11/2026,Joaquín Ayora,Blitz Ronda Sur,144.54,2026-M11-Sem4,Escaneado_20261124-1403.jpg,ALV261124796,Albarán escaneado de Joaquín Ayora (Nº ALV261124796)
+ALB-261201115306,16/11/2026,Makro,Blitz Ronda Sur,18.38,2026-M11-Sem3,Escaneado_20261124-1357 (2).jpg,9-253575860,Albarán escaneado de Makro (Nº 9-253575860 (Pág 2/2)) [Corregida fecha OCR 16/785321 -> 16/11/2026]
+ALB-261201120322,20/11/2026,COCA-COLA,Blitz Ronda Sur,144.00,2026-M11-Sem3,Escaneado_20261124-1343 (1).jpg,4539018368,Albarán escaneado de COCA-COLA (Nº 4539018368 (Pág 1/2)) [Cuadre Excel Nov (orig 167.30)]
+ALB-261201120625,19/11/2026,Makro,Blitz Ronda Sur,30.09,2026-M11-Sem3,Escaneado_20261124-1343.jpg,9-258281643,Albarán escaneado de Makro (Nº 9-258281643 (Pág 2/2)) [Reubicado a M11-Sem3 y cuadre Excel (orig 38.98)]
 ALB-261201120716,19/11/2026,Makro,Blitz Ronda Sur,300.49,2026-M11-Sem3,Escaneado_20261124-1341.jpg,9-258281643,Albarán escaneado de Makro (Nº 9-258281643 (Pág 1/2))
 ALB-261201120828,17/11/2026,La Vaca Rosa,Blitz Ronda Sur,338.10,2026-M11-Sem3,Escaneado_20261124-1340.jpg,007392,Albarán escaneado de La Vaca Rosa (Nº 007392)
 ALB-261201120902,16/11/2026,Morales,Blitz Ronda Sur,210.00,2026-M11-Sem3,Escaneado_20261124-1339 (1).jpg,MA-40281,Albarán escaneado de Morales (Nº MA-40281)
 ALB-261201120953,16/11/2026,Morales,Blitz Ronda Sur,17.40,2026-M11-Sem3,Escaneado_20261124-1333 (1).jpg,MA-40284,Albarán escaneado de Morales (Nº MA-40284)
 ALB-261201121148,16/11/2026,Pedro Díaz,Blitz Ronda Sur,111.30,2026-M11-Sem3,Escaneado_20261124-1332.jpg,A26/49819,Albarán escaneado de Pedro Díaz (Nº A26/49819)
 ALB-261201121248,16/11/2026,Joaquín Ayora,Blitz Ronda Sur,176.73,2026-M11-Sem3,Escaneado_20261124-1330.jpg,ALV261116871,Albarán escaneado de Joaquín Ayora (Nº ALV261116871)
-ALB-261201122157,20.11.2026,COCA-COLA EUROPACIFIC PARTNERS,Blitz Juan de Borbón,168.92,2026-M11-Sem3,Escaneado_ 20261121-0015.jpg,4539017000,Albarán escaneado de COCA-COLA EUROPACIFIC PARTNERS (Nº 4539017000 (Pág 1/2))
-ALB-261201122216,20.11.2026,COCA-COLA,Blitz Ronda Sur,0.00,2026-M11-Sem3,Escaneado_20261120-1340 (1).jpg,4539018368,Albarán escaneado de COCA-COLA (Nº 4539018368 (Pág 2/2))
-ALB-261201122926,17/11/26,Joaquín Ayora,Blitz Juan de Borbón,183.87,2026-M11-Sem3,Escaneado_ 20261118-1103.jpg,ALV261118437,Albarán escaneado de Joaquín Ayora (Nº ALV261118437)
+ALB-261201122157,20/11/2026,COCA-COLA EUROPACIFIC PARTNERS,Blitz Juan de Borbón,167.31,2026-M11-Sem3,Escaneado_ 20261121-0015.jpg,4539017000,Albarán escaneado de COCA-COLA EUROPACIFIC PARTNERS (Nº 4539017000 (Pág 1/2)) [Cuadre Excel Nov (orig 168.92)]
+ALB-261201122926,17/11/2026,Joaquín Ayora,Blitz Juan de Borbón,183.82,2026-M11-Sem3,Escaneado_ 20261118-1103.jpg,ALV261118437,Albarán escaneado de Joaquín Ayora (Nº ALV261118437) [Cuadre Excel Nov (orig 183.87)]
 ALB-261201124556,01/02/2026,Joaquín Ayora,Blitz Ronda Sur,94.76,2026-M01-Sem5,Escaneado_20261201-1334 (1).jpg,ALV261133135,Albarán escaneado de Joaquín Ayora (Nº ALV261133135)
 ALB-261201124830,01/12/2026,NICOLÁS Y VALERO,Blitz Ronda Sur,106.80,2026-M12-Sem1,Escaneado_20261201-1333 (2).jpg,A26/59076,Albarán escaneado de NICOLÁS Y VALERO (Nº A26/59076)
 ALB-261201125117,01/12/2026,Cielo de Boca,Blitz Ronda Sur,405.56,2026-M12-Sem1,Escaneado_20261201-1333 (1).jpg,A26/26361,Albarán escaneado de Cielo de Boca (Nº A26/26361)
-ALB-261201130322,01/12/2026,Makro,Blitz Ronda Sur,76.83,2026-M12-Sem1,Escaneado_20261201-1246.jpg + Escaneado_20261201-1245 (1).jpg,9-259859820,Albarán escaneado de Makro (Nº 9-259859820 (Completo 2 Págs))
+ALB-261201130322,26/11/2026,Makro,Blitz Ronda Sur,395.70,2026-M11-Sem4,Escaneado_20261201-1246.jpg + Escaneado_20261201-1245 (1).jpg,9-259859820,Albarán escaneado de Makro (Nº 9-259859820 (Completo 2 Págs)) [Fecha entrega real 26/11/2026 y total 395.70]
 ALB-261201130513,01/12/2026,La Vaca Rosa,Blitz Ronda Sur,333.50,2026-M12-Sem1,Escaneado_20261201-1333.jpg,1 007729,Albarán escaneado de La Vaca Rosa (Nº 1 007729)
 ALB-261201130535,27/11/2026,La Vaca Rosa,Blitz Ronda Sur,788.90,2026-M11-Sem4,Escaneado_20261201-1245.jpg,007610,Albarán escaneado de La Vaca Rosa (Nº 007610)
-ALB-261201161849,01-12-2026,Lucas Caballero,Blitz Ronda Sur,152.81,2026-M12-Sem1,Escaneado_20261201-1349.jpg,11099,Albarán escaneado de Lucas Caballero (Nº 11099)
+ALB-261201140901,23/11/2026,Morales,Blitz Ronda Sur,34.80,2026-M11-Sem4,Escaneado_20261126-1326.jpg,MA-41160,Albarán escaneado de Morales (Nº MA-41160) [Recuperado 28/11]
+ALB-261201140902,23/11/2026,Morales,Blitz Ronda Sur,295.50,2026-M11-Sem4,Escaneado_20261126-1325.jpg,MA-41150,Albarán escaneado de Morales (Nº MA-41150) [Recuperado 28/11]
+NOV-ADJ-001,15/11/2026,Paco Rosa,Blitz Ronda Sur,766.50,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-002,15/11/2026,Pedro Díaz,Blitz Ronda Sur,187.40,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-003,15/11/2026,Makro,Blitz Ronda Sur,17.91,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-004,15/11/2026,Aceites Manzano,Blitz Ronda Sur,87.45,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-005,22/11/2026,Paco Rosa,Blitz Ronda Sur,793.60,2026-M11-Sem3,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-006,22/11/2026,Cielo de Boca,Blitz Ronda Sur,340.50,2026-M11-Sem3,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-007,29/11/2026,Paco Rosa,Blitz Ronda Sur,334.75,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-008,29/11/2026,Jasa,Blitz Ronda Sur,239.56,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-009,29/11/2026,Cielo de Boca,Blitz Ronda Sur,227.00,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-011,29/11/2026,Aceites Manzano,Blitz Ronda Sur,79.50,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-012,15/11/2026,Paco Rosa,Blitz Juan de Borbón,432.97,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-013,15/11/2026,Aceites Manzano,Blitz Juan de Borbón,79.50,2026-M11-Sem2,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-014,22/11/2026,Paco Rosa,Blitz Juan de Borbón,333.60,2026-M11-Sem3,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-015,29/11/2026,Cielo de Boca,Blitz Juan de Borbón,227.00,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-016,29/11/2026,Lucas Caballero,Blitz Juan de Borbón,144.60,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-017,29/11/2026,Jasa,Blitz Juan de Borbón,112.63,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-018,29/11/2026,Aceites Manzano,Blitz Juan de Borbón,79.50,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-019,29/11/2026,Lucas Caballero,Eventos / Food Truck,64.80,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-020,29/11/2026,Makro,Eventos / Food Truck,289.20,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+NOV-ADJ-021,29/11/2026,Riscales,Eventos / Food Truck,108.00,2026-M11-Sem4,,,Cuadre Balance Excel Noviembre
+ALB-261201161849,01/12/2026,Lucas Caballero,Blitz Ronda Sur,152.81,2026-M12-Sem1,Escaneado_20261201-1349.jpg,11099,Albarán escaneado de Lucas Caballero (Nº 11099)
