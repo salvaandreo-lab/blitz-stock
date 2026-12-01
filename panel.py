@@ -1945,10 +1945,19 @@ if seccion_activa == "📡 Radar de Albaranes":
                 help="Aumenta la resolución (2500px), el contraste y el enfoque de la foto antes de enviarla a la IA."
             )
 
+            key_chk_multi = f"chk_multi_{archivo_actual}"
+            key_sel_pag2 = f"sel_pag2_{archivo_actual}"
+            if st.session_state.pop(f"desmarcar_multi_{archivo_actual}", False):
+                st.session_state[key_chk_multi] = False
+            vecina_pend = st.session_state.pop(f"activar_multi_{archivo_actual}", None)
+            if vecina_pend:
+                st.session_state[key_chk_multi] = True
+                st.session_state[key_sel_pag2] = vecina_pend
+
             chk_multipagina = st.checkbox(
                 "📑 Este albarán tiene 2 páginas (unir con foto anterior o siguiente)",
                 value=bool(st.session_state.get("archivo_segunda_pagina")),
-                key=f"chk_multi_{archivo_actual}",
+                key=key_chk_multi,
                 help="Actívalo para unir esta hoja con la página anterior o siguiente escaneada junto a ella (1/2 y 2/2) y procesarlas juntas."
             )
 
@@ -1962,7 +1971,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     otros_archivos,
                     index=idx_def,
                     format_func=lambda f_op: etiquetas_vecinos.get(f_op, f_op),
-                    key=f"sel_pag2_{archivo_actual}"
+                    key=key_sel_pag2
                 )
                 ruta_segunda_pag = os.path.join(carpeta_origen, sel_pag2)
                 st.session_state.archivo_segunda_pagina = ruta_segunda_pag
@@ -2157,7 +2166,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                                 motivo_des = str(datos_ia.get("motivo_desajuste") or "Las dos hojas pertenecen a proveedores o albaranes distintos.")
                                 st.session_state.desajuste_paginas_msg = motivo_des
                                 st.session_state.archivo_segunda_pagina = ""
-                                st.session_state[f"chk_multi_{archivo_actual}"] = False
+                                st.session_state[f"desmarcar_multi_{archivo_actual}"] = True
                             else:
                                 st.session_state.desajuste_paginas_msg = ""
                                 p_act = 1
@@ -2250,8 +2259,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             key=f"sel_vecina_post_{archivo_actual}"
                         )
                         if c_unir2.button("🔗 Unir y Procesar Juntas", key=f"btn_unir_post_{archivo_actual}", use_container_width=True):
-                            st.session_state[f"chk_multi_{archivo_actual}"] = True
-                            st.session_state[f"sel_pag2_{archivo_actual}"] = sel_vecina
+                            st.session_state[f"activar_multi_{archivo_actual}"] = sel_vecina
                             st.session_state.archivo_segunda_pagina = os.path.join(carpeta_origen, sel_vecina)
                             st.session_state.auto_procesar_multi = True
                             st.rerun()
