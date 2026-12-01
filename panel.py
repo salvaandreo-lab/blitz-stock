@@ -232,6 +232,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
     prov_norm = normalizar_texto(proveedor)
     num_norm = str(num_albaran).strip().lower()
     centro_norm = normalizar_texto(centro)
+    aviso_posible = None
 
     # 2. Comprobar por Nº de Albarán + Proveedor en Registro_Albaranes_Compras.csv
     if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
@@ -269,6 +270,21 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                             if (prov_norm in r_prov or r_prov in prov_norm) and (centro_norm in normalizar_texto(r_centro) or normalizar_texto(r_centro) in centro_norm):
                                 if total_paginas > 1 and pagina_actual > 1:
                                     pass
+                                elif num_norm and len(num_norm) >= 2 and r_num and r_num != num_norm:
+                                    # Ambos tienen nº de albarán claro y son DISTINTOS -> solo aviso preventivo, no bloqueo
+                                    aviso_posible = (
+                                        False,
+                                        f"Ojo: posible coincidencia por importe (**{total_bi:.2f} €**), proveedor (**{row.get('Proveedor')}**) y centro (**{r_centro}**), "
+                                        f"pero el Nº de Albarán es distinto (**{num_albaran}** frente a **{row.get('Num_Albaran')}** del {r_fecha}).",
+                                        "POSIBLE_DUPLICADO_AVISO"
+                                    )
+                                elif "vaca rosa" in prov_norm and num_norm and len(num_norm) >= 2:
+                                    aviso_posible = (
+                                        False,
+                                        f"Ojo: en **{r_centro}** hay otro albarán de **{row.get('Proveedor')}** por **{total_bi:.2f} €** ({r_fecha}), "
+                                        f"pero el Nº de Albarán actual (**{num_albaran}**) no coincide con ese registro.",
+                                        "POSIBLE_DUPLICADO_AVISO"
+                                    )
                                 else:
                                     return True, f"Coincidencia de importe idéntico (**{total_bi:.2f} €**), proveedor (**{row.get('Proveedor')}**) y centro (**{r_centro}**) con un albarán archivado el {r_fecha}.", "IMPORTE_EXACTO"
                     except Exception:
@@ -319,7 +335,17 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                 if len(prods_coincidentes) >= 2 or (len(prods_albaran) == 1 and len(prods_coincidentes) >= 1):
                     if not (total_paginas > 1 and pagina_actual > 1):
                         ejemplos = ", ".join(list(prods_coincidentes)[:3])
-                        return True, f"En **{centro}** ya figuran artículos archivados de **{proveedor}** con fecha **{fecha_doc}** ({len(prods_coincidentes)} productos ya en histórico: {ejemplos}). Este albarán ya fue procesado con anterioridad.", "HISTORICO_PRECIOS"
+                        if num_norm and len(num_norm) >= 2:
+                            # Si el albarán tiene Nº claro y NO ha coincidido en Nivel 2/compras, no bloquear como duplicado seguro
+                            if aviso_posible is None:
+                                aviso_posible = (
+                                    False,
+                                    f"Ojo: en **{centro}** ya figuran artículos archivados hoy/fecha **{fecha_doc}** de **{proveedor}** ({ejemplos}), "
+                                    f"pero el Nº de Albarán (**{num_albaran}**) no figura repetido en compras. Revísalo solo por si acaso.",
+                                    "POSIBLE_DUPLICADO_AVISO"
+                                )
+                        else:
+                            return True, f"En **{centro}** ya figuran artículos archivados de **{proveedor}** con fecha **{fecha_doc}** ({len(prods_coincidentes)} productos ya en histórico: {ejemplos}). Este albarán ya fue procesado con anterioridad.", "HISTORICO_PRECIOS"
         except Exception as e_hp:
             print(f"Error verificando duplicados en histórico de precios: {e_hp}")
 
@@ -338,6 +364,9 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                         return True, f"Este documento (Nº **{num_albaran}** de **{item.get('proveedor')}**) ya fue registrado anteriormente (foto escaneada: '{it_arch}', fecha: {it_f}).", "NUMERO_ALBARAN_AUDITORIA"
         except Exception:
             pass
+
+    if aviso_posible is not None:
+        return aviso_posible
 
     return False, "", "OK"
 
@@ -2370,6 +2399,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                 if es_dup:
                     st.error(f"🚨 **ALERTA DE ALBARÁN DUPLICADO:**\n\n{motivo_dup}")
                     st.warning("⚠️ **Atención:** Para evitar duplicar stock e importe de compras, utiliza el botón de descartar al final.")
+                elif tipo_dup == "POSIBLE_DUPLICADO_AVISO" and motivo_dup:
+                    st.warning(f"👀 **POSIBLE COINCIDENCIA (NÚMERO DE ALBARÁN DISTINTO):**\n\n{motivo_dup}")
                 elif not st.session_state.get("num_albaran_ia"):
                     st.warning("⚠️ **Aviso de Seguridad:** No se ha indicado el Nº de Albarán. Es muy recomendable escribirlo arriba para que el sistema pueda detectar si este documento se vuelve a escanear en el futuro.")
                 
