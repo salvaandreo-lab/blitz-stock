@@ -496,10 +496,23 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
         nombre_mostrado = lineas[0].get("nombre", "")
         ud_val = lineas[0].get("unidad", "CAJA")
         es_cielo_pan = ("CIELO" in prov_nombre.upper() or "BOCA" in prov_nombre.upper()) and ("POTATO" in nombre_norm or "PAN" in nombre_norm)
+
+        lineas_tachadas = [l for l in lineas if l.get("tachado") is True]
+        lineas_activas = [l for l in lineas if l.get("tachado") is not True]
+        todas_tachadas = bool(lineas_tachadas and not lineas_activas)
+        lineas_calc = lineas_tachadas if todas_tachadas else (lineas_activas or lineas)
+        motivo_tach = ""
+        for l_t in lineas_tachadas:
+            m_t = str(l_t.get("motivo_tachado") or "").strip()
+            if m_t:
+                motivo_tach = m_t
+                break
+        if todas_tachadas and not motivo_tach:
+            motivo_tach = "Línea tachada o anotada como no entregada en el albarán"
         
         cantidades = []
         precios = []
-        for l in lineas:
+        for l in lineas_calc:
             try: c = float(l.get("cantidad", 0.0))
             except: c = 0.0
             try: p = float(l.get("precio_final", 0.0))
@@ -548,6 +561,12 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                 "unidad": ud_val,
                 "precio_final": p_medio
             }
+        if todas_tachadas:
+            art_dict["tachado"] = True
+            art_dict["ignorado"] = True
+            art_dict["motivo_tachado"] = motivo_tach
+        elif lineas_tachadas:
+            art_dict["motivo_tachado"] = motivo_tach or "Había una línea parcial tachada ya descontada"
         articulos_procesados.append(art_dict)
     return articulos_procesados
 
@@ -2228,6 +2247,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
                         13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
                         14. REGLA DE FECHA REAL Y CLIENTE (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy). NUNCA pongas 'BLITZ FOOD', 'BLITZ BURGER' ni el nombre del destinatario como 'proveedor'.
+                        15. REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO (CRÍTICO PARA CONCILIAR FACTURAS): Si ves una línea de artículo TACHADA a bolígrafo/lápiz o con anotación manual de incidencia/no entrega (como 'E.P', 'NO', 'FALTA', cantidad corregida a mano o tachada), EXTRÁELA igualmente en 'articulos' poniendo OBLIGATORIAMENTE "tachado": true y "motivo_tachado": "<descripción corta, ej. 'Línea tachada a bolígrafo (E.P)'>". Si el artículo está normal y sin tachaduras pon "tachado": false y "motivo_tachado": "".
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
@@ -2239,7 +2259,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             "paginas_coinciden": true,
                             "motivo_desajuste": "",
                             "articulos": [
-                                {"nombre": "Producto Ejemplo", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 4.75}
+                                {"nombre": "Producto Ejemplo", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 4.75, "tachado": false, "motivo_tachado": ""}
                             ]
                         }
                         """
@@ -2468,22 +2488,38 @@ if seccion_activa == "📡 Radar de Albaranes":
                     k_c = f"ed_cant_{archivo_actual}_{idx_sync}"
                     k_u = f"ed_ud_{archivo_actual}_{idx_sync}"
                     k_p = f"ed_prec_{archivo_actual}_{idx_sync}"
+                    k_ign = f"chk_ign_{archivo_actual}_{idx_sync}"
                     if k_c in st.session_state:
                         art_sync["cantidad"] = st.session_state[k_c]
                     if k_u in st.session_state and str(st.session_state[k_u]).strip():
                         art_sync["unidad"] = str(st.session_state[k_u]).strip().upper()
                     if k_p in st.session_state:
                         art_sync["precio_final"] = st.session_state[k_p]
+                    if k_ign in st.session_state:
+                        art_sync["ignorado"] = bool(st.session_state[k_ign])
 
-                # Calcular Base Imponible estimada para comprobación de duplicados
+                # Calcular Base Imponible estimada para comprobación de duplicados y mostrar modificaciones
                 total_bi_preview = 0.0
+                arts_excluidos_prev = []
                 for art in st.session_state.articulos_ia:
+                    try: c_art = float(art.get("cantidad", 0.0))
+                    except: c_art = 0.0
+                    try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
+                    except: p_art = 0.0
+                    sub_a = round(c_art * p_art, 2)
                     if not art.get("ignorado", False):
-                        try: c_art = float(art.get("cantidad", 0.0))
-                        except: c_art = 0.0
-                        try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
-                        except: p_art = 0.0
-                        total_bi_preview += round(c_art * p_art, 2)
+                        total_bi_preview += sub_a
+                    else:
+                        arts_excluidos_prev.append((str(art.get("nombre", "")), sub_a, str(art.get("motivo_tachado") or "Excluido manualmente")))
+
+                if arts_excluidos_prev:
+                    res_excl = ", ".join(f"{nom} (-{sub:.2f} €)" for nom, sub, _ in arts_excluidos_prev)
+                    st.warning(
+                        f"✏️ **MODIFICACIÓN DETECTADA EN EL ALBARÁN — CONFIRMA SI ES CORRECTA:**\n\n"
+                        f"Artículos excluidos de stock y total: **{res_excl}**.\n\n"
+                        f"• Total albarán ajustado a contabilizar: **{total_bi_preview:.2f} €**.\n"
+                        f"• Quedará anotado automáticamente en compras para comprobar que en la **factura/relación mensual** venga descontado (abono/no facturado). Si realmente sí llegó algún artículo, desmarca su casilla debajo."
+                    )
 
                 # 🛡️ COMPROBACIÓN INTELIGENTE DE DUPLICADOS (5 NIVELES)
                 es_dup, motivo_dup, tipo_dup = verificar_albaran_duplicado(
@@ -2519,7 +2555,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                     prov_key = st.session_state.proveedor_ia.strip().lower()
                     prod_key = prod.strip().lower()
                     
-                    st.write(f"📦 **Extraído:** {cant} *{prod}* - Precio leído: **{precio_detectado:.2f} €**")
+                    st.write(f"📦 **Extraído:** {cant} *{prod}* - Precio leído: **{precio_detectado:.2f} €**" + (" *(🚫 EXCLUIDO POR TACHADO)*" if articulo.get("ignorado") else ""))
+                    try:
+                        _sub_linea = round(float(cant) * float(precio_detectado), 2)
+                    except Exception:
+                        _sub_linea = 0.0
+                    _es_tach = bool(articulo.get("tachado", False))
+                    if _es_tach:
+                        _mot_t = str(articulo.get("motivo_tachado") or "Línea tachada/modificada")
+                        st.warning(f"✂️ **Tachado/Modificación detectada ({_mot_t}):** ¿Confirmas excluir **{prod}** (`-{_sub_linea:.2f} €`) del albarán?")
+                        _val_ign = st.checkbox(
+                            f"🚫 Sí, excluir del total y del stock ({_sub_linea:.2f} €) y anotar para revisar en factura",
+                            value=bool(articulo.get("ignorado", True)),
+                            key=f"chk_ign_{archivo_actual}_{i}"
+                        )
+                        articulo["ignorado"] = _val_ign
                     with st.expander("✏️ Corregir cantidad o precio manualmente (si algún dígito salió borroso)", expanded=False):
                         c_ed1, c_ed2, c_ed3 = st.columns([1, 1, 1])
                         try: c_init = float(articulo.get("cantidad", 0.0) or 0.0)
@@ -2533,6 +2583,16 @@ if seccion_activa == "📡 Radar de Albaranes":
                         if prec_pend is not None:
                             st.session_state[key_ed_prec] = float(prec_pend)
                         c_ed3.number_input("Precio neto (€):", min_value=0.0, value=p_init, step=0.01, format="%.2f", key=key_ed_prec)
+                        if not _es_tach:
+                            _val_ign_m = st.checkbox(
+                                f"🚫 Artículo no recibido / tachado — excluir del stock y del total (-{_sub_linea:.2f} €)",
+                                value=bool(articulo.get("ignorado", False)),
+                                key=f"chk_ign_{archivo_actual}_{i}"
+                            )
+                            articulo["ignorado"] = _val_ign_m
+                    if articulo.get("ignorado", False):
+                        st.info(f"⏭️ **{prod}** excluido: no sumará stock ni importe (`-{_sub_linea:.2f} €`), pero quedará registrado para verificar abono en la factura mensual.")
+                        continue
                     
                     eq_info, encontrado = buscar_equivalencia(diccionario_eq, indice_norm, prov_key, prod_key, ud_leida, precio_detectado)
                     if encontrado:
@@ -2899,6 +2959,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                     articulos_sumar = {}
                     diccionario_eq, indice_norm = cargar_equivalencias()
                     for art in st.session_state.articulos_ia:
+                        if art.get("ignorado", False):
+                            continue
                         prod = str(art.get("nombre", "")).strip().lower()
                         try:
                             cant = float(art.get("cantidad", 0))
@@ -2989,7 +3051,16 @@ if seccion_activa == "📡 Radar de Albaranes":
                             sufijo_pag = ""
                             archivo_guardado = archivo_actual
                             
-                        notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag)
+                        mods_txt = []
+                        for art in st.session_state.articulos_ia:
+                            if art.get("ignorado", False):
+                                try:
+                                    _sub_m = round(float(art.get("cantidad", 0.0)) * float(art.get("precio_final", art.get("precio_unitario_final", 0.0))), 2)
+                                except Exception:
+                                    _sub_m = 0.0
+                                mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
+                        sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
+                        notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
                         
                         tam_prev = os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) else 0
                         ok_cons = modulo_consumos.registrar_albaran_archivado(
