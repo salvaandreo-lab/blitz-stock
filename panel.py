@@ -2227,7 +2227,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 o más imágenes juntas, verifica PRIMERO que todas correspondan al MISMO proveedor y al MISMO número de albarán. Si corresponden al mismo documento, combina y extrae TODOS los artículos de todas las páginas en 'articulos' y pon "paginas_coinciden": true.
                         12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
                         13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
-                        14. REGLA DE FECHA REAL (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy).
+                        14. REGLA DE FECHA REAL Y CLIENTE (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy). NUNCA pongas 'BLITZ FOOD', 'BLITZ BURGER' ni el nombre del destinatario como 'proveedor'.
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
@@ -2254,11 +2254,19 @@ if seccion_activa == "📡 Radar de Albaranes":
                             contents_ia.append(_preparar_contenido_ia(r_ex_ia, mejorar_nitidez=chk_nitidez))
                         
                         import time
-                        # Cadena de modelos reales y estables ante picos de demanda (503 / 429)
+                        # Cadena de modelos reales activos (Gemini 3.x con fallback de alta disponibilidad)
                         if chk_nitidez:
-                            modelos_a_probar = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest']
+                            modelos_a_probar = [
+                                'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash',
+                                'gemini-3-flash-preview', 'gemini-3.5-flash',
+                                'gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-flash-latest'
+                            ]
                         else:
-                            modelos_a_probar = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']
+                            modelos_a_probar = [
+                                'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview',
+                                'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash',
+                                'gemini-3.5-flash', 'gemini-flash-latest'
+                            ]
                         respuesta = None
                         ultimo_error = None
                         
