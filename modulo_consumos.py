@@ -157,6 +157,14 @@ def normalizar_proveedor_balance(prov_raw):
     return s
 
 
+def rango_semana_actual(fecha_ref=None):
+    """Devuelve (lunes, domingo) de la semana calendario correspondiente a fecha_ref (hoy por defecto)."""
+    ref = _parsear_fecha_o_none(fecha_ref) or datetime.date.today()
+    lunes = ref - timedelta(days=ref.weekday())
+    domingo = lunes + timedelta(days=6)
+    return lunes, domingo
+
+
 def leer_excel_camarero10(origen):
     """Wrapper seguro para leer archivos .xls/.xlsx de Camarero10 sin fallo CompDocError."""
     from sync_repo import leer_excel_camarero10 as _leer_cam10
@@ -580,18 +588,16 @@ def render_modulo_consumos():
     st.markdown("### 📅 Período de Análisis (Filtro Desde / Hasta)")
     
     _hoy_def = datetime.date.today()
-    primer_dia_defecto = _hoy_def
-    ultimo_dia_defecto = datetime.date(
-        _hoy_def.year,
-        _hoy_def.month,
-        calendar.monthrange(_hoy_def.year, _hoy_def.month)[1]
-    )
+    primer_dia_defecto, ultimo_dia_defecto = rango_semana_actual(_hoy_def)
+    if st.session_state.get("_consumos_rango_ver") != "semana_actual_ld":
+        st.session_state["filtro_fecha_desde"] = primer_dia_defecto
+        st.session_state["filtro_fecha_hasta"] = ultimo_dia_defecto
+        st.session_state["_consumos_rango_ver"] = "semana_actual_ld"
 
     col_f1, col_f2 = st.columns(2)
     with col_f1:
         f_desde = st.date_input(
             "📅 Fecha DESDE (Escribe o pulsa el icono de calendario):",
-            value=st.session_state.get("filtro_fecha_desde", primer_dia_defecto),
             format="DD/MM/YYYY",
             key="filtro_fecha_desde"
         )
@@ -599,7 +605,6 @@ def render_modulo_consumos():
     with col_f2:
         f_hasta = st.date_input(
             "📅 Fecha HASTA (Escribe o pulsa el icono de calendario):",
-            value=st.session_state.get("filtro_fecha_hasta", ultimo_dia_defecto),
             format="DD/MM/YYYY",
             key="filtro_fecha_hasta"
         )
