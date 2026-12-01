@@ -18,6 +18,223 @@ headers = {
     "User-Agent": "Antigravity-Sync"
 }
 
+EXTENSIONES_ALBARAN = ('.png', '.jpg', '.jpeg', '.webp', '.pdf')
+
+
+def obtener_config_telegram():
+    """Recupera token y chat_id de Telegram desde secrets.toml, st.secrets o entorno."""
+    token, chat_id = "", ""
+    try:
+        import streamlit as st
+        if hasattr(st, "secrets"):
+            token = str(st.secrets.get("telegram_bot_token", "") or "").strip()
+            chat_id = str(st.secrets.get("telegram_chat_id", "") or "").strip()
+    except Exception:
+        pass
+    if not token or not chat_id:
+        sec_path = os.path.join(BASE_DIR, ".streamlit", "secrets.toml")
+        if os.path.isfile(sec_path):
+            try:
+                import tomllib
+                with open(sec_path, "rb") as f:
+                    cfg = tomllib.load(f)
+                token = token or str(cfg.get("telegram_bot_token", "") or "").strip()
+                chat_id = chat_id or str(cfg.get("telegram_chat_id", "") or "").strip()
+            except Exception:
+                pass
+    token = token or os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+    chat_id = chat_id or os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+    return token, chat_id
+
+
+def dividir_mensaje_telegram(texto, max_chars=4000):
+    """Divide mensajes largos en bloques <= max_chars respetando saltos de línea."""
+    s = str(texto or "")
+    if len(s) <= max_chars:
+        return [s]
+    trozos, actual = [], ""
+    for linea in s.splitlines(keepends=True):
+        if len(linea) > max_chars:
+            if actual:
+                trozos.append(actual)
+                actual = ""
+            for i in range(0, len(linea), max_chars):
+                trozos.append(linea[i:i + max_chars])
+        elif len(actual) + len(linea) > max_chars:
+            trozos.append(actual)
+            actual = linea
+        else:
+            actual += linea
+    if actual:
+        trozos.append(actual)
+    return trozos or [s[:max_chars]]
+
+
+def enviar_telegram_seguro(texto, parse_mode="HTML", timeout=6):
+    """Envía mensajes a Telegram dividiendo si superan 4096 chars y haciendo fallback a texto plano ante error 400."""
+    token, chat_id = obtener_config_telegram()
+    if not token or not chat_id or not str(texto or "").strip():
+        return False
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    ok_total = True
+    for chunk in dividir_mensaje_telegram(texto, max_chars=4000):
+        enviado_chunk = False
+        modos = [parse_mode, None] if parse_mode else [None]
+        for modo in modos:
+            payload = {"chat_id": chat_id, "text": chunk}
+            if modo:
+                payload["parse_mode"] = modo
+            try:
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    headers={"Content-Type": "application/json; charset=utf-8", "User-Agent": "BlitzStock-Bot"},
+                    method="POST"
+                )
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    if r.status == 200:
+                        enviado_chunk = True
+                        break
+            except urllib.error.HTTPError as e:
+                if e.code == 400 and modo is not None:
+                    continue
+                break
+            except Exception:
+                break
+        if not enviado_chunk:
+            ok_total = False
+    return ok_total
+
+
+def existe_en_github(file_name):
+    """Comprueba de forma segura si un archivo ya existe en el repositorio GitHub."""
+    clean_path = file_name.replace("\\", "/").strip().lstrip("/")
+    quoted_path = "/".join(urllib.parse.quote(part) for part in clean_path.split("/"))
+    url = f"https://api.github.com/repos/{REPO}/contents/{quoted_path}"
+    try:
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            return resp.status == 200
+    except Exception:
+        return False
+
+
+def actualizar_json_con_merge(file_name, patch_fn, commit_msg=None):
+    """Actualiza un JSON compartido haciendo merge con GitHub antes de guardar y reintentando en conflictos 409."""
+    local_path = os.path.join(BASE_DIR, file_name)
+    clean_path = file_name.replace("\\", "/").strip().lstrip("/")
+    quoted_path = "/".join(urllib.parse.quote(part) for part in clean_path.split("/"))
+    url = f"https://api.github.com/repos/{REPO}/contents/{quoted_path}"
+    msg = commit_msg or f"Actualizar {clean_path}"
+
+    for intento in range(4):
+        sha = None
+        remoto_data = {}
+        try:
+            req_get = urllib.request.Request(url, headers=headers, method="GET")
+            with urllib.request.urlopen(req_get, timeout=10) as response:
+                meta = json.loads(response.read().decode("utf-8"))
+                sha = meta.get("sha")
+                raw_b64 = meta.get("content", "")
+                if raw_b64:
+                    remoto_data = json.loads(base64.b64decode(raw_b64).decode("utf-8"))
+                elif meta.get("download_url"):
+                    with urllib.request.urlopen(urllib.request.Request(meta["download_url"], headers=headers), timeout=10) as r2:
+                        remoto_data = json.loads(r2.read().decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code != 404 and intento < 3:
+                time.sleep(0.5 * (intento + 1))
+                continue
+        except Exception:
+            if os.path.isfile(local_path):
+                try:
+                    with open(local_path, "r", encoding="utf-8") as f:
+                        remoto_data = json.load(f)
+                except Exception:
+                    remoto_data = {}
+
+        if not isinstance(remoto_data, dict):
+            remoto_data = {}
+        nuevo_dict = patch_fn(dict(remoto_data))
+        json_str = json.dumps(nuevo_dict, ensure_ascii=False, indent=2)
+        with open(local_path, "w", encoding="utf-8") as f:
+            f.write(json_str)
+
+        payload = {
+            "message": msg,
+            "content": base64.b64encode(json_str.encode("utf-8")).decode("utf-8"),
+            "branch": "main"
+        }
+        if sha:
+            payload["sha"] = sha
+        try:
+            req_put = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers=headers,
+                method="PUT"
+            )
+            with urllib.request.urlopen(req_put, timeout=15) as response:
+                return response.status in (200, 201), nuevo_dict
+        except urllib.error.HTTPError as e:
+            if e.code in (409, 422, 500, 502, 503) and intento < 3:
+                time.sleep(0.6 * (intento + 1))
+                continue
+            return False, nuevo_dict
+        except Exception:
+            if intento < 3:
+                time.sleep(0.6 * (intento + 1))
+                continue
+            return False, nuevo_dict
+    return False, {}
+
+
+def leer_excel_camarero10(origen):
+    """Lee archivos .xls/.xlsx de Camarero10 soportando cabeceras dañadas (ignore_workbook_corruption) y HTML/XML."""
+    import io
+    import pandas as pd
+
+    if isinstance(origen, (bytes, bytearray)):
+        raw = bytes(origen)
+    elif hasattr(origen, "getvalue"):
+        raw = origen.getvalue()
+    elif hasattr(origen, "read"):
+        raw = origen.read()
+    else:
+        with open(str(origen), "rb") as f:
+            raw = f.read()
+
+    # 1. Lectura estándar pandas
+    for eng in (None, "openpyxl", "xlrd"):
+        try:
+            kw = {"engine": eng} if eng else {}
+            return pd.read_excel(io.BytesIO(raw), **kw)
+        except Exception:
+            pass
+
+    # 2. Fallback para .xls antiguos de Camarero10 con sector FAT corrupto
+    try:
+        import xlrd
+        wb = xlrd.open_workbook(file_contents=raw, ignore_workbook_corruption=True)
+        ws = wb.sheet_by_index(0)
+        filas = [ws.row_values(r) for r in range(ws.nrows)]
+        if filas:
+            cols = [str(c).strip() or f"Col_{i}" for i, c in enumerate(filas[0])]
+            return pd.DataFrame(filas[1:], columns=cols)
+    except Exception:
+        pass
+
+    # 3. Fallback tablas HTML exportadas con extensión .xls
+    try:
+        tablas = pd.read_html(io.BytesIO(raw))
+        if tablas:
+            return max(tablas, key=len)
+    except Exception:
+        pass
+
+    raise ValueError("No se pudo leer el archivo Excel de Camarero10 con ninguno de los motores compatibles.")
+
+
 def sync_file(file_name, commit_msg=None):
     local_path = os.path.join(BASE_DIR, file_name)
     if not os.path.isfile(local_path):
@@ -170,7 +387,7 @@ def descargar_archivos_de_github(carpetas_relativas):
             # 🧹 Limpiar del disco local cualquier archivo viejo que ya no esté en GitHub
             if os.path.exists(local_folder):
                 for f in os.listdir(local_folder):
-                    if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                    if f.lower().endswith(EXTENSIONES_ALBARAN):
                         if f not in archivos_en_github:
                             ruta_vieja = os.path.join(local_folder, f)
                             ruta_proc = os.path.join(carpeta_procesados, f)
@@ -185,7 +402,7 @@ def descargar_archivos_de_github(carpetas_relativas):
                 local_folder = os.path.join(BASE_DIR, clean_folder)
                 if os.path.exists(local_folder):
                     for f in os.listdir(local_folder):
-                        if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                        if f.lower().endswith(EXTENSIONES_ALBARAN):
                             try:
                                 shutil.move(os.path.join(local_folder, f), os.path.join(carpeta_procesados, f))
                             except Exception:
