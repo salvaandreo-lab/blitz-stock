@@ -235,6 +235,58 @@ def leer_excel_camarero10(origen):
     raise ValueError("No se pudo leer el archivo Excel de Camarero10 con ninguno de los motores compatibles.")
 
 
+_ULTIMA_DESCARGA_CSV = {}
+
+def refrescar_csv_desde_github(file_name, ttl_segundos=20, force=False):
+    """Descarga la última versión de un CSV desde GitHub para evitar que Streamlit Cloud lea o sobrescriba copias antiguas."""
+    global _ULTIMA_DESCARGA_CSV
+    clean_path = file_name.replace("\\", "/").strip().lstrip("/")
+    ahora = time.time()
+    if not force and (ahora - _ULTIMA_DESCARGA_CSV.get(clean_path, 0)) < ttl_segundos:
+        return False
+    quoted_path = "/".join(urllib.parse.quote(part) for part in clean_path.split("/"))
+    url = f"https://api.github.com/repos/{REPO}/contents/{quoted_path}?ref=main"
+    try:
+        req = urllib.request.Request(url, headers=headers, method="GET")
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            meta = json.loads(resp.read().decode("utf-8"))
+        dl_url = meta.get("download_url")
+        if dl_url:
+            sep = "&" if "?" in dl_url else "?"
+            req_dl = urllib.request.Request(f"{dl_url}{sep}t={int(ahora)}", headers=headers, method="GET")
+            with urllib.request.urlopen(req_dl, timeout=10) as r_dl:
+                raw_bytes = r_dl.read()
+        elif meta.get("content"):
+            raw_bytes = base64.b64decode(meta["content"])
+        else:
+            return False
+        if raw_bytes:
+            local_path = os.path.join(BASE_DIR, clean_path)
+            with open(local_path, "wb") as f_out:
+                f_out.write(raw_bytes)
+            _ULTIMA_DESCARGA_CSV[clean_path] = time.time()
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def descargar_csvs_maestros(archivos=None, ttl_segundos=20, force=False):
+    """Refresca en bloque los CSVs vivos compartidos desde GitHub."""
+    lista = archivos or [
+        "Registro_Albaranes_Compras.csv",
+        "Registro_Ventas_Semanales.csv",
+        "Stock_Actual.csv",
+        "Historico_Precios.csv",
+        "Equivalencias.csv",
+    ]
+    actualizados = []
+    for nom in lista:
+        if refrescar_csv_desde_github(nom, ttl_segundos=ttl_segundos, force=force):
+            actualizados.append(nom)
+    return actualizados
+
+
 def sync_file(file_name, commit_msg=None):
     local_path = os.path.join(BASE_DIR, file_name)
     if not os.path.isfile(local_path):
