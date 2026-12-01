@@ -250,16 +250,23 @@ def refrescar_csv_desde_github(file_name, ttl_segundos=20, force=False):
         req = urllib.request.Request(url, headers=headers, method="GET")
         with urllib.request.urlopen(req, timeout=8) as resp:
             meta = json.loads(resp.read().decode("utf-8"))
-        dl_url = meta.get("download_url")
-        if dl_url:
+        raw_bytes = b""
+        if meta.get("content"):
+            raw_bytes = base64.b64decode(meta["content"])
+        elif meta.get("sha"):
+            # Archivos > 1MB: leer directamente desde Git Blob API (sin caché CDN de raw.githubusercontent)
+            blob_url = f"https://api.github.com/repos/{REPO}/git/blobs/{meta['sha']}"
+            req_b = urllib.request.Request(blob_url, headers=headers, method="GET")
+            with urllib.request.urlopen(req_b, timeout=10) as rb:
+                blob_meta = json.loads(rb.read().decode("utf-8"))
+                if blob_meta.get("content"):
+                    raw_bytes = base64.b64decode(blob_meta["content"])
+        if not raw_bytes and meta.get("download_url"):
+            dl_url = meta["download_url"]
             sep = "&" if "?" in dl_url else "?"
             req_dl = urllib.request.Request(f"{dl_url}{sep}t={int(ahora)}", headers=headers, method="GET")
             with urllib.request.urlopen(req_dl, timeout=10) as r_dl:
                 raw_bytes = r_dl.read()
-        elif meta.get("content"):
-            raw_bytes = base64.b64decode(meta["content"])
-        else:
-            return False
         if raw_bytes:
             local_path = os.path.join(BASE_DIR, clean_path)
             with open(local_path, "wb") as f_out:
