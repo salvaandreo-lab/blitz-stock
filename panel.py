@@ -1898,6 +1898,7 @@ if seccion_activa == "📡 Radar de Albaranes":
         import sync_repo
         importlib.reload(sync_repo)
         sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
+        sync_repo.descargar_csvs_maestros(ttl_segundos=25)
     except Exception as e_sync_ini:
         print(f"Error sincronizando al inicio: {e_sync_ini}")
 
@@ -1913,6 +1914,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     import sync_repo
                     importlib.reload(sync_repo)
                     nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
+                    sync_repo.descargar_csvs_maestros(force=True)
                     if nuevos:
                         st.success(f"¡{len(nuevos)} albarán(es) nuevo(s) descargado(s)!")
                     else:
@@ -1992,6 +1994,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     import sync_repo
                     importlib.reload(sync_repo)
                     nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
+                    sync_repo.descargar_csvs_maestros(force=True)
                     if nuevos:
                         st.success(f"¡Se han descargado {len(nuevos)} albarán(es) nuevo(s)!")
                     else:
@@ -2224,6 +2227,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 o más imágenes juntas, verifica PRIMERO que todas correspondan al MISMO proveedor y al MISMO número de albarán. Si corresponden al mismo documento, combina y extrae TODOS los artículos de todas las páginas en 'articulos' y pon "paginas_coinciden": true.
                         12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
                         13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
+                        14. REGLA DE FECHA REAL (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy).
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
@@ -2365,7 +2369,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                 with col_enc2:
                     fec_alb_val = st.text_input(
                         "📅 Fecha del Documento:", 
-                        value=st.session_state.get("fecha_albaran_ia", "") or datetime.date.today().strftime("%d/%m/%Y"), 
+                        value=st.session_state.get("fecha_albaran_ia", ""), 
+                        placeholder="DD/MM/AAAA",
                         key=f"input_fec_alb_{archivo_actual}"
                     )
                     import modulo_consumos as _mc_val
@@ -2376,7 +2381,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     else:
                         st.session_state.fecha_albaran_ia = fec_alb_val.strip()
                         st.session_state["fecha_albaran_valida"] = False
-                        st.error("⚠️ Fecha del documento inválida (ej. OCR ilegible). Corrígela a formato DD/MM/AAAA antes de archivar.")
+                        st.error("⚠️ Falta la Fecha del Documento o no es válida. Escríbela en formato DD/MM/AAAA para asignar bien la semana.")
                 with col_enc3:
                     pag_act_val = st.session_state.get("pagina_actual_ia", 1)
                     pag_tot_val = st.session_state.get("total_paginas_ia", 1)
@@ -2864,6 +2869,12 @@ if seccion_activa == "📡 Radar de Albaranes":
                 if accion_archivar and not st.session_state.get("fecha_albaran_valida", True):
                     st.error("🛑 Corrige la Fecha del Documento (DD/MM/AAAA) antes de archivar para evitar errores en consumos.")
                 elif accion_archivar:
+                    # Refrescar CSVs vivos desde GitHub justo antes de modificarlos (evita que Cloud pise cambios recientes)
+                    try:
+                        from sync_repo import descargar_csvs_maestros
+                        descargar_csvs_maestros(["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"], force=True)
+                    except Exception:
+                        pass
                     articulos_sumar = {}
                     diccionario_eq, indice_norm = cargar_equivalencias()
                     for art in st.session_state.articulos_ia:
