@@ -334,6 +334,11 @@ def sincronizar_carpeta_eventos():
         df_nuevos = pd.DataFrame(nuevos_eventos, columns=COLUMNAS_EVENTOS)
         df_final = pd.concat([df_existente, df_nuevos], ignore_index=True) if not df_existente.empty else df_nuevos
         df_final.to_csv(ARCHIVO_EVENTOS, index=False, encoding='utf-8-sig')
+        try:
+            from sync_repo import sync_file
+            sync_file("Registro_Eventos_FoodTruck.csv", "Sync: Importar eventos desde carpeta")
+        except Exception:
+            pass
         return len(nuevos_eventos), f"¡Se importaron con éxito {len(nuevos_eventos)} eventos de {len(archivos_validos)} archivos!"
     else:
         return 0, f"Se analizaron {len(archivos_validos)} archivos. Todos los eventos ya estaban al día."
@@ -363,10 +368,32 @@ def cargar_eventos():
         st.error(f"Error cargando eventos: {e}")
         return pd.DataFrame(columns=COLUMNAS_EVENTOS)
 
+def generar_id_evento_anual(df_eventos, fecha_str=""):
+    """Genera un Id_Evento único e independiente por año (EVT-AAAA-NNN) sin reutilizar IDs al borrar."""
+    anio = datetime.date.today().year
+    m_anio = re.search(r'(20\d{2})', str(fecha_str or ""))
+    if m_anio:
+        anio = int(m_anio.group(1))
+    pref = f"EVT-{anio}-"
+    max_seq = 0
+    if df_eventos is not None and not df_eventos.empty and "Id_Evento" in df_eventos.columns:
+        for val in df_eventos["Id_Evento"].astype(str):
+            if val.startswith(pref):
+                suf = val[len(pref):]
+                if suf.isdigit():
+                    max_seq = max(max_seq, int(suf))
+    return f"{pref}{max_seq + 1:03d}"
+
+
 def guardar_evento(nuevo_evento):
     df = cargar_eventos()
     df = pd.concat([df, pd.DataFrame([nuevo_evento])], ignore_index=True)
     df.to_csv(ARCHIVO_EVENTOS, index=False, encoding='utf-8-sig')
+    try:
+        from sync_repo import sync_file
+        sync_file("Registro_Eventos_FoodTruck.csv", f"Sync: Guardar evento {nuevo_evento.get('Id_Evento', '')}")
+    except Exception:
+        pass
 
 def render_modulo_eventos():
     # Encabezado
@@ -640,7 +667,7 @@ def render_modulo_eventos():
                     margen_calc = (beneficio_calc / nuevas_ventas_eur * 100.0) if nuevas_ventas_eur > 0 else 0.0
                     coste_regaladas_calc = nuevas_regaladas * nuevo_coste_burger
 
-                    nuevo_id = f"EVT-2026-{len(df_eventos)+1:03d}"
+                    nuevo_id = generar_id_evento_anual(df_eventos, nueva_fecha)
 
                     registro = {
                         "Id_Evento": nuevo_id,
