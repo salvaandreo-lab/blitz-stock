@@ -247,9 +247,17 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     r_bi = str(row.get('Base_Imponible', '0')).strip()
                     r_centro = str(row.get('Centro', '')).strip()
 
-                    # Coincidencia de Nº de Albarán y Proveedor
+                    # Coincidencia de Nº de Albarán y Proveedor (tolerando separadores '-', '/', espacios)
+                    num_compacto = re.sub(r'[^a-z0-9]', '', num_norm)
+                    r_num_compacto = re.sub(r'[^a-z0-9]', '', r_num)
                     if num_norm and len(num_norm) >= 2 and (prov_norm in r_prov or r_prov in prov_norm):
-                        if (r_num and r_num == num_norm) or (f"nº {num_norm}" in r_notas) or (f"nº: {num_norm}" in r_notas):
+                        coincide_num = (
+                            (r_num and r_num == num_norm)
+                            or (num_compacto and len(num_compacto) >= 4 and r_num_compacto == num_compacto)
+                            or (f"nº {num_norm}" in r_notas)
+                            or (f"nº: {num_norm}" in r_notas)
+                        )
+                        if coincide_num:
                             # Si es la página 2 de 2 (o posterior) en un albarán multipágina
                             if total_paginas > 1 and pagina_actual > 1:
                                 ya_esta_esta_pag = (f"pág {pagina_actual}/{total_paginas}" in r_notas or 
@@ -270,19 +278,13 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                             if (prov_norm in r_prov or r_prov in prov_norm) and (centro_norm in normalizar_texto(r_centro) or normalizar_texto(r_centro) in centro_norm):
                                 if total_paginas > 1 and pagina_actual > 1:
                                     pass
-                                elif num_norm and len(num_norm) >= 2 and r_num and r_num != num_norm:
-                                    # Ambos tienen nº de albarán claro y son DISTINTOS -> solo aviso preventivo, no bloqueo
+                                elif num_norm and len(num_norm) >= 2:
+                                    # Cualquier proveedor con Nº de Albarán claro que no coincide: aviso preventivo, sin bloqueo
+                                    det_num = f" (**{num_albaran}** frente a **{row.get('Num_Albaran')}**)" if r_num else f" (el Nº **{num_albaran}** no figura en ese registro)"
                                     aviso_posible = (
                                         False,
-                                        f"Ojo: posible coincidencia por importe (**{total_bi:.2f} €**), proveedor (**{row.get('Proveedor')}**) y centro (**{r_centro}**), "
-                                        f"pero el Nº de Albarán es distinto (**{num_albaran}** frente a **{row.get('Num_Albaran')}** del {r_fecha}).",
-                                        "POSIBLE_DUPLICADO_AVISO"
-                                    )
-                                elif "vaca rosa" in prov_norm and num_norm and len(num_norm) >= 2:
-                                    aviso_posible = (
-                                        False,
-                                        f"Ojo: en **{r_centro}** hay otro albarán de **{row.get('Proveedor')}** por **{total_bi:.2f} €** ({r_fecha}), "
-                                        f"pero el Nº de Albarán actual (**{num_albaran}**) no coincide con ese registro.",
+                                        f"Ojo: posible coincidencia por importe (**{total_bi:.2f} €**), proveedor (**{row.get('Proveedor')}**) y centro (**{r_centro}** del {r_fecha}), "
+                                        f"pero el Nº de Albarán no coincide{det_num}.",
                                         "POSIBLE_DUPLICADO_AVISO"
                                     )
                                 else:
