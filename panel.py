@@ -2385,7 +2385,20 @@ if seccion_activa == "📡 Radar de Albaranes":
                     _f_parsed = _mc_val._parsear_fecha_o_none(fec_alb_val.strip())
                     if _f_parsed is not None:
                         st.session_state.fecha_albaran_ia = _f_parsed.strftime("%d/%m/%Y")
-                        st.session_state["fecha_albaran_valida"] = True
+                        _dias_diff = (datetime.date.today() - _f_parsed).days
+                        if _dias_diff > 45 or _dias_diff < -15:
+                            _chk_fec_ant = st.checkbox(
+                                f"Confirmar fecha lejana ({st.session_state.fecha_albaran_ia})",
+                                value=False,
+                                key=f"chk_fec_ant_{archivo_actual}_{st.session_state.fecha_albaran_ia}"
+                            )
+                            if not _chk_fec_ant:
+                                st.session_state["fecha_albaran_valida"] = False
+                                st.error(f"🚨 Fecha sospechosa leída por IA (`{st.session_state.fecha_albaran_ia}`, dif {_dias_diff} días respecto a hoy). Revisa si es un error de lectura (ej. `01/12` leído como `01/02`) o marca la casilla para confirmarla.")
+                            else:
+                                st.session_state["fecha_albaran_valida"] = True
+                        else:
+                            st.session_state["fecha_albaran_valida"] = True
                     else:
                         st.session_state.fecha_albaran_ia = fec_alb_val.strip()
                         st.session_state["fecha_albaran_valida"] = False
