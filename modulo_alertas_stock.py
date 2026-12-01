@@ -1,4 +1,6 @@
 import os
+import re
+import html
 import time
 import json
 import urllib.request
@@ -34,6 +36,8 @@ def obtener_articulos_bajo_minimo(centro=None):
         df_stock = pd.read_csv(ARCHIVO_STOCK, encoding='utf-8-sig', dtype=str).fillna("")
         df_min = pd.read_csv(ARCHIVO_STOCK_MINIMO, encoding='utf-8-sig', dtype=str).fillna("0.0")
         
+        df_stock["Centro"] = df_stock["Centro"].apply(lambda x: re.sub(r'\s+', ' ', str(x).strip()))
+        df_min["Centro"] = df_min["Centro"].apply(lambda x: re.sub(r'\s+', ' ', str(x).strip()))
         df_stock["Cantidad_Stock"] = pd.to_numeric(df_stock["Cantidad_Stock"], errors='coerce').fillna(0.0)
         df_min["Stock_Minimo"] = pd.to_numeric(df_min["Stock_Minimo"], errors='coerce').fillna(0.0)
         
@@ -42,7 +46,8 @@ def obtener_articulos_bajo_minimo(centro=None):
         merged = merged[~merged["Centro"].str.contains("Truck|Evento", na=False, case=False)]
         
         if centro:
-            merged = merged[merged["Centro"].str.lower() == str(centro).strip().lower()]
+            centro_norm = re.sub(r'\s+', ' ', str(centro).strip()).lower()
+            merged = merged[merged["Centro"].str.lower() == centro_norm]
             
         bajo_minimo = merged[merged["Cantidad_Stock"] <= merged["Stock_Minimo"]].copy()
         
@@ -79,46 +84,34 @@ def enviar_alerta_telegram_stock(df_bajo_minimo=None, origen="Panel"):
     total_roturas = int(df_bajo_minimo["Es_Rotura"].sum())
     
     mensaje = (
-        f"🚨 *ALERTA DE INVENTARIO BLITZ STOCK*\n"
+        f"🚨 <b>ALERTA DE INVENTARIO BLITZ STOCK</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
-        f"⚠️ Se han detectado *{total_articulos} artículos* bajo stock mínimo.\n"
-        f"🔴 *Roturas críticas (Stock 0):* {total_roturas}\n\n"
+        f"⚠️ Se han detectado <b>{total_articulos} artículos</b> bajo stock mínimo.\n"
+        f"🔴 <b>Roturas críticas (Stock 0):</b> {total_roturas}\n\n"
     )
     
     # Agrupar por Centro
     for centro, grupo in df_bajo_minimo.groupby("Centro"):
         roturas_c = int(grupo["Es_Rotura"].sum())
-        mensaje += f"📍 *{centro}* ({len(grupo)} productos | {roturas_c} a cero):\n"
+        mensaje += f"📍 <b>{html.escape(str(centro))}</b> ({len(grupo)} productos | {roturas_c} a cero):\n"
         
         # Mostrar los 5 más críticos por centro
         top_articulos = grupo.head(5)
         for _, r in top_articulos.iterrows():
             icono = "🔴" if r["Es_Rotura"] else "🟡"
-            ud = r.get("Unidad_Inventario", "ud")
-            mensaje += f"  {icono} _{r['Producto_Maestro']}_: `{r['Cantidad_Stock']:.1f}` / min: `{r['Stock_Minimo']:.1f}` {ud}\n"
+            ud = html.escape(str(r.get("Unidad_Inventario", "ud")))
+            prod_nom = html.escape(str(r["Producto_Maestro"]))
+            mensaje += f"  {icono} <i>{prod_nom}</i>: <code>{r['Cantidad_Stock']:.1f}</code> / min: <code>{r['Stock_Minimo']:.1f}</code> {ud}\n"
             
         if len(grupo) > 5:
-            mensaje += f"  _...y {len(grupo) - 5} artículos más bajo mínimos._\n"
+            mensaje += f"  <i>...y {len(grupo) - 5} artículos más bajo mínimos.</i>\n"
         mensaje += "\n"
         
-    mensaje += f"📱 _Consulta el asistente de pedidos en Blitz Stock para generar reposición._"
+    mensaje += f"📱 <i>Consulta el asistente de pedidos en Blitz Stock para generar reposición.</i>"
     
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {
-        "chat_id": chat_id,
-        "text": mensaje,
-        "parse_mode": "Markdown"
-    }
-    data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     try:
-        req = urllib.request.Request(
-            url, 
-            data=data, 
-            headers={"Content-Type": "application/json; charset=utf-8"},
-            method="POST"
-        )
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            return resp.status == 200
+        from sync_repo import enviar_telegram_seguro
+        return enviar_telegram_seguro(mensaje, parse_mode="HTML", timeout=5)
     except Exception as e:
         print(f"[Telegram Stock Error] {e}")
         return False
