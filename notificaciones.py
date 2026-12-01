@@ -5,6 +5,7 @@ import csv
 import shutil
 import urllib.request
 import urllib.parse
+import urllib.error
 from win11toast import toast
 import functools
 
@@ -63,36 +64,116 @@ def enviar_telegram(texto):
         print(f"[Telegram] Error: {e}")
         return False
 
-def procesar_nuevo_albaran(ruta_completa):
+def _log_vigilante(msg):
+    try:
+        ts = time.strftime("%Y-%m-%d %H:%M:%S")
+        with open(os.path.join(BASE_DIR, "notificaciones.log"), "a", encoding="utf-8") as f_log:
+            f_log.write(f"[{ts}] {msg}\n")
+    except Exception:
+        pass
+
+
+def procesar_nuevo_albaran(ruta_completa, notificar=True):
     nom_archivo = os.path.basename(ruta_completa)
     nom_carpeta = os.path.basename(os.path.dirname(ruta_completa))
     centro = MAPA_CENTROS.get(nom_carpeta, nom_carpeta)
     rel_path = os.path.join(nom_carpeta, nom_archivo)
     
     print(f"\n[ALBARÁN DETECTADO] {nom_archivo} en {centro}")
+    _log_vigilante(f"Detectado {rel_path}")
     
-    # 1. ENVIAR AVISO INMEDIATO A TELEGRAM (SIN ESPERAS, < 1 seg, formato HTML seguro y UTF-8)
-    mensaje = (
-        f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
-        f"📍 <b>Centro:</b> {centro}\n"
-        f"📄 <b>Archivo:</b> <code>{nom_archivo}</code>\n\n"
-        f"👀 <i>Foto subida desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>"
-    )
-    enviar_telegram(mensaje)
-    
-    # 2. Notificación local en Windows (no bloqueante)
-    try:
-        import threading
-        threading.Thread(target=lambda: toast("🍔 Blitz Stock", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
-    except Exception:
-        pass
+    if notificar:
+        # 1. ENVIAR AVISO INMEDIATO A TELEGRAM (SIN ESPERAS, < 1 seg, formato HTML seguro y UTF-8)
+        mensaje = (
+            f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
+            f"📍 <b>Centro:</b> {centro}\n"
+            f"📄 <b>Archivo:</b> <code>{nom_archivo}</code>\n\n"
+            f"👀 <i>Foto subida desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>"
+        )
+        enviar_telegram(mensaje)
+        
+        # 2. Notificación local en Windows (no bloqueante)
+        try:
+            import threading
+            threading.Thread(target=lambda: toast("🍔 Blitz Stock", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
+        except Exception:
+            pass
         
     # 3. Sincronizar de inmediato a GitHub para que aparezca en Streamlit Cloud
     try:
         from sync_repo import sync_file
-        sync_file(rel_path, f"Nuevo albarán en {centro}: {nom_archivo}")
+        ok = bool(sync_file(rel_path, f"Nuevo albarán en {centro}: {nom_archivo}"))
+        _log_vigilante(f"Sync GitHub {rel_path} -> {ok}")
+        return ok
     except Exception as e:
         print(f"[GitHub Sync] Error: {e}")
+        _log_vigilante(f"Error Sync GitHub {rel_path}: {e}")
+        return False
+
+
+def sincronizar_pendientes_con_github():
+    """Al arrancar: limpia lo ya archivado/descartado en GitHub y sube cualquier foto local que falte en GitHub."""
+    try:
+        import sync_repo
+        archivados_gh = set()
+        try:
+            for page in (1, 2):
+                u_c = f"https://api.github.com/repos/{sync_repo.REPO}/commits?per_page=100&page={page}"
+                req_c = urllib.request.Request(u_c, headers=sync_repo.headers, method="GET")
+                with urllib.request.urlopen(req_c, timeout=8) as rc:
+                    for c in json.loads(rc.read().decode("utf-8")):
+                        msg = c.get("commit", {}).get("message", "")
+                        if msg.startswith("Archivar ") or msg.startswith("Descartar ") or msg.startswith("Eliminar "):
+                            part = msg.split(":", 1)[-1].replace("Archivar ", "").strip()
+                            archivados_gh.add(part)
+        except Exception:
+            pass
+
+        carpeta_proc = os.path.join(BASE_DIR, "Albaranes_Procesados")
+        os.makedirs(carpeta_proc, exist_ok=True)
+
+        for carpeta in CARPETAS_ENTRADA:
+            if not os.path.isdir(carpeta):
+                continue
+            nom_carpeta = os.path.basename(carpeta)
+            locales = [
+                f for f in sorted(os.listdir(carpeta))
+                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))
+                and os.path.isfile(os.path.join(carpeta, f))
+                and os.path.getsize(os.path.join(carpeta, f)) > 0
+            ]
+            if not locales:
+                continue
+            url = f"https://api.github.com/repos/{sync_repo.REPO}/contents/{nom_carpeta}"
+            en_gh = set()
+            try:
+                req = urllib.request.Request(url, headers=sync_repo.headers, method="GET")
+                with urllib.request.urlopen(req, timeout=8) as r:
+                    items = json.loads(r.read().decode("utf-8"))
+                if isinstance(items, list):
+                    en_gh = {it.get("name") for it in items if it.get("type") == "file"}
+            except urllib.error.HTTPError as e:
+                if e.code != 404:
+                    continue
+            except Exception:
+                continue
+            for f in locales:
+                rel = f"{nom_carpeta}/{f}"
+                ruta = os.path.join(carpeta, f)
+                if rel in archivados_gh:
+                    try:
+                        dst = os.path.join(carpeta_proc, f)
+                        if os.path.exists(dst):
+                            b, e = os.path.splitext(f)
+                            dst = os.path.join(carpeta_proc, f"{b}_{int(time.time())}{e}")
+                        shutil.move(ruta, dst)
+                        _log_vigilante(f"Limpiado al arrancar (ya archivado en GH): {rel}")
+                    except Exception:
+                        pass
+                elif f not in en_gh:
+                    procesar_nuevo_albaran(ruta, notificar=False)
+    except Exception as e:
+        _log_vigilante(f"Error en sincronizar_pendientes_con_github: {e}")
 
 def limpiar_albaranes_archivados_local():
     """Mueve a Albaranes_Procesados cualquier archivo local que ya haya sido registrado en compras."""
@@ -141,6 +222,13 @@ def vigilar_carpetas():
                     
     print(f"Estado inicial: {len(archivos_conocidos)} albaranes existentes monitorizados.")
     
+    # Comprobación inicial: limpiar archivados y asegurar que todo pendiente local esté en GitHub
+    try:
+        limpiar_albaranes_archivados_local()
+        sincronizar_pendientes_con_github()
+    except Exception as e:
+        _log_vigilante(f"Error arranque sync: {e}")
+
     # Comprobación de copia de seguridad semanal al arrancar
     try:
         from copia_seguridad import verificar_y_ejecutar_semanal
@@ -149,6 +237,7 @@ def vigilar_carpetas():
         print(f"[Backup] Error: {e}")
         
     ciclo_backup = 0
+    pendientes_reintento = set()
     while True:
         time.sleep(3) # Comprobar cada 3 segundos
         
@@ -157,20 +246,40 @@ def vigilar_carpetas():
             if os.path.exists(carpeta):
                 for f in os.listdir(carpeta):
                     if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
-                        archivos_actuales.add(os.path.join(carpeta, f))
+                        ruta_p = os.path.join(carpeta, f)
+                        try:
+                            if os.path.isfile(ruta_p) and os.path.getsize(ruta_p) > 0:
+                                archivos_actuales.add(ruta_p)
+                        except OSError:
+                            pass
                         
-        nuevos = archivos_actuales - archivos_conocidos
+        nuevos = sorted(archivos_actuales - archivos_conocidos)
         
-        if nuevos:
-            for ruta_nueva in nuevos:
-                try:
-                    procesar_nuevo_albaran(ruta_nueva)
-                except Exception as e:
-                    print(f"Error procesando {ruta_nueva}: {e}")
-                    
-        archivos_conocidos = archivos_actuales
+        for ruta_nueva in nuevos:
+            try:
+                ok = procesar_nuevo_albaran(ruta_nueva, notificar=True)
+                if ok:
+                    archivos_conocidos.add(ruta_nueva)
+                else:
+                    pendientes_reintento.add(ruta_nueva)
+                    archivos_conocidos.add(ruta_nueva)
+            except Exception as e:
+                print(f"Error procesando {ruta_nueva}: {e}")
+                pendientes_reintento.add(ruta_nueva)
+
+        # Reintentar cualquier subida a GitHub que hubiera fallado (sin reenviar Telegram)
+        if pendientes_reintento:
+            a_reintentar = list(pendientes_reintento)
+            for ruta_retry in a_reintentar:
+                if not os.path.isfile(ruta_retry):
+                    pendientes_reintento.discard(ruta_retry)
+                    continue
+                if procesar_nuevo_albaran(ruta_retry, notificar=False):
+                    pendientes_reintento.discard(ruta_retry)
+
+        archivos_conocidos &= archivos_actuales
         
-        # Limpiar albaranes que ya hayan sido archivados en compras
+        # Limpiar albaranes archivados localmente
         if ciclo_backup % 5 == 0:
             try:
                 limpiar_albaranes_archivados_local()
