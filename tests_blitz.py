@@ -412,6 +412,7 @@ def test_13_diciembre_y_persistencia_compras(src):
     # panel.py debe persistir errores de consumos y tener respaldo directo
     assert "error_consumos_persistente" in src
     assert "ciclo_fb = modulo_consumos.calcular_ciclo_operativo" in src
+    assert "REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL)" in src
 
 
 def main():
