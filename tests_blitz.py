@@ -370,6 +370,20 @@ def test_11_orden_makro_pedidos():
     assert makro_ord.index("JALAPEÑO FRESCO") < makro_ord.index("CEBOLLA MORADA") < makro_ord.index("LECHUGA")
 
 
+def test_12_no_mutar_chk_multi_despues_de_instanciar(src):
+    pos_widget = src.find("key=key_chk_multi")
+    assert pos_widget != -1, "Falta widget chk_multi con key_chk_multi"
+    despues = src[pos_widget:]
+    assert 'st.session_state[f"chk_multi_' not in despues, (
+        "REGRESIÓN Streamlit: se intenta modificar chk_multi_ después de instanciar el checkbox."
+    )
+    assert 'st.session_state[f"sel_pag2_' not in despues, (
+        "REGRESIÓN Streamlit: se intenta modificar sel_pag2_ después de instanciar el selectbox."
+    )
+    assert 'st.session_state[f"desmarcar_multi_' in despues
+    assert 'st.session_state[f"activar_multi_' in despues
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -384,6 +398,7 @@ def main():
         ("09 Integridad y no duplicidad de CSVs", lambda: test_09_integridad_csvs(ns)),
         ("10 Filtro compras semana operativa (L-M incluidos)", lambda: test_10_consumos_semana_operativa_y_fechas()),
         ("11 Orden Makro en Pedidos de Centros", lambda: test_11_orden_makro_pedidos()),
+        ("12 Sin mutación post-widget de chk_multi_", lambda: test_12_no_mutar_chk_multi_despues_de_instanciar(src)),
     ]
     fallos = []
     for nombre, fn in pruebas:
