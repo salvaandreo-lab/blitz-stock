@@ -520,6 +520,11 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     id_27 = me.generar_id_evento_anual(None, "15/05/2027")
     assert id_27 == "EVT-2027-001", f"ID anual inesperado: {id_27}"
 
+    # 8. Modelos Gemini activos (sin modelos deprecados 2.5/1.5 ni flash-lite-latest 404)
+    assert "gemini-3.5-flash-lite" in src and "gemini-3.1-flash-lite" in src
+    assert "gemini-flash-lite-latest" not in src
+    assert "gemini-2.5-flash" not in src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
