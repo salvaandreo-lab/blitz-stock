@@ -1,5 +1,6 @@
 import os
 import csv
+import html
 import shutil
 import json
 import re
@@ -14,6 +15,7 @@ import streamlit as st
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 import pandas as pd
 from google import genai
+from google.genai import types
 
 # ==========================================
 # 1. CONFIGURACIÓN E INFRAESTRUCTURA
@@ -149,9 +151,10 @@ CARPETAS_ENTRADA = [
 CARPETA_PROCESADOS = os.path.join(BASE_DIR, "Albaranes_Procesados")
 CARPETA_DESCARTADOS = os.path.join(BASE_DIR, "Albaranes_Descartados")
 ARCHIVO_COMPRAS_ALBARANES = os.path.join(BASE_DIR, "Registro_Albaranes_Compras.csv")
+EXTENSIONES_ALBARAN = ('.png', '.jpg', '.jpeg', '.webp', '.pdf')
 
 CENTROS_BLITZ = [
-    "Blitz  Juan de Borbón", 
+    "Blitz Juan de Borbón", 
     "Blitz Ronda Sur", 
     "Food Truck Grande", 
     "Food Truck Pequeña"
@@ -167,6 +170,92 @@ for carpeta in CARPETAS_ENTRADA + [CARPETA_PROCESADOS, CARPETA_DESCARTADOS]:
 # ==========================================
 # 🛡️ MOTOR ANTI-DUPLICADOS DE ALBARANES
 # ==========================================
+def _es_pdf(ruta_archivo):
+    return str(ruta_archivo or "").strip().lower().endswith(".pdf")
+
+def _renderizar_paginas_pdf(ruta_pdf, mejorar_nitidez=False, max_paginas=8):
+    """Renderiza páginas de un PDF a imágenes PIL usando PyMuPDF si está disponible."""
+    imagenes = []
+    try:
+        import fitz
+        zoom = 2.5 if mejorar_nitidez else 1.8
+        mat = fitz.Matrix(zoom, zoom)
+        with fitz.open(ruta_pdf) as doc:
+            for idx_pag, page in enumerate(doc):
+                if idx_pag >= max_paginas:
+                    break
+                pix = page.get_pixmap(matrix=mat, alpha=False)
+                img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+                if mejorar_nitidez:
+                    img = ImageOps.autocontrast(img, cutoff=1)
+                    img = ImageEnhance.Contrast(img).enhance(1.4)
+                    img = ImageEnhance.Sharpness(img).enhance(2.0)
+                imagenes.append(img)
+    except Exception:
+        pass
+    return imagenes
+
+def _preparar_contenido_ia(ruta_archivo, mejorar_nitidez=False):
+    """Prepara una imagen PIL o un documento PDF para enviarlo a Gemini."""
+    if _es_pdf(ruta_archivo):
+        with open(ruta_archivo, "rb") as f_pdf:
+            return types.Part.from_bytes(data=f_pdf.read(), mime_type="application/pdf")
+    return preparar_imagen_ia(ruta_archivo, mejorar_nitidez=mejorar_nitidez)
+
+def _render_preview_albaran(ruta_archivo, caption="", mejorar_nitidez=False):
+    """Muestra la vista previa de una imagen o de todas las páginas de un PDF en Streamlit."""
+    if _es_pdf(ruta_archivo):
+        pags = _renderizar_paginas_pdf(ruta_archivo, mejorar_nitidez=mejorar_nitidez)
+        if pags:
+            tot = len(pags)
+            for idx_p, im_p in enumerate(pags):
+                pie = f"{caption} · Pág. {idx_p + 1}/{tot}" if tot > 1 else caption
+                st.image(im_p, caption=pie, use_container_width=True)
+        else:
+            st.info(f"📄 Documento PDF preparado para lectura con IA: **{os.path.basename(ruta_archivo)}**")
+    else:
+        img_prev = preparar_imagen_ia(ruta_archivo, mejorar_nitidez=True) if mejorar_nitidez else ruta_archivo
+        st.image(img_prev, caption=caption, use_container_width=True)
+
+def _descartar_archivos_albaran(ruta_origen, rutas_adjuntas=None):
+    """Mueve a Descartados la hoja principal y todas las páginas adjuntas, y las elimina de GitHub."""
+    rutas_a_mover = []
+    if ruta_origen and os.path.isfile(ruta_origen):
+        rutas_a_mover.append(ruta_origen)
+    for r_adj in (rutas_adjuntas or []):
+        if r_adj and os.path.isfile(r_adj) and r_adj not in rutas_a_mover:
+            rutas_a_mover.append(r_adj)
+
+    for r_m in rutas_a_mover:
+        nom_m = os.path.basename(r_m)
+        ruta_desc = os.path.join(CARPETA_DESCARTADOS, nom_m)
+        if os.path.exists(ruta_desc):
+            base_n, ext_n = os.path.splitext(nom_m)
+            ruta_desc = os.path.join(CARPETA_DESCARTADOS, f"{base_n}_{int(time.time())}{ext_n}")
+        shutil.move(r_m, ruta_desc)
+        try:
+            from sync_repo import delete_file_from_github
+            delete_file_from_github(os.path.relpath(r_m, BASE_DIR))
+        except Exception:
+            pass
+
+    st.session_state.archivo_actual = ""
+    st.session_state.ia_procesada = False
+    st.session_state.archivo_segunda_pagina = ""
+    st.session_state.archivos_paginas_extra = []
+
+def _sincronizar_archivos_nube(archivos_rel, motivo="Actualización desde panel"):
+    """Sincroniza una lista de archivos con GitHub y devuelve la lista de los que fallaron."""
+    fallos = []
+    try:
+        from sync_repo import sync_file
+        for arch in archivos_rel:
+            if not sync_file(arch, motivo):
+                fallos.append(arch)
+    except Exception as e_sync:
+        fallos.append(str(e_sync))
+    return fallos
+
 def preparar_imagen_ia(ruta_img, mejorar_nitidez=False):
     """Abre la imagen, corrige orientacion EXIF y opcionalmente mejora nitidez, resolucion y contraste."""
     img = Image.open(ruta_img)
@@ -466,19 +555,22 @@ def sumar_stock_albaran(centro, articulos_sumar):
     if not os.path.isfile(ARCHIVO_STOCK) or not articulos_sumar:
         return
     df_stock = pd.read_csv(ARCHIVO_STOCK, encoding='utf-8-sig', dtype=str)
+    centro_clean = re.sub(r'\s+', ' ', str(centro or "").strip())
+    centros_norm = df_stock["Centro"].astype(str).apply(lambda x: re.sub(r'\s+', ' ', x.strip()))
     for m, cant in articulos_sumar.items():
-        mask = (df_stock["Centro"] == centro) & (df_stock["Producto_Maestro"].str.upper() == m.upper())
+        mask = (centros_norm == centro_clean) & (df_stock["Producto_Maestro"].str.upper() == m.upper())
         if mask.any():
             val_actual = float(df_stock.loc[mask, "Cantidad_Stock"].values[0] or 0.0)
             df_stock.loc[mask, "Cantidad_Stock"] = str(round(val_actual + cant, 2))
         else:
             df_stock = pd.concat([df_stock, pd.DataFrame([{
-                "Centro": centro,
+                "Centro": centro_clean,
                 "Producto_Maestro": m,
                 "Referencia": "",
                 "Cantidad_Stock": str(round(cant, 2)),
                 "Unidad_Inventario": ""
             }])], ignore_index=True)
+            centros_norm = df_stock["Centro"].astype(str).apply(lambda x: re.sub(r'\s+', ' ', x.strip()))
     df_stock.to_csv(ARCHIVO_STOCK, index=False, encoding='utf-8-sig')
 
 # ==========================================
@@ -964,45 +1056,32 @@ def enviar_notificacion_telegram(proveedor, centro, articulos):
     total_dinero = 0.0
     for art in articulos:
         if art.get("ignorado", False): continue
-        n = art.get("nombre", "")[:28]
-        c = art.get("val_calc_final", art.get("cantidad", 0))
+        n = html.escape(str(art.get("nombre", "")[:28]))
+        c = html.escape(str(art.get("val_calc_final", art.get("cantidad", 0))))
         p = art.get("precio_unitario_final", art.get("precio_final", 0.0))
-        u = art.get("unidad", "")
+        u = html.escape(str(art.get("unidad", "")))
         try:
             total_dinero += float(c) * float(p)
-        except:
+        except Exception:
             pass
-        lineas_art.append(f"• {c} {u} *{n}*")
+        lineas_art.append(f"• {c} {u} <b>{n}</b>")
         
     resumen_items = "\n".join(lineas_art[:6])
     if len(lineas_art) > 6:
-        resumen_items += f"\n_... y {len(lineas_art) - 6} productos más_"
+        resumen_items += f"\n<i>... y {len(lineas_art) - 6} productos más</i>"
         
     mensaje = (
-        f"🍔 *BLITZ STOCK · ALBARÁN ARCHIVADO*\n\n"
-        f"📍 *Centro:* {centro}\n"
-        f"🏢 *Proveedor:* {proveedor}\n"
-        f"💰 *Total estimado:* {total_dinero:.2f} €\n\n"
-        f"📦 *Productos:* \n{resumen_items}\n\n"
-        f"✅ _Stock sumado y actualizado en tiempo real_"
+        f"🍔 <b>BLITZ STOCK · ALBARÁN ARCHIVADO</b>\n\n"
+        f"📍 <b>Centro:</b> {html.escape(str(centro))}\n"
+        f"🏢 <b>Proveedor:</b> {html.escape(str(proveedor))}\n"
+        f"💰 <b>Total estimado:</b> {total_dinero:.2f} €\n\n"
+        f"📦 <b>Productos:</b> \n{resumen_items}\n\n"
+        f"✅ <i>Stock sumado y actualizado en tiempo real</i>"
     )
     
     try:
-        import urllib.request
-        import json
-        url = f"https://api.telegram.org/bot{token}/sendMessage"
-        payload = {
-            "chat_id": chat_id,
-            "text": mensaje,
-            "parse_mode": "Markdown"
-        }
-        req = urllib.request.Request(
-            url,
-            data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json", "User-Agent": "Blitz-Stock-App"}
-        )
-        with urllib.request.urlopen(req, timeout=5) as r:
-            pass
+        from sync_repo import enviar_telegram_seguro
+        enviar_telegram_seguro(mensaje, parse_mode="HTML", timeout=5)
     except Exception:
         pass
 
@@ -1848,7 +1927,7 @@ if seccion_activa == "📡 Radar de Albaranes":
     for carpeta in CARPETAS_ENTRADA:
         if os.path.exists(carpeta):
             for f in os.listdir(carpeta):
-                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                if f.lower().endswith(EXTENSIONES_ALBARAN):
                     total_albaranes += 1
 
     total_recetas = 0
@@ -1878,7 +1957,7 @@ if seccion_activa == "📡 Radar de Albaranes":
     for carpeta in CARPETAS_ENTRADA:
         if os.path.exists(carpeta):
             for f in os.listdir(carpeta):
-                if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                if f.lower().endswith(EXTENSIONES_ALBARAN):
                     archivos_en_cola.append((carpeta, f))
     
     # 🕒 Ordenar SIEMPRE por fecha/hora más reciente primero (enteros para que '(1)' y '(2)' queden contiguos)
@@ -1954,20 +2033,9 @@ if seccion_activa == "📡 Radar de Albaranes":
             if es_dup_img:
                 st.error(f"🚨 **FOTO DUPLICADA DETECTADA:**\n\n{motivo_dup_img}")
                 if st.button("🗑️ Descartar Foto Duplicada", type="secondary", key=f"btn_desc_foto_{archivo_actual}", use_container_width=True):
-                    ruta_desc = os.path.join(CARPETA_DESCARTADOS, archivo_actual)
-                    if os.path.exists(ruta_desc):
-                        base_n, ext_n = os.path.splitext(archivo_actual)
-                        ruta_desc = os.path.join(CARPETA_DESCARTADOS, f"{base_n}_{int(time.time())}{ext_n}")
-                    shutil.move(ruta_origen, ruta_desc)
-                    try:
-                        from sync_repo import delete_file_from_github
-                        rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
-                        delete_file_from_github(rel_origen)
-                    except Exception:
-                        pass
-                    st.warning(f"🗑️ Foto descartada y movida a descartes ({archivo_actual}).")
-                    st.session_state.archivo_actual = ""
-                    st.session_state.ia_procesada = False
+                    rutas_extra_desc = [st.session_state.get("archivo_segunda_pagina", "")] + list(st.session_state.get("archivos_paginas_extra", []))
+                    _descartar_archivos_albaran(ruta_origen, rutas_extra_desc)
+                    st.warning(f"🗑️ Albarán descartado y movido a descartes ({archivo_actual}).")
                     time.sleep(0.6)
                     st.rerun()
 
@@ -2053,23 +2121,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                 st.session_state.archivo_segunda_pagina = ""
                 st.session_state.archivos_paginas_extra = []
 
-            img_preview_1 = preparar_imagen_ia(ruta_origen, mejorar_nitidez=True) if chk_nitidez else ruta_origen
             rutas_adjuntas = [r for r in ([ruta_segunda_pag] + rutas_paginas_extra) if r and os.path.isfile(r)]
             if rutas_adjuntas:
                 titulos_tabs = ["📄 Hoja actual"] + [f"📄 Página {idx_p + 2}" for idx_p in range(len(rutas_adjuntas))]
                 tabs_prev = st.tabs(titulos_tabs)
                 with tabs_prev[0]:
-                    st.image(img_preview_1, caption=f"Hoja actual: {archivo_actual}", use_container_width=True)
+                    _render_preview_albaran(ruta_origen, caption=f"Hoja actual: {archivo_actual}", mejorar_nitidez=chk_nitidez)
                 for idx_p, r_adj in enumerate(rutas_adjuntas):
-                    img_adj = preparar_imagen_ia(r_adj, mejorar_nitidez=True) if chk_nitidez else r_adj
                     with tabs_prev[idx_p + 1]:
-                        st.image(img_adj, caption=f"Página {idx_p + 2}: {os.path.basename(r_adj)}", use_container_width=True)
+                        _render_preview_albaran(r_adj, caption=f"Página {idx_p + 2}: {os.path.basename(r_adj)}", mejorar_nitidez=chk_nitidez)
             else:
-                st.image(img_preview_1, caption=f"En cola: {archivo_actual}" + (" (Nitidez Mejorada)" if chk_nitidez else ""), use_container_width=True)
+                _render_preview_albaran(ruta_origen, caption=f"En cola: {archivo_actual}" + (" (Nitidez Mejorada)" if chk_nitidez else ""), mejorar_nitidez=chk_nitidez)
             
         with col_datos:
             centros_blitz = [
-                "Blitz  Juan de Borbón", 
+                "Blitz Juan de Borbón", 
                 "Blitz Ronda Sur", 
                 "Food Truck Grande", 
                 "Food Truck Pequeña"
@@ -2140,7 +2206,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             raise ValueError("Clave API de Google no configurada.")
 
                         cliente_ia_activo = genai.Client(api_key=clave_activa)
-                        img = preparar_imagen_ia(ruta_origen, mejorar_nitidez=chk_nitidez)
+                        img = _preparar_contenido_ia(ruta_origen, mejorar_nitidez=chk_nitidez)
                         
                         prompt_estricto = """
                         Eres un OCR experto de facturas y albaranes de hostelería. Lee este documento con máxima precisión.
@@ -2177,18 +2243,18 @@ if seccion_activa == "📡 Radar de Albaranes":
                         contents_ia = [prompt_estricto, img]
                         ruta_segunda_pag = st.session_state.get("archivo_segunda_pagina", "")
                         if ruta_segunda_pag and os.path.isfile(ruta_segunda_pag):
-                            img2 = preparar_imagen_ia(ruta_segunda_pag, mejorar_nitidez=chk_nitidez)
+                            img2 = _preparar_contenido_ia(ruta_segunda_pag, mejorar_nitidez=chk_nitidez)
                             contents_ia.append(img2)
                         rutas_extra_ia = [r for r in st.session_state.get("archivos_paginas_extra", []) if r and os.path.isfile(r) and r != ruta_segunda_pag]
                         for r_ex_ia in rutas_extra_ia:
-                            contents_ia.append(preparar_imagen_ia(r_ex_ia, mejorar_nitidez=chk_nitidez))
+                            contents_ia.append(_preparar_contenido_ia(r_ex_ia, mejorar_nitidez=chk_nitidez))
                         
                         import time
-                        # Cadena de modelos de máxima resiliencia ante picos de demanda (503 / 429)
+                        # Cadena de modelos reales y estables ante picos de demanda (503 / 429)
                         if chk_nitidez:
-                            modelos_a_probar = ['gemini-3.8-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest']
+                            modelos_a_probar = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest']
                         else:
-                            modelos_a_probar = ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest', 'gemini-3.8-flash']
+                            modelos_a_probar = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-flash-latest', 'gemini-flash-lite-latest']
                         respuesta = None
                         ultimo_error = None
                         
@@ -2302,7 +2368,15 @@ if seccion_activa == "📡 Radar de Albaranes":
                         value=st.session_state.get("fecha_albaran_ia", "") or datetime.date.today().strftime("%d/%m/%Y"), 
                         key=f"input_fec_alb_{archivo_actual}"
                     )
-                    st.session_state.fecha_albaran_ia = fec_alb_val.strip()
+                    import modulo_consumos as _mc_val
+                    _f_parsed = _mc_val._parsear_fecha_o_none(fec_alb_val.strip())
+                    if _f_parsed is not None:
+                        st.session_state.fecha_albaran_ia = _f_parsed.strftime("%d/%m/%Y")
+                        st.session_state["fecha_albaran_valida"] = True
+                    else:
+                        st.session_state.fecha_albaran_ia = fec_alb_val.strip()
+                        st.session_state["fecha_albaran_valida"] = False
+                        st.error("⚠️ Fecha del documento inválida (ej. OCR ilegible). Corrígela a formato DD/MM/AAAA antes de archivar.")
                 with col_enc3:
                     pag_act_val = st.session_state.get("pagina_actual_ia", 1)
                     pag_tot_val = st.session_state.get("total_paginas_ia", 1)
@@ -2777,20 +2851,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                     col_b1, col_b2 = st.columns([1, 1])
                     with col_b1:
                         if st.button("🗑️ Descartar Albarán (Es un duplicado)", type="secondary", key=f"btn_desc_bot_{archivo_actual}", use_container_width=True):
-                            ruta_desc = os.path.join(CARPETA_DESCARTADOS, archivo_actual)
-                            if os.path.exists(ruta_desc):
-                                base_n, ext_n = os.path.splitext(archivo_actual)
-                                ruta_desc = os.path.join(CARPETA_DESCARTADOS, f"{base_n}_{int(time.time())}{ext_n}")
-                            shutil.move(ruta_origen, ruta_desc)
-                            try:
-                                from sync_repo import delete_file_from_github
-                                rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
-                                delete_file_from_github(rel_origen)
-                            except Exception:
-                                pass
+                            rutas_extra_desc = [st.session_state.get("archivo_segunda_pagina", "")] + list(st.session_state.get("archivos_paginas_extra", []))
+                            _descartar_archivos_albaran(ruta_origen, rutas_extra_desc)
                             st.warning(f"🗑️ Albarán duplicado descartado y movido a descartes ({archivo_actual}). No se sumó stock ni compras.")
-                            st.session_state.ia_procesada = False
-                            st.session_state.archivo_actual = ""
                             time.sleep(0.7)
                             st.rerun()
                     with col_b2:
@@ -2798,7 +2861,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                 else:
                     accion_archivar = st.button("✅ Archivar Albarán", type="primary", key=f"btn_arch_normal_{archivo_actual}", use_container_width=True)
 
-                if accion_archivar:
+                if accion_archivar and not st.session_state.get("fecha_albaran_valida", True):
+                    st.error("🛑 Corrige la Fecha del Documento (DD/MM/AAAA) antes de archivar para evitar errores en consumos.")
+                elif accion_archivar:
                     articulos_sumar = {}
                     diccionario_eq, indice_norm = cargar_equivalencias()
                     for art in st.session_state.articulos_ia:
@@ -2909,7 +2974,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                             # Respaldo directo en ARCHIVO_COMPRAS_ALBARANES si el módulo devolvió False
                             ciclo_fb = modulo_consumos.calcular_ciclo_operativo(fecha_registro)
                             centro_fb = modulo_consumos.normalizar_nombre_centro(st.session_state.centro_destino)
-                            id_fb = f"ALB-{datetime.datetime.now().strftime('%y%m%d%H%M%S')}"
+                            ahora_fb = datetime.datetime.now()
+                            id_fb = f"ALB-{ahora_fb.strftime('%y%m%d%H%M%S')}-{ahora_fb.microsecond // 1000:03d}"
                             with open(ARCHIVO_COMPRAS_ALBARANES, "a", newline="", encoding="utf-8-sig") as f_fb:
                                 csv.writer(f_fb).writerow([
                                     id_fb, fecha_registro, str(st.session_state.proveedor_ia).strip(),
@@ -2920,7 +2986,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                         print(f"Error registrando compra en consumos: {e_cons}")
                         st.session_state["error_consumos_persistente"] = f"⚠️ El stock se actualizó, pero falló el registro en Registro_Albaranes_Compras.csv: {e_cons}"
 
-                    # Eliminar de la cola de GitHub y sincronizar CSVs de forma síncrona y segura
+                    # Eliminar de la cola de GitHub y sincronizar CSVs de forma síncrona y verificada
+                    fallos_sync_arch = []
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
                         try:
                             from sync_repo import delete_file_from_github, sync_file
@@ -2929,12 +2996,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                             for r_adj_del in rutas_adj_arch:
                                 rel_adj_del = os.path.relpath(r_adj_del, BASE_DIR)
                                 delete_file_from_github(rel_adj_del)
-                            sync_file("Stock_Actual.csv")
-                            sync_file("Historico_Precios.csv")
-                            sync_file("Registro_Albaranes_Compras.csv")
-                            sync_file("Equivalencias.csv")
+                            if not sync_file("Stock_Actual.csv"):
+                                fallos_sync_arch.append("Stock_Actual.csv")
+                            if not sync_file("Historico_Precios.csv"):
+                                fallos_sync_arch.append("Historico_Precios.csv")
+                            if not sync_file("Registro_Albaranes_Compras.csv"):
+                                fallos_sync_arch.append("Registro_Albaranes_Compras.csv")
+                            if not sync_file("Equivalencias.csv"):
+                                fallos_sync_arch.append("Equivalencias.csv")
                         except Exception as e_sync:
                             print(f"Error sincronizando archivo a GitHub: {e_sync}")
+                            fallos_sync_arch.append(str(e_sync))
+                    if fallos_sync_arch:
+                        st.session_state["error_consumos_persistente"] = (
+                            f"⚠️ Albarán archivado en disco, pero falló la sincronización en GitHub de: {', '.join(fallos_sync_arch)}"
+                        )
                     
                     # Notificación instantánea en tiempo real por Telegram
                     enviar_notificacion_telegram(st.session_state.proveedor_ia, st.session_state.centro_destino, st.session_state.articulos_ia)
@@ -3085,7 +3161,8 @@ elif seccion_activa == "📖 Gestión de Menú y Recetas":
                     indices_borrar = filas_rec_borrar.index
                     df_rec_final = df_recetas.drop(indices_borrar, errors='ignore')
                     df_rec_final.to_csv(ARCHIVO_RECETAS, index=False, encoding='utf-8-sig')
-                    st.success("Líneas eliminadas.")
+                    _sincronizar_archivos_nube(["Recetas.csv"], "Eliminar líneas de Recetas.csv")
+                    st.success("Líneas eliminadas y sincronizadas.")
                     import time; time.sleep(0.5); st.rerun()
             
         st.divider()
@@ -3097,7 +3174,8 @@ elif seccion_activa == "📖 Gestión de Menú y Recetas":
             else:
                 df_final_rec = recetas_editadas.drop(columns=["Seleccionar"], errors='ignore')
             df_final_rec.to_csv(ARCHIVO_RECETAS, index=False, encoding='utf-8-sig')
-            st.success("✅ Recetas guardadas correctamente.")
+            _sincronizar_archivos_nube(["Recetas.csv"], "Edición de Recetas.csv")
+            st.success("✅ Recetas guardadas y sincronizadas correctamente.")
             import time; time.sleep(0.5); st.rerun()
             
         with st.expander("➕ Añadir Ingrediente o Nueva Receta"):
@@ -3121,6 +3199,7 @@ elif seccion_activa == "📖 Gestión de Menú y Recetas":
                         }])
                         df_total = pd.concat([df_recetas, nueva_fila], ignore_index=True)
                         df_total.to_csv(ARCHIVO_RECETAS, index=False, encoding='utf-8-sig')
+                        _sincronizar_archivos_nube(["Recetas.csv"], f"Añadir ingrediente a {nuevo_plato.upper()}")
                         st.success(f"Añadido {nuevo_ingrediente} a {nuevo_plato.upper()}.")
                         import time; time.sleep(0.5); st.rerun()
                     else:
@@ -3242,6 +3321,7 @@ elif seccion_activa == "⚡ Ventas y Cierre (Camarero10)":
                         }])], ignore_index=True)
                         
                 df_stock_act.to_csv(ARCHIVO_STOCK, index=False, encoding='utf-8-sig')
+                _sincronizar_archivos_nube(["Stock_Actual.csv"], f"Descuento stock cierre Camarero10 ({centro_ventas})")
                 try:
                     df_alertas_cierre = modulo_alertas_stock.obtener_articulos_bajo_minimo(centro=centro_ventas)
                     if not df_alertas_cierre.empty:
@@ -3290,7 +3370,8 @@ elif seccion_activa == "📦 Control de Inventario":
                     if mask.any():
                         df_stock_todos.loc[mask, "Cantidad_Stock"] = str(cant_nueva)
                 df_stock_todos.to_csv(ARCHIVO_STOCK, index=False, encoding='utf-8-sig')
-                st.success(f"✅ Stock de {centro_ver_stock} guardado correctamente.")
+                _sincronizar_archivos_nube(["Stock_Actual.csv"], f"Ajuste manual de inventario ({centro_ver_stock})")
+                st.success(f"✅ Stock de {centro_ver_stock} guardado y sincronizado correctamente.")
                 import time; time.sleep(0.5); st.rerun()
         else:
             st.warning(f"No hay registros de stock para {centro_ver_stock}.")
@@ -3435,7 +3516,8 @@ elif seccion_activa == "💰 Rentabilidad y Food Cost":
                 for _, r in edicion_pvp.iterrows():
                     rows_save.append({"Plato": r["Plato"], "PVP": f"{float(r['PVP']):.2f}"})
                 pd.DataFrame(rows_save).to_csv(ARCHIVO_PRECIOS_VENTA, index=False, encoding='utf-8-sig')
-                st.success("✅ ¡Precios de venta actualizados correctamente!")
+                _sincronizar_archivos_nube(["Precios_Venta.csv"], "Actualizar Precios_Venta.csv desde panel")
+                st.success("✅ ¡Precios de venta actualizados y sincronizados correctamente!")
                 import time; time.sleep(0.6); st.rerun()
                 
         with tab_detalle:
