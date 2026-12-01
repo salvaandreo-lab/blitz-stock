@@ -1850,11 +1850,28 @@ if seccion_activa == "📡 Radar de Albaranes":
                 if f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
                     archivos_en_cola.append((carpeta, f))
     
-    # 🕒 Ordenar SIEMPRE por fecha/hora más reciente primero (los albaranes recién llegados van arriba del todo)
-    def extraer_fecha_sort(item):
-        digits = re.findall(r'\d+', item[1])
-        return "".join(digits) if digits else item[1]
-    archivos_en_cola.sort(key=extraer_fecha_sort, reverse=True)
+    # 🕒 Ordenar SIEMPRE por fecha/hora más reciente primero (enteros para que '(1)' y '(2)' queden contiguos)
+    def _parse_nombre_escaneo(nombre):
+        m_dt = re.search(r'(\d{8})[-_]?(\d{4,6})?', str(nombre))
+        m_cp = re.search(r'\((\d+)\)', str(nombre))
+        f_num = int(m_dt.group(1)) if m_dt else 0
+        h_raw = (m_dt.group(2) or "0") if m_dt else "0"
+        h_num = int(h_raw[:4]) if len(h_raw) >= 4 else int(h_raw)
+        c_num = int(m_cp.group(1)) if m_cp else 0
+        return (f_num, h_num, c_num, str(nombre))
+
+    def _minutos_escaneo(nombre):
+        f_num, h_num, _, _ = _parse_nombre_escaneo(nombre)
+        if f_num >= 20000101:
+            try:
+                y, m, d = f_num // 10000, (f_num // 100) % 100, f_num % 100
+                hh, mm = h_num // 100, h_num % 100
+                return int(datetime.datetime(y, m, d, min(hh, 23), min(mm, 59)).timestamp() // 60)
+            except Exception:
+                return 0
+        return 0
+
+    archivos_en_cola.sort(key=lambda it: _parse_nombre_escaneo(it[1]), reverse=True)
     
     if len(archivos_en_cola) == 0:
         st.info("Bandeja limpia. Esperando nuevos albaranes...")
@@ -1895,6 +1912,7 @@ if seccion_activa == "📡 Radar de Albaranes":
             st.session_state.pagina_actual_ia = 1
             st.session_state.total_paginas_ia = 1
             st.session_state.archivo_segunda_pagina = ""
+            st.session_state.archivos_paginas_extra = []
             st.session_state.desajuste_paginas_msg = ""
             st.session_state.archivo_actual = ruta_origen
 
@@ -1922,21 +1940,24 @@ if seccion_activa == "📡 Radar de Albaranes":
                     time.sleep(0.6)
                     st.rerun()
 
-            # 📑 GESTIÓN DE ALBARANES DE 2 PÁGINAS (MAKRO, COCA-COLA, ETC.)
-            # Al escanear siempre las 2 páginas juntas, la otra hoja es la inmediatamente anterior o siguiente en la cola
+            # 📑 GESTIÓN DE ALBARANES DE 2 O MÁS PÁGINAS (MAKRO, COCA-COLA, ETC.)
+            # Al escanearse juntos van seguidos en cola: priorizar el vecino más cercano en hora de escaneo
             archivos_mismo_centro = [f for c, f in archivos_en_cola if c == carpeta_origen]
             idx_en_centro = archivos_mismo_centro.index(archivo_actual) if archivo_actual in archivos_mismo_centro else -1
             vecino_anterior = archivos_mismo_centro[idx_en_centro - 1] if idx_en_centro > 0 else None
             vecino_siguiente = archivos_mismo_centro[idx_en_centro + 1] if (0 <= idx_en_centro and idx_en_centro + 1 < len(archivos_mismo_centro)) else None
 
-            vecinos_prioritarios = []
+            ts_actual = _minutos_escaneo(archivo_actual)
+            candidatos_vecinos = []
             etiquetas_vecinos = {}
             if vecino_siguiente:
-                vecinos_prioritarios.append(vecino_siguiente)
+                candidatos_vecinos.append((abs(_minutos_escaneo(vecino_siguiente) - ts_actual), 0, vecino_siguiente))
                 etiquetas_vecinos[vecino_siguiente] = f"➡️ Siguiente escaneo: {vecino_siguiente}"
             if vecino_anterior:
-                vecinos_prioritarios.append(vecino_anterior)
+                candidatos_vecinos.append((abs(_minutos_escaneo(vecino_anterior) - ts_actual), 1, vecino_anterior))
                 etiquetas_vecinos[vecino_anterior] = f"⬅️ Escaneo anterior: {vecino_anterior}"
+            candidatos_vecinos.sort(key=lambda x: (x[0], x[1]))
+            vecinos_prioritarios = [x[2] for x in candidatos_vecinos]
 
             otros_restantes = [f for f in archivos_mismo_centro if f != archivo_actual and f not in vecinos_prioritarios]
             otros_archivos = vecinos_prioritarios + otros_restantes
@@ -1951,27 +1972,32 @@ if seccion_activa == "📡 Radar de Albaranes":
 
             key_chk_multi = f"chk_multi_{archivo_actual}"
             key_sel_pag2 = f"sel_pag2_{archivo_actual}"
+            key_extra_pags = f"sel_pags_extra_{archivo_actual}"
             if st.session_state.pop(f"desmarcar_multi_{archivo_actual}", False):
                 st.session_state[key_chk_multi] = False
             vecina_pend = st.session_state.pop(f"activar_multi_{archivo_actual}", None)
             if vecina_pend:
                 st.session_state[key_chk_multi] = True
                 st.session_state[key_sel_pag2] = vecina_pend
+            extra_pend = st.session_state.pop(f"activar_multi_extra_{archivo_actual}", None)
+            if extra_pend is not None:
+                st.session_state[key_extra_pags] = [f for f in extra_pend if f in otros_archivos]
 
             chk_multipagina = st.checkbox(
-                "📑 Este albarán tiene 2 páginas (unir con foto anterior o siguiente)",
+                "📑 Este albarán tiene 2 o más páginas (unir escaneos seguidos)",
                 value=bool(st.session_state.get("archivo_segunda_pagina")),
                 key=key_chk_multi,
-                help="Actívalo para unir esta hoja con la página anterior o siguiente escaneada junto a ella (1/2 y 2/2) y procesarlas juntas."
+                help="Actívalo para unir esta hoja con la página anterior/siguiente (o varias páginas seguidas: 1/3, 2/3, 3/3...) y procesarlas juntas."
             )
 
             ruta_segunda_pag = None
+            rutas_paginas_extra = []
             if chk_multipagina and otros_archivos:
                 idx_def = 0
                 if segunda_pag_sugerida and segunda_pag_sugerida in otros_archivos:
                     idx_def = otros_archivos.index(segunda_pag_sugerida)
                 sel_pag2 = st.selectbox(
-                    "📄 Selecciona la otra página (anterior o siguiente en cola):",
+                    "📄 Selecciona la otra página (escaneo consecutivo):",
                     otros_archivos,
                     index=idx_def,
                     format_func=lambda f_op: etiquetas_vecinos.get(f_op, f_op),
@@ -1979,17 +2005,34 @@ if seccion_activa == "📡 Radar de Albaranes":
                 )
                 ruta_segunda_pag = os.path.join(carpeta_origen, sel_pag2)
                 st.session_state.archivo_segunda_pagina = ruta_segunda_pag
+
+                opciones_extra = [f for f in otros_archivos if f != sel_pag2]
+                if opciones_extra:
+                    sel_extra = st.multiselect(
+                        "📚 Si tiene 3 o más páginas, añade las hojas extra (3/3, 4/4...):",
+                        opciones_extra,
+                        format_func=lambda f_op: etiquetas_vecinos.get(f_op, f_op),
+                        key=key_extra_pags
+                    )
+                    rutas_paginas_extra = [os.path.join(carpeta_origen, f_ex) for f_ex in sel_extra]
+                    st.session_state.archivos_paginas_extra = rutas_paginas_extra
+                else:
+                    st.session_state.archivos_paginas_extra = []
             elif not chk_multipagina:
                 st.session_state.archivo_segunda_pagina = ""
+                st.session_state.archivos_paginas_extra = []
 
             img_preview_1 = preparar_imagen_ia(ruta_origen, mejorar_nitidez=True) if chk_nitidez else ruta_origen
-            if ruta_segunda_pag and os.path.isfile(ruta_segunda_pag):
-                img_preview_2 = preparar_imagen_ia(ruta_segunda_pag, mejorar_nitidez=True) if chk_nitidez else ruta_segunda_pag
-                tab_p1, tab_p2 = st.tabs(["📄 Hoja actual", "📄 Otra página (1/2 o 2/2)"])
-                with tab_p1:
+            rutas_adjuntas = [r for r in ([ruta_segunda_pag] + rutas_paginas_extra) if r and os.path.isfile(r)]
+            if rutas_adjuntas:
+                titulos_tabs = ["📄 Hoja actual"] + [f"📄 Página {idx_p + 2}" for idx_p in range(len(rutas_adjuntas))]
+                tabs_prev = st.tabs(titulos_tabs)
+                with tabs_prev[0]:
                     st.image(img_preview_1, caption=f"Hoja actual: {archivo_actual}", use_container_width=True)
-                with tab_p2:
-                    st.image(img_preview_2, caption=f"Segunda hoja: {os.path.basename(ruta_segunda_pag)}", use_container_width=True)
+                for idx_p, r_adj in enumerate(rutas_adjuntas):
+                    img_adj = preparar_imagen_ia(r_adj, mejorar_nitidez=True) if chk_nitidez else r_adj
+                    with tabs_prev[idx_p + 1]:
+                        st.image(img_adj, caption=f"Página {idx_p + 2}: {os.path.basename(r_adj)}", use_container_width=True)
             else:
                 st.image(img_preview_1, caption=f"En cola: {archivo_actual}" + (" (Nitidez Mejorada)" if chk_nitidez else ""), use_container_width=True)
             
@@ -2081,8 +2124,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                         8. REGLA DE COMPROBACIÓN MATEMÁTICA Y LEGIBILIDAD (DOBLE CHECK OBLIGATORIO): En albaranes con impresión matricial, números poco nítidos o tinta tenue (como albaranes de MORALES, Hermanos Morales, tickets de caja, etc.), verifica SIEMPRE matemáticamente con las columnas de Importe: precio_final = importe_linea / cantidad (o precio x cantidad = importe). Si el número impreso es ambiguo (por ejemplo parece 4.05 pero 12 x 4.50 = 54.00), usa SIEMPRE el precio matemáticamente coherente con el importe total (4.50).
                         9. REGLA DE CONTEXTO DE HAMBURGUESERÍA (NUNCA SALMÓN): Este negocio es una hamburguesería gourmet (Blitz Burger). En albaranes de charcutería/embutidos (como MORALES, etc.) donde aparezca una palabra cortada o poco nítida en el margen izquierdo como '[...]ON AHUMADO LONCHAS' o '...N AHUMADO LONCHAS' (a precio ~4.50 €/kg), se trata SIEMPRE de 'BACON AHUMADO LONCHAS', JAMÁS de salmón. El salmón no se utiliza en hamburguesería y tiene un precio muy superior.
                         10. REGLA DE NÚMERO DE PÁGINA (ESPECIAL MAKRO Y COCA-COLA): En proveedores como MAKRO, COCA-COLA (y en cualquier otro albarán), busca en la esquina superior derecha la numeración de página. MAKRO suele poner 'Página: 1/2', 'Página: 2/2', etc. COCA-COLA suele poner en el cuadro superior derecho 'Página: 1/2', 'Página: 2/2', etc. Extrae el número de página actual (pagina_actual) como entero y el total de páginas (total_paginas) como entero. Si solo hay 1 página o no indica nada, pon pagina_actual: 1 y total_paginas: 1.
-                        11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 imágenes juntas, verifica PRIMERO que ambas correspondan al MISMO proveedor y al MISMO número de albarán. Si ambas corresponden al mismo documento, combina y extrae TODOS los artículos de ambas páginas en 'articulos' y pon "paginas_coinciden": true.
-                        12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 imágenes juntas pero pertenecen a PROVEEDORES DISTINTOS (ej. Coca-Cola y La Vaca Rosa) o a NÚMEROS DE ALBARÁN DISTINTOS, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica ambos documentos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de la segunda.
+                        11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 o más imágenes juntas, verifica PRIMERO que todas correspondan al MISMO proveedor y al MISMO número de albarán. Si corresponden al mismo documento, combina y extrae TODOS los artículos de todas las páginas en 'articulos' y pon "paginas_coinciden": true.
+                        12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
                         13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
@@ -2105,6 +2148,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                         if ruta_segunda_pag and os.path.isfile(ruta_segunda_pag):
                             img2 = preparar_imagen_ia(ruta_segunda_pag, mejorar_nitidez=chk_nitidez)
                             contents_ia.append(img2)
+                        rutas_extra_ia = [r for r in st.session_state.get("archivos_paginas_extra", []) if r and os.path.isfile(r) and r != ruta_segunda_pag]
+                        for r_ex_ia in rutas_extra_ia:
+                            contents_ia.append(preparar_imagen_ia(r_ex_ia, mejorar_nitidez=chk_nitidez))
                         
                         import time
                         # Cadena de modelos de máxima resiliencia ante picos de demanda (503 / 429)
@@ -2168,14 +2214,15 @@ if seccion_activa == "📡 Radar de Albaranes":
                             
                         if ruta_segunda_pag and os.path.isfile(ruta_segunda_pag):
                             if datos_ia.get("paginas_coinciden") is False:
-                                motivo_des = str(datos_ia.get("motivo_desajuste") or "Las dos hojas pertenecen a proveedores o albaranes distintos.")
+                                motivo_des = str(datos_ia.get("motivo_desajuste") or "Las hojas adjuntas pertenecen a proveedores o albaranes distintos.")
                                 st.session_state.desajuste_paginas_msg = motivo_des
                                 st.session_state.archivo_segunda_pagina = ""
+                                st.session_state.archivos_paginas_extra = []
                                 st.session_state[f"desmarcar_multi_{archivo_actual}"] = True
                             else:
                                 st.session_state.desajuste_paginas_msg = ""
                                 p_act = 1
-                                p_tot = 2
+                                p_tot = max(p_tot, 2 + len(rutas_extra_ia))
                         else:
                             st.session_state.desajuste_paginas_msg = ""
                             
@@ -2248,7 +2295,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                         f"Se ha desvinculado automáticamente la segunda foto para no mezclar proveedores ni sacarla de la cola. Estás viendo únicamente los productos de la hoja 1."
                     )
                 if st.session_state.get("archivo_segunda_pagina"):
-                    st.success(f"📑 **Albarán Completo (2 Páginas Procesadas Juntas):** Se han extraído e integrado los artículos de ambas hojas (1/2 y 2/2) de {st.session_state.proveedor_ia}.")
+                    n_pags_tot = 2 + len(st.session_state.get("archivos_paginas_extra", []))
+                    st.success(f"📑 **Albarán Completo ({n_pags_tot} Páginas Procesadas Juntas):** Se han extraído e integrado los artículos de las {n_pags_tot} hojas de {st.session_state.proveedor_ia}.")
                 elif pag_tot_val > 1:
                     if pag_act_val == 1:
                         st.info(f"📑 **Albarán Multipágina Detectado (Página 1/{pag_tot_val}):** En la parte superior derecha figura **1/{pag_tot_val}**.")
@@ -2257,15 +2305,28 @@ if seccion_activa == "📡 Radar de Albaranes":
                     if otros_archivos:
                         c_unir1, c_unir2 = st.columns([2, 1])
                         sel_vecina = c_unir1.selectbox(
-                            "🔗 Unir con la otra página (anterior o siguiente en cola):",
+                            "🔗 Unir con el escaneo consecutivo más cercano (página 2):",
                             otros_archivos,
                             index=0,
                             format_func=lambda f_op: etiquetas_vecinos.get(f_op, f_op),
                             key=f"sel_vecina_post_{archivo_actual}"
                         )
+                        sel_vecinas_extra = []
+                        if pag_tot_val > 2:
+                            opciones_post_extra = [f for f in otros_archivos if f != sel_vecina]
+                            if opciones_post_extra:
+                                sel_vecinas_extra = c_unir1.multiselect(
+                                    f"📚 Añade las páginas restantes (3/{pag_tot_val}...):",
+                                    opciones_post_extra,
+                                    default=opciones_post_extra[:max(0, pag_tot_val - 2)],
+                                    format_func=lambda f_op: etiquetas_vecinos.get(f_op, f_op),
+                                    key=f"sel_vecinas_extra_post_{archivo_actual}"
+                                )
                         if c_unir2.button("🔗 Unir y Procesar Juntas", key=f"btn_unir_post_{archivo_actual}", use_container_width=True):
                             st.session_state[f"activar_multi_{archivo_actual}"] = sel_vecina
+                            st.session_state[f"activar_multi_extra_{archivo_actual}"] = sel_vecinas_extra
                             st.session_state.archivo_segunda_pagina = os.path.join(carpeta_origen, sel_vecina)
+                            st.session_state.archivos_paginas_extra = [os.path.join(carpeta_origen, f_ex) for f_ex in sel_vecinas_extra]
                             st.session_state.auto_procesar_multi = True
                             st.rerun()
 
@@ -2757,15 +2818,17 @@ if seccion_activa == "📡 Radar de Albaranes":
                         ruta_destino = os.path.join(CARPETA_PROCESADOS, f"{base_n}_{int(time.time())}{ext_n}")
                     shutil.move(ruta_origen, ruta_destino)
                     
-                    # Si se procesó con segunda página adjunta, archivar también el archivo de la página 2
+                    # Si se procesó con páginas adjuntas (2 o más), archivar también todas las hojas extra
                     ruta_pag2 = st.session_state.get("archivo_segunda_pagina", "")
-                    if ruta_pag2 and os.path.isfile(ruta_pag2):
-                        nom_pag2 = os.path.basename(ruta_pag2)
-                        ruta_dst2 = os.path.join(CARPETA_PROCESADOS, nom_pag2)
-                        if os.path.exists(ruta_dst2):
-                            b2, e2 = os.path.splitext(nom_pag2)
-                            ruta_dst2 = os.path.join(CARPETA_PROCESADOS, f"{b2}_{int(time.time())}{e2}")
-                        shutil.move(ruta_pag2, ruta_dst2)
+                    rutas_extra_arch = [r for r in st.session_state.get("archivos_paginas_extra", []) if r and os.path.isfile(r) and r != ruta_pag2]
+                    rutas_adj_arch = ([ruta_pag2] if ruta_pag2 and os.path.isfile(ruta_pag2) else []) + rutas_extra_arch
+                    for r_adj_m in rutas_adj_arch:
+                        nom_adj = os.path.basename(r_adj_m)
+                        ruta_dst_adj = os.path.join(CARPETA_PROCESADOS, nom_adj)
+                        if os.path.exists(ruta_dst_adj):
+                            b2, e2 = os.path.splitext(nom_adj)
+                            ruta_dst_adj = os.path.join(CARPETA_PROCESADOS, f"{b2}_{int(time.time())}{e2}")
+                        shutil.move(r_adj_m, ruta_dst_adj)
                     
                     # Imputar albarán a Control de Consumos y Compras vs Ventas
                     try:
@@ -2785,9 +2848,10 @@ if seccion_activa == "📡 Radar de Albaranes":
                         
                         p_act_reg = st.session_state.get("pagina_actual_ia", 1)
                         p_tot_reg = st.session_state.get("total_paginas_ia", 1)
-                        if ruta_pag2:
-                            sufijo_pag = " (Completo 2 Págs)"
-                            archivo_guardado = f"{archivo_actual} + {os.path.basename(ruta_pag2)}"
+                        if rutas_adj_arch:
+                            n_tot_adj = 1 + len(rutas_adj_arch)
+                            sufijo_pag = f" (Completo {n_tot_adj} Págs)"
+                            archivo_guardado = " + ".join([archivo_actual] + [os.path.basename(r_adj_m) for r_adj_m in rutas_adj_arch])
                         elif p_tot_reg > 1:
                             sufijo_pag = f" (Pág {p_act_reg}/{p_tot_reg})"
                             archivo_guardado = archivo_actual
@@ -2829,9 +2893,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                             from sync_repo import delete_file_from_github, sync_file
                             rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
                             delete_file_from_github(rel_origen)
-                            if ruta_pag2:
-                                rel_pag2 = os.path.relpath(ruta_pag2, BASE_DIR)
-                                delete_file_from_github(rel_pag2)
+                            for r_adj_del in rutas_adj_arch:
+                                rel_adj_del = os.path.relpath(r_adj_del, BASE_DIR)
+                                delete_file_from_github(rel_adj_del)
                             sync_file("Stock_Actual.csv")
                             sync_file("Historico_Precios.csv")
                             sync_file("Registro_Albaranes_Compras.csv")
@@ -2845,6 +2909,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     st.session_state.ia_procesada = False
                     st.session_state.centro_destino = ""
                     st.session_state.archivo_segunda_pagina = ""
+                    st.session_state.archivos_paginas_extra = []
                     st.success("✅ Albarán archivado, stock sumado, imputado a compras y aviso enviado por Telegram.")
                     import time; time.sleep(0.8)
                     st.rerun()
