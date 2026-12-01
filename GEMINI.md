@@ -35,6 +35,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - En `panel.py`, mantener el respaldo directo de escritura en `Registro_Albaranes_Compras.csv` y el aviso persistente `error_consumos_persistente`.
    - En `gestion_pedidos_centros.py`, mantener `ORDEN_MAKRO` para Telegram y el panel de administrador sin alterar el orden por zonas para los locales.
 
+8. **PDFs, Fechas con Puntos, Traspasos, Centro 1 Espacio y Secretos:**
+   - Mantener soporte `.pdf` en `sync_repo.EXTENSIONES_ALBARAN`, `panel.py` (`_preparar_contenido_ia` / `_render_preview_albaran`), `notificaciones.py` y `Vigilante_Google_Apps_Script.js`.
+   - Usar `"Blitz Juan de Borbón"` (1 espacio) en código y CSVs, `9` columnas alineadas en `modulo_traspasos.py`, `parsear_fecha_str` con `.`/`/`/`-`, envío Telegram seguro en HTML multipart (`enviar_telegram_seguro`), merge concurrente en `Pedidos_Centros.json` (`actualizar_json_con_merge`) y `PropertiesService` en Apps Script (nunca tokens en `.js`).
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
