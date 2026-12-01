@@ -37,7 +37,7 @@ def mapear_centro_para_stock(centro_display):
     if "ronda" in c_low:
         return "Blitz Ronda Sur"
     elif "borbon" in c_low or "borbón" in c_low:
-        return "Blitz  Juan de Borbón"
+        return "Blitz Juan de Borbón"
     elif "food" in c_low or "evento" in c_low or "truck" in c_low:
         return "Food Truck Grande"
     return centro_display
@@ -241,14 +241,14 @@ def ejecutar_traspaso(centro_origen, centro_destino, fecha_traspaso, items, nota
             id_sal = f"{id_traspaso}-SAL"
             nota_sal = f"Traspaso salida hacia {centro_destino} (Ref: {id_traspaso})"
             filas_nuevas_compras.append([
-                id_sal, fecha_str, prov_nom, centro_origen_consumos, f"{-subtotal_prov:.2f}", id_semana, "", nota_sal
+                id_sal, fecha_str, prov_nom, centro_origen_consumos, f"{-subtotal_prov:.2f}", id_semana, "", "", nota_sal
             ])
 
             # Apunte positivo en centro destino (suma compras de ese proveedor en la semana)
             id_ent = f"{id_traspaso}-ENT"
             nota_ent = f"Traspaso entrada desde {centro_origen} (Ref: {id_traspaso})"
             filas_nuevas_compras.append([
-                id_ent, fecha_str, prov_nom, centro_destino_consumos, f"{subtotal_prov:.2f}", id_semana, "", nota_ent
+                id_ent, fecha_str, prov_nom, centro_destino_consumos, f"{subtotal_prov:.2f}", id_semana, "", "", nota_ent
             ])
 
         if filas_nuevas_compras and os.path.exists(ARCHIVO_COMPRAS_ALBARANES):
@@ -287,41 +287,42 @@ def ejecutar_traspaso(centro_origen, centro_destino, fecha_traspaso, items, nota
     # 4. AVISO POR TELEGRAM
     # ==========================================
     try:
-        from notificaciones import notificador_telegram
-        if hasattr(notificador_telegram, "enviar_mensaje"):
-            resumen_articulos = ", ".join([f"{it['cantidad']} {it['unidad']} de {it['articulo']}" for it in items[:3]])
-            if len(items) > 3:
-                resumen_articulos += f" y {len(items)-3} más..."
-            msg_tg = (
-                f"🔄 *TRASPASO DE MERCANCÍA REGISTRADO*\n\n"
-                f"📤 *Origen:* {centro_origen}\n"
-                f"📥 *Destino:* {centro_destino}\n"
-                f"💰 *Importe:* {total_traspaso_euros:,.2f} €\n"
-                f"📦 *Artículos:* {resumen_articulos}\n"
-                f"📅 *Fecha:* {fecha_str} ({ciclo.get('etiqueta', '')})"
-            )
-            notificador_telegram.enviar_mensaje(msg_tg)
+        import html as _html
+        from sync_repo import enviar_telegram_seguro
+        resumen_articulos = ", ".join([f"{it['cantidad']} {it['unidad']} de {it['articulo']}" for it in items[:3]])
+        if len(items) > 3:
+            resumen_articulos += f" y {len(items)-3} más..."
+        msg_tg = (
+            f"🔄 <b>TRASPASO DE MERCANCÍA REGISTRADO</b>\n\n"
+            f"📤 <b>Origen:</b> {_html.escape(str(centro_origen))}\n"
+            f"📥 <b>Destino:</b> {_html.escape(str(centro_destino))}\n"
+            f"💰 <b>Importe:</b> {total_traspaso_euros:,.2f} €\n"
+            f"📦 <b>Artículos:</b> {_html.escape(resumen_articulos)}\n"
+            f"📅 <b>Fecha:</b> {_html.escape(str(fecha_str))} ({_html.escape(str(ciclo.get('etiqueta', '')))})"
+        )
+        enviar_telegram_seguro(msg_tg, parse_mode="HTML")
     except Exception:
         pass
 
     # ==========================================
-    # 5. SINCRONIZACIÓN EN SEGUNDO PLANO CON GITHUB
+    # 5. SINCRONIZACIÓN SÍNCRONA Y SEGURA CON GITHUB
     # ==========================================
+    fallos_sync = []
     try:
-        import threading
         from sync_repo import sync_file
-        def _bg_sync():
-            try:
-                sync_file("Stock_Actual.csv", f"Sync: Actualizar stock por traspaso {id_traspaso}")
-                sync_file("Registro_Albaranes_Compras.csv", f"Sync: Imputar traspaso compras {id_traspaso}")
-                sync_file("Registro_Traspasos.csv", f"Sync: Log histórico traspaso {id_traspaso}")
-            except Exception:
-                pass
-        threading.Thread(target=_bg_sync, daemon=True).start()
-    except Exception:
-        pass
+        for archivo_sync, desc in [
+            ("Stock_Actual.csv", f"Sync: Actualizar stock por traspaso {id_traspaso}"),
+            ("Registro_Albaranes_Compras.csv", f"Sync: Imputar traspaso compras {id_traspaso}"),
+            ("Registro_Traspasos.csv", f"Sync: Log histórico traspaso {id_traspaso}"),
+        ]:
+            if not sync_file(archivo_sync, desc):
+                fallos_sync.append(archivo_sync)
+    except Exception as e_sync:
+        fallos_sync.append(str(e_sync))
 
-    return True, f"✅ ¡Traspaso {id_traspaso} de {total_traspaso_euros:,.2f} € registrado con éxito!"
+    if fallos_sync:
+        return True, f"✅ Traspaso {id_traspaso} ({total_traspaso_euros:,.2f} €) guardado localmente, pero falló la subida a GitHub de: {', '.join(fallos_sync)}"
+    return True, f"✅ ¡Traspaso {id_traspaso} de {total_traspaso_euros:,.2f} € registrado y sincronizado con éxito!"
 
 
 # ==========================================
