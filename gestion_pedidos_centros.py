@@ -132,25 +132,10 @@ def obtener_telegram_config():
                 pass
     return token, chat_id
 
-def enviar_telegram(texto):
-    token, chat_id = obtener_telegram_config()
-    if not token or not chat_id:
-        return False
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    payload = {
-        "chat_id": chat_id,
-        "text": texto,
-        "parse_mode": "Markdown"
-    }
+def enviar_telegram(texto, es_html=True):
     try:
-        data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(
-            url,
-            data=data,
-            headers={"Content-Type": "application/json", "User-Agent": "BlitzStock-Centers"}
-        )
-        with urllib.request.urlopen(req, timeout=5) as r:
-            return r.status == 200
+        from sync_repo import enviar_telegram_seguro
+        return enviar_telegram_seguro(texto, parse_mode="HTML" if es_html else None, timeout=6)
     except Exception as e:
         print(f"[Telegram Error] {e}")
         return False
@@ -171,15 +156,37 @@ def cargar_pedidos():
             return {}
     return {}
 
-def guardar_pedidos_archivo(pedidos_dict):
+def guardar_pedidos_archivo(pedidos_dict, centro_key_actual=None, borrado_centro=False):
+    """Guarda Pedidos_Centros.json haciendo merge seguro por centro contra GitHub para evitar que dos locales se pisen."""
     try:
-        with open(ARCHIVO_PEDIDOS, "w", encoding="utf-8") as f:
-            json.dump(pedidos_dict, f, ensure_ascii=False, indent=2)
-        sincronizar_github_silencioso("Pedidos_Centros.json", "Actualizar pedidos de centros")
+        from sync_repo import actualizar_json_con_merge
+        def _aplicar(remoto):
+            if centro_key_actual is not None:
+                if borrado_centro:
+                    remoto.pop(centro_key_actual, None)
+                elif centro_key_actual in pedidos_dict:
+                    remoto[centro_key_actual] = pedidos_dict[centro_key_actual]
+                return remoto
+            return dict(pedidos_dict)
+
+        ok, merged = actualizar_json_con_merge(
+            "Pedidos_Centros.json",
+            _aplicar,
+            f"Actualizar pedido ({centro_key_actual})" if centro_key_actual else "Actualizar pedidos de centros"
+        )
+        if isinstance(merged, dict):
+            pedidos_dict.clear()
+            pedidos_dict.update(merged)
         return True
     except Exception as e:
-        print(f"[Error guardar pedidos] {e}")
-        return False
+        try:
+            with open(ARCHIVO_PEDIDOS, "w", encoding="utf-8") as f:
+                json.dump(pedidos_dict, f, ensure_ascii=False, indent=2)
+            sincronizar_github_silencioso("Pedidos_Centros.json", "Actualizar pedidos de centros")
+            return True
+        except Exception as e2:
+            print(f"[Error guardar pedidos] {e} / {e2}")
+            return False
 
 def obtener_articulos_maestros(centro_key=None):
     """Obtiene el catálogo de artículos para pedidos, priorizando Catalogo_Pedidos.csv y garantizando unicidad."""
@@ -506,12 +513,13 @@ def render_interfaz_centro(centro_param):
                     ruta_relativa = os.path.join(carpeta_destino, nombre_archivo)
                     sincronizar_github_silencioso(ruta_relativa, f"Albarán enviado desde móvil: {nombre_centro}")
 
-                    # 3. Notificación Telegram Inmediata a Salva
+                    # 3. Notificación Telegram Inmediata a Salva (HTML escapado y seguro)
+                    import html as _html
                     mensaje_telegram = (
-                        f"🔔 *¡TIENES UN ALBARÁN PENDIENTE!*\n\n"
-                        f"📍 *Centro:* {nombre_centro}\n"
-                        f"📄 *Archivo:* `{nombre_archivo}`\n\n"
-                        f"👀 _Albarán enviado directamente desde el móvil del centro._"
+                        f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
+                        f"📍 <b>Centro:</b> {_html.escape(str(nombre_centro))}\n"
+                        f"📄 <b>Archivo:</b> <code>{_html.escape(str(nombre_archivo))}</code>\n\n"
+                        f"👀 <i>Albarán enviado directamente desde el móvil del centro.</i>"
                     )
                     enviar_telegram(mensaje_telegram)
 
@@ -688,9 +696,10 @@ def render_interfaz_centro(centro_param):
                         "items": items_pedidos
                     }
                     
-                    guardar_pedidos_archivo(pedidos_data)
+                    guardar_pedidos_archivo(pedidos_data, centro_key_actual=centro_key)
 
-                    # Notificación Telegram a Salva agrupada por PROVEEDOR
+                    # Notificación Telegram a Salva agrupada por PROVEEDOR (HTML escapado y multipart automático)
+                    import html as _html
                     from collections import defaultdict
                     items_por_prov = defaultdict(list)
                     for it in items_pedidos:
@@ -698,25 +707,27 @@ def render_interfaz_centro(centro_param):
 
                     resumen_telegram = []
                     for prov in sorted(items_por_prov.keys()):
-                        resumen_telegram.append(f"\n🏢 *{prov.upper()}*")
+                        resumen_telegram.append(f"\n🏢 <b>{_html.escape(str(prov).upper())}</b>")
                         items_ordenados = sorted(
                             items_por_prov[prov],
                             key=lambda it: clave_orden_producto_proveedor(prov, it.get("producto", ""))
                         )
                         for it in items_ordenados:
-                            resumen_telegram.append(f"  • *{it['cantidad']} {it['unidad']}* de {it['producto']}")
+                            resumen_telegram.append(
+                                f"  • <b>{_html.escape(str(it['cantidad']))} {_html.escape(str(it['unidad']))}</b> de {_html.escape(str(it['producto']))}"
+                            )
                         
-                    items_txt = "\n".join(resumen_telegram) if resumen_telegram else "_(Sin productos de lista)_"
-                    notas_txt = f"\n\n📝 *Notas:* {observaciones.strip()}" if observaciones.strip() else ""
+                    items_txt = "\n".join(resumen_telegram) if resumen_telegram else "<i>(Sin productos de lista)</i>"
+                    notas_txt = f"\n\n📝 <b>Notas:</b> {_html.escape(observaciones.strip())}" if observaciones.strip() else ""
 
                     msg_tel = (
-                        f"📦 *¡NUEVO PEDIDO SEMANAL RECIBIDO!*\n\n"
-                        f"📍 *Centro:* {nombre_centro}\n"
-                        f"🕒 *Fecha:* {ahora_str}\n"
-                        f"🛢️ *¿Recoger aceite usado?:* *{respuesta_aceite.upper()}*\n\n"
-                        f"📋 *Artículos agrupados por Proveedor ({len(items_pedidos)}):*{items_txt}"
+                        f"📦 <b>¡NUEVO PEDIDO SEMANAL RECIBIDO!</b>\n\n"
+                        f"📍 <b>Centro:</b> {_html.escape(str(nombre_centro))}\n"
+                        f"🕒 <b>Fecha:</b> {_html.escape(str(ahora_str))}\n"
+                        f"🛢️ <b>¿Recoger aceite usado?:</b> <b>{_html.escape(str(respuesta_aceite).upper())}</b>\n\n"
+                        f"📋 <b>Artículos agrupados por Proveedor ({len(items_pedidos)}):</b>{items_txt}"
                         f"{notas_txt}\n\n"
-                        f"✅ _Actualizado en tu panel de Blitz Stock._"
+                        f"✅ <i>Actualizado en tu panel de Blitz Stock.</i>"
                     )
                     enviar_telegram(msg_tel)
 
@@ -753,7 +764,7 @@ def render_panel_admin_pedidos():
                 with col_h2:
                     if st.button(f"🗑️ Limpiar / Archivar", key=f"btn_clear_{c_key}"):
                         pedidos.pop(c_key, None)
-                        guardar_pedidos_archivo(pedidos)
+                        guardar_pedidos_archivo(pedidos, centro_key_actual=c_key, borrado_centro=True)
                         st.success(f"Pedido de {c_nombre} archivado y limpiado.")
                         st.rerun()
 
