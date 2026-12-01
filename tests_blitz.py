@@ -72,7 +72,7 @@ def _cargar_funciones_panel():
 
 
 def test_01_sintaxis_modulos():
-    for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "sync_repo.py"]:
+    for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "gestion_pedidos_centros.py", "sync_repo.py"]:
         ruta = os.path.join(BASE_DIR, nombre)
         assert os.path.isfile(ruta), f"Falta archivo crítico: {nombre}"
         py_compile.compile(ruta, doraise=True)
@@ -384,6 +384,36 @@ def test_12_no_mutar_chk_multi_despues_de_instanciar(src):
     assert 'st.session_state[f"activar_multi_' in despues
 
 
+def test_13_diciembre_y_persistencia_compras(src):
+    import datetime
+    import modulo_consumos as mc
+
+    with open(os.path.join(BASE_DIR, "modulo_consumos.py"), "r", encoding="utf-8") as f:
+        mc_src = f.read()
+    assert "datetime.date(2026, 11, 30)" not in mc_src, (
+        "REGRESIÓN: ultimo_dia_defecto sigue anclado al 30/11/2026."
+    )
+    assert "calendar.monthrange(" in mc_src
+
+    # Ciclos operativos de diciembre 2026 y cruce de año
+    c_dic1 = mc.calcular_ciclo_operativo("01/12/2026")
+    assert c_dic1["id_semana"] == "2026-M12-Sem1", f"01/12 debe imputar a 2026-M12-Sem1: {c_dic1}"
+    c_dic4 = mc.calcular_ciclo_operativo("27/12/2026")
+    assert c_dic4["id_semana"] == "2026-M12-Sem4", f"27/12 debe imputar a 2026-M12-Sem4: {c_dic4}"
+    c_ene1 = mc.calcular_ciclo_operativo("30/12/2026")
+    assert c_ene1["id_semana"] == "2027-M01-Sem1", f"30/12 debe imputar a 2027-M01-Sem1: {c_ene1}"
+
+    # Catalogo_Pedidos.csv sin duplicados ni filas vacías
+    with open(os.path.join(BASE_DIR, "Catalogo_Pedidos.csv"), "r", encoding="utf-8-sig") as f:
+        cat_rows = list(csv.DictReader(f))
+    prods = [r["Producto"].strip().upper() for r in cat_rows if r.get("Producto", "").strip()]
+    assert len(prods) == len(set(prods)), "Productos duplicados en Catalogo_Pedidos.csv"
+
+    # panel.py debe persistir errores de consumos y tener respaldo directo
+    assert "error_consumos_persistente" in src
+    assert "ciclo_fb = modulo_consumos.calcular_ciclo_operativo" in src
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -399,6 +429,7 @@ def main():
         ("10 Filtro compras semana operativa (L-M incluidos)", lambda: test_10_consumos_semana_operativa_y_fechas()),
         ("11 Orden Makro en Pedidos de Centros", lambda: test_11_orden_makro_pedidos()),
         ("12 Sin mutación post-widget de chk_multi_", lambda: test_12_no_mutar_chk_multi_despues_de_instanciar(src)),
+        ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src)),
     ]
     fallos = []
     for nombre, fn in pruebas:
