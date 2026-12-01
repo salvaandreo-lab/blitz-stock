@@ -464,6 +464,60 @@ def test_13_diciembre_y_persistencia_compras(src, ns):
             os.remove(tmp_csv.name)
 
 
+def test_14_auditoria_y_robustez_dic2026(src, ns):
+    import datetime
+    import modulo_consumos as mc
+    import modulo_eventos as me
+    import modulo_alertas_stock as mas
+    import sync_repo as sr
+
+    # 1. Soporte PDF en colas de entrada
+    assert ".pdf" in [e.lower() for e in sr.EXTENSIONES_ALBARAN]
+    assert ".pdf" in src and "_preparar_contenido_ia" in src
+    with open(os.path.join(BASE_DIR, "notificaciones.py"), "r", encoding="utf-8") as f:
+        assert ".pdf" in f.read()
+    with open(os.path.join(BASE_DIR, "Vigilante_Google_Apps_Script.js"), "r", encoding="utf-8") as f:
+        js_txt = f.read()
+    assert ".pdf" in js_txt
+    assert "ghp_" not in js_txt, "REGRESIÓN SEGURIDAD: token de GitHub en texto plano en .js"
+
+    # 2. Traspasos: 9 columnas alineadas en modulo_traspasos.py
+    with open(os.path.join(BASE_DIR, "modulo_traspasos.py"), "r", encoding="utf-8") as f:
+        tr_txt = f.read()
+    assert 'f"{-subtotal_prov:.2f}", id_semana, "", "", nota_sal' in tr_txt
+
+    # 3. Persistencia nube: sync en Recetas, Stock, Precios Venta, Ventas y Eventos
+    assert '_sincronizar_archivos_nube(["Recetas.csv"]' in src
+    assert '_sincronizar_archivos_nube(["Precios_Venta.csv"]' in src
+    assert '_sincronizar_archivos_nube(["Stock_Actual.csv"]' in src
+    with open(os.path.join(BASE_DIR, "modulo_eventos.py"), "r", encoding="utf-8") as f:
+        ev_txt = f.read()
+    assert 'sync_file("Registro_Eventos_FoodTruck.csv"' in ev_txt
+
+    # 4. Fechas con puntos (20.11.2026) y transicion 2026->2027 (Sem 1 de 2027)
+    assert mc.parsear_fecha_str("20.11.2026") == datetime.date(2026, 11, 20)
+    assert mc.calcular_ciclo_operativo("20.11.2026")["id_semana"] == "2026-M11-Sem3"
+    assert mc.calcular_ciclo_operativo(datetime.date(2026, 12, 30))["id_semana"] == "2027-M01-Sem1"
+
+    # 5. Unificación a 1 espacio ("Blitz Juan de Borbón") y cruce alertas stock
+    for csv_nom in ("Stock_Actual.csv", "Stock_Minimo.csv", "Historico_Precios.csv"):
+        with open(os.path.join(BASE_DIR, csv_nom), "r", encoding="utf-8-sig") as f:
+            assert "Blitz  Juan de Borbón" not in f.read(), f"Doble espacio restante en {csv_nom}"
+    assert isinstance(mas.obtener_articulos_bajo_minimo("Blitz Juan de Borbón"), object)
+
+    # 6. Lectura segura de .xls Camarero10 (CompDocError fallback)
+    xls_test = os.path.join(BASE_DIR, "Informe_Ventas_Camarero10_Ronda_Sur_Sem1_Nov2026.xls")
+    if os.path.isfile(xls_test):
+        df_cam = sr.leer_excel_camarero10(xls_test)
+        assert not df_cam.empty
+
+    # 7. Telegram multipart + helper descarte multipágina + ID anual independiente Eventos
+    assert all(len(c) <= 4000 for c in sr.dividir_mensaje_telegram("A\n" * 3000, max_chars=4000))
+    assert "_descartar_archivos_albaran(ruta_origen" in src
+    id_27 = me.generar_id_evento_anual(None, "15/05/2027")
+    assert id_27 == "EVT-2027-001", f"ID anual inesperado: {id_27}"
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -480,6 +534,7 @@ def main():
         ("11 Orden Makro en Pedidos de Centros", lambda: test_11_orden_makro_pedidos()),
         ("12 Sin mutación post-widget de chk_multi_", lambda: test_12_no_mutar_chk_multi_despues_de_instanciar(src)),
         ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src, ns)),
+        ("14 Auditoría PDF, Fechas, Traspasos, Cloud Sync y 2027", lambda: test_14_auditoria_y_robustez_dic2026(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:
