@@ -2075,7 +2075,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         2. Si la cantidad tiene formato '12/12' extrae el segundo número.
                         3. Extrae la unidad exacta (ej. CAJA, BOTE, KG, etc.).
                         4. Prohibido traducir los nombres de los productos.
-                        5. REGLA DE PRECIO Y DESCUENTO: Extrae SIEMPRE el PRECIO UNITARIO NETO por envase/caja. Si la línea tiene columna de descuento en porcentaje (DTO %) o descuento en euros (DTO €), APLICA SIEMPRE EL DESCUENTO AL PRECIO UNITARIO: si es DTO %, precio_final = precio * (1 - dto/100); si es DTO € (descuento en euros), resta el descuento al precio: precio_final = precio - dto_euros (ejemplo: si Precio es 12.25 y Dto € es 0.90, el precio_final neto es 11.35). Pon siempre el precio unitario neto resultante.
+                        5. REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL (CRÍTICO EN TODOS LOS PROVEEDORES): Extrae SIEMPRE el PRECIO UNITARIO NETO de 1 sola unidad/caja/bulto, JAMÁS el 'Importe' total de la línea multiplicado por la cantidad. Si la cantidad es 5 cajas y el Importe total es 41.76 € (siendo el precio de 1 caja 8.35 €), pon OBLIGATORIAMENTE precio_final: 8.35 (NUNCA 41.76). Comprueba SIEMPRE que cantidad * precio_final ≈ Importe total de la línea. Si la línea tiene columna de descuento en porcentaje (DTO %) o descuento en euros (DTO €), APLICA SIEMPRE EL DESCUENTO AL PRECIO UNITARIO: si es DTO %, precio_final = precio * (1 - dto/100); si es DTO € (descuento en euros), resta el descuento al precio: precio_final = precio - dto_euros (ejemplo: si Precio es 12.25 y Dto € es 0.90, el precio_final neto es 11.35). Pon siempre el precio unitario neto resultante.
                         6. REGLA DE PESO Y UNIDADES: Si un artículo está facturado por peso (la columna de cantidad son kilos, ej. "58.8" o "58.8 KG" a un precio por kilo como 11.50 €), extrae la unidad "KG" y cantidad exacta de kilos (58.8). NO pongas unidad "CAJA" si la cantidad son kilos (58.8 kilos no son 58.8 cajas). Solo si la línea indica explícitamente el número de bultos/cajas facturadas (ej. "6 CAJAS"), pon "CAJA".
                         7. REGLA DE LÍNEAS DE REGALO / PROMOCIONES: Si un albarán tiene líneas del mismo producto con precio 0.00 € (ej. regalo, promoción 10+1), extráelas también con su cantidad real y precio 0.00.
                         8. REGLA DE COMPROBACIÓN MATEMÁTICA Y LEGIBILIDAD (DOBLE CHECK OBLIGATORIO): En albaranes con impresión matricial, números poco nítidos o tinta tenue (como albaranes de MORALES, Hermanos Morales, tickets de caja, etc.), verifica SIEMPRE matemáticamente con las columnas de Importe: precio_final = importe_linea / cantidad (o precio x cantidad = importe). Si el número impreso es ambiguo (por ejemplo parece 4.05 pero 12 x 4.50 = 54.00), usa SIEMPRE el precio matemáticamente coherente con el importe total (4.50).
@@ -2334,7 +2334,11 @@ if seccion_activa == "📡 Radar de Albaranes":
                         except: p_init = 0.0
                         c_ed1.number_input("Cantidad:", min_value=0.0, value=c_init, step=0.1, format="%.2f", key=f"ed_cant_{archivo_actual}_{i}")
                         c_ed2.text_input("Unidad albarán:", value=ud_leida, key=f"ed_ud_{archivo_actual}_{i}")
-                        c_ed3.number_input("Precio neto (€):", min_value=0.0, value=p_init, step=0.01, format="%.2f", key=f"ed_prec_{archivo_actual}_{i}")
+                        key_ed_prec = f"ed_prec_{archivo_actual}_{i}"
+                        prec_pend = st.session_state.pop(f"set_prec_{archivo_actual}_{i}", None)
+                        if prec_pend is not None:
+                            st.session_state[key_ed_prec] = float(prec_pend)
+                        c_ed3.number_input("Precio neto (€):", min_value=0.0, value=p_init, step=0.01, format="%.2f", key=key_ed_prec)
                     
                     eq_info, encontrado = buscar_equivalencia(diccionario_eq, indice_norm, prov_key, prod_key, ud_leida, precio_detectado)
                     if encontrado:
@@ -2520,6 +2524,19 @@ if seccion_activa == "📡 Radar de Albaranes":
                                 
                                 if precio_unitario_real > 0.0 and abs(precio_unitario_real - precio_guardado_comparar) > 0.02:
                                     if precio_guardado_comparar > 0.0:
+                                        if cant_float > 1.0 and precio_unitario_real > (precio_guardado_comparar * 1.5):
+                                            p_div_cant = round(precio_unitario_real / cant_float, 2)
+                                            if abs(p_div_cant - precio_guardado_comparar) <= max(0.15, precio_guardado_comparar * 0.30):
+                                                p_linea_div = round(precio_detectado / cant_float, 2)
+                                                st.error(
+                                                    f"🚨 **POSIBLE TOTAL DE LÍNEA LEÍDO EN LUGAR DEL UNITARIO:** "
+                                                    f"La IA ha leído **{precio_detectado:.2f} €** con cantidad **{cant_float:g}**. "
+                                                    f"Si {precio_detectado:.2f} € es el total de las {cant_float:g} unidades, el precio unitario real es **{p_linea_div:.2f} €** (**{p_div_cant:.2f} €/{eq_info['unidad_inv']}**)."
+                                                )
+                                                if st.button(f"🔧 Corregir a precio unitario ({p_linea_div:.2f} € ➔ {p_div_cant:.2f} €/{eq_info['unidad_inv']})", key=f"btn_fix_tot_{archivo_actual}_{i}"):
+                                                    st.session_state[f"set_prec_{archivo_actual}_{i}"] = p_linea_div
+                                                    st.session_state.articulos_ia[i]["precio_final"] = p_linea_div
+                                                    st.rerun()
                                         st.warning(
                                             f"⚠️ **PRECIO DISTINTO AL DEL DICCIONARIO**\n\n"
                                             f"• **Precio en Diccionario:** {precio_guardado_comparar:.2f} €/{eq_info['unidad_inv']}\n\n"
