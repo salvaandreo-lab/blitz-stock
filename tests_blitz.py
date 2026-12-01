@@ -415,6 +415,8 @@ def test_13_diciembre_y_persistencia_compras(src):
     assert "REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL)" in src
     assert "REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL" in src
     assert 'st.session_state[f"set_prec_' in src
+    assert "def _parse_nombre_escaneo(" in src
+    assert "archivos_paginas_extra" in src
 
 
 def main():
