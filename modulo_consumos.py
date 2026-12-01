@@ -5,6 +5,7 @@ Blitz Burger / Blitz Food S.L. - Versión 1 Original Restaurada
 """
 
 import os
+import re
 import csv
 import json
 import calendar
@@ -77,7 +78,7 @@ def cargar_config_consumos():
     }
 
 def guardar_config_consumos(optimo, alerta):
-    """Guarda la configuración modificada por el usuario."""
+    """Guarda la configuración modificada por el usuario y la sincroniza en la nube."""
     try:
         data = {
             "umbral_optimo": float(optimo),
@@ -85,9 +86,81 @@ def guardar_config_consumos(optimo, alerta):
         }
         with open(ARCHIVO_CONFIG_CONSUMOS, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=4, ensure_ascii=False)
+        try:
+            from sync_repo import sync_file
+            sync_file("Config_Consumos.json", "Sync: Actualizar umbrales de consumo")
+        except Exception:
+            pass
         return True
     except Exception:
         return False
+
+
+def _parsear_fecha_o_none(valor):
+    """Parsea fechas en formato DD/MM/AAAA, DD.MM.AAAA, DD-MM-AAAA, AAAA-MM-DD o DD/MM/AA."""
+    if isinstance(valor, datetime.datetime):
+        return valor.date()
+    if isinstance(valor, datetime.date):
+        return valor
+    s = str(valor or "").strip()
+    if not s:
+        return None
+    m = re.match(r"^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$", s)
+    if not m:
+        return None
+    a, b, c = m.groups()
+    try:
+        if len(a) == 4:
+            return datetime.date(int(a), int(b), int(c))
+        y = int(c)
+        if y < 100:
+            y += 2000
+        return datetime.date(y, int(b), int(a))
+    except ValueError:
+        return None
+
+
+def normalizar_proveedor_balance(prov_raw):
+    """Unifica variantes de nombre de proveedor en el balance para no fragmentar filas/gráficas."""
+    s = str(prov_raw or "").strip()
+    if not s:
+        return "Varios"
+    low = s.lower()
+    if "vaca rosa" in low or "paco rosa" in low:
+        return "La Vaca Rosa (Paco Rosa)"
+    if "ayora" in low or "jasa" in low:
+        return "Jasa / Joaquín Ayora"
+    if "coca" in low:
+        return "Coca-Cola"
+    if "cielo" in low:
+        return "Cielo de Boca"
+    if "makro" in low:
+        return "Makro"
+    if "lucas" in low:
+        return "Lucas Caballero"
+    if "pedro" in low and ("diaz" in low or "díaz" in low):
+        return "Pedro Díaz"
+    if "manzano" in low:
+        return "Aceites Manzano"
+    if "valero" in low:
+        return "Nicolás Valero"
+    if "riscales" in low:
+        return "Riscales"
+    if "morales" in low:
+        return "Morales"
+    if "marmol" in low or "mármol" in low:
+        return "Andrés Mármol"
+    if "linares" in low:
+        return "Ángel Linares"
+    if "macanao" in low:
+        return "Macanao"
+    return s
+
+
+def leer_excel_camarero10(origen):
+    """Wrapper seguro para leer archivos .xls/.xlsx de Camarero10 sin fallo CompDocError."""
+    from sync_repo import leer_excel_camarero10 as _leer_cam10
+    return _leer_cam10(origen)
 
 def render_html_seguro(html_str):
     """Renderiza HTML eliminando cualquier sangría para evitar que Markdown lo confunda con código."""
@@ -109,34 +182,8 @@ def calcular_ciclo_operativo(fecha_obj):
     REGLA CLAVE DE PROVEEDORES: Los albaranes emitidos/preparados en Lunes o Martes
     corresponden a las compras del ciclo de servicio que abre ese mismo Miércoles.
     """
-    if isinstance(fecha_obj, str):
-        try:
-            f_clean = str(fecha_obj).strip().replace(".", "/")
-            if "/" in f_clean:
-                partes = f_clean.split("/")
-                if len(partes[0]) == 4:
-                    y, m, d = int(partes[0]), int(partes[1]), int(partes[2])
-                else:
-                    d, m, y = int(partes[0]), int(partes[1]), int(partes[2])
-                    if y < 100: y += 2000
-                fecha_obj = datetime.date(y, m, d)
-            elif "-" in f_clean:
-                partes = f_clean.split("-")
-                if len(partes[0]) == 4:
-                    y, m, d = int(partes[0]), int(partes[1]), int(partes[2])
-                else:
-                    d, m, y = int(partes[0]), int(partes[1]), int(partes[2])
-                    if y < 100: y += 2000
-                fecha_obj = datetime.date(y, m, d)
-            else:
-                fecha_obj = datetime.date.today()
-        except Exception:
-            fecha_obj = datetime.date.today()
-
-    if isinstance(fecha_obj, datetime.datetime):
-        fecha_obj = fecha_obj.date()
-    elif not isinstance(fecha_obj, datetime.date):
-        fecha_obj = datetime.date.today()
+    fecha_parsed = _parsear_fecha_o_none(fecha_obj)
+    fecha_obj = fecha_parsed if fecha_parsed is not None else datetime.date.today()
 
     # Lunes=0, Martes=1, Miércoles=2 ... Domingo=6
     # Si es Lunes o Martes, el albarán se preparó para la semana operativa que abre este Miércoles:
@@ -228,7 +275,8 @@ def registrar_albaran_archivado(fecha, proveedor, centro, base_imponible, archiv
         ciclo = calcular_ciclo_operativo(fecha)
         id_semana = ciclo["id_semana"]
         
-        nuevo_id = f"ALB-{datetime.datetime.now().strftime('%y%m%d%H%M%S')}"
+        ahora = datetime.datetime.now()
+        nuevo_id = f"ALB-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
         fila = [nuevo_id, fecha, proveedor.strip(), centro_norm, f"{float(base_imponible):.2f}", id_semana, archivo, str(num_albaran).strip(), notas]
         
         with open(ARCHIVO_COMPRAS_ALBARANES, "a", newline="", encoding="utf-8-sig") as f:
@@ -273,35 +321,19 @@ def registrar_ventas_semana(id_semana, num_semana, fecha_inicio, fecha_fin, mes,
         writer.writerow(["Id_Semana", "Num_Semana", "Fecha_Inicio", "Fecha_Fin", "Mes", "Año", "Centro", "Ventas", "Observaciones"])
         for r in filas:
             writer.writerow([r.get("Id_Semana"), r.get("Num_Semana"), r.get("Fecha_Inicio"), r.get("Fecha_Fin"), r.get("Mes"), r.get("Año"), r.get("Centro"), r.get("Ventas"), r.get("Observaciones")])
+    try:
+        from sync_repo import sync_file
+        sync_file("Registro_Ventas_Semanales.csv", f"Sync: Ventas {id_semana} ({centro_norm})")
+    except Exception:
+        pass
     return True
 
 # ==========================================
 # LECTURA Y CONSOLIDACIÓN DE DATOS
 # ==========================================
 def parsear_fecha_str(f_str):
-    if not f_str:
-        return datetime.date(2026, 10, 1)
-    try:
-        f_clean = str(f_str).strip()
-        if "/" in f_clean:
-            p = f_clean.split("/")
-            if len(p[0]) == 4:
-                y, m, d = int(p[0]), int(p[1]), int(p[2])
-            else:
-                d, m, y = int(p[0]), int(p[1]), int(p[2])
-                if y < 100: y += 2000
-            return datetime.date(y, m, d)
-        elif "-" in f_clean:
-            p = f_clean.split("-")
-            if len(p[0]) == 4:
-                y, m, d = int(p[0]), int(p[1]), int(p[2])
-            else:
-                d, m, y = int(p[0]), int(p[1]), int(p[2])
-                if y < 100: y += 2000
-            return datetime.date(y, m, d)
-    except Exception:
-        pass
-    return datetime.date(2026, 10, 1)
+    parsed = _parsear_fecha_o_none(f_str)
+    return parsed if parsed is not None else datetime.date.today()
 
 def cargar_datos_balance(centro_filtro, fecha_desde, fecha_hasta):
     """Recupera y cruza compras y ventas en el rango de fechas seleccionado."""
@@ -331,7 +363,7 @@ def cargar_datos_balance(centro_filtro, fecha_desde, fecha_hasta):
                         compras_filtradas.append({
                             "Fecha": r.get("Fecha", ""),
                             "Fecha_obj": f_obj,
-                            "Proveedor": r.get("Proveedor", "Varios").strip(),
+                            "Proveedor": normalizar_proveedor_balance(r.get("Proveedor", "Varios")),
                             "Centro": c_norm,
                             "Base_Imponible": bi,
                             "Semana_Operativa": r.get("Semana_Operativa", "")
@@ -548,7 +580,7 @@ def render_modulo_consumos():
     st.markdown("### 📅 Período de Análisis (Filtro Desde / Hasta)")
     
     _hoy_def = datetime.date.today()
-    primer_dia_defecto = datetime.date(2026, 10, 1)
+    primer_dia_defecto = _hoy_def
     ultimo_dia_defecto = datetime.date(
         _hoy_def.year,
         _hoy_def.month,
