@@ -1777,6 +1777,10 @@ if "centro_destino" not in st.session_state:
 # SECCIÓN: CONTENIDO PRINCIPAL POR MENÚ LATERAL
 # ==========================================
 if seccion_activa == "📡 Radar de Albaranes":
+    err_cons_prev = st.session_state.pop("error_consumos_persistente", "")
+    if err_cons_prev:
+        st.error(err_cons_prev)
+
     # ⚡ 1. Sincronización automática inmediata cada vez que entras a la app:
     # Descarga desde GitHub cualquier albarán nuevo que haya entrado desde los móviles
     try:
@@ -2747,9 +2751,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     
                     # Imputar albarán a Control de Consumos y Compras vs Ventas
                     try:
-                        import importlib
                         import modulo_consumos
-                        importlib.reload(modulo_consumos)
                         total_bi_albaran = 0.0
                         for art in st.session_state.articulos_ia:
                             if not art.get("ignorado", False):
@@ -2777,6 +2779,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             
                         notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag)
                         
+                        tam_prev = os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) else 0
                         ok_cons = modulo_consumos.registrar_albaran_archivado(
                             fecha=fecha_registro,
                             proveedor=st.session_state.proveedor_ia,
@@ -2786,11 +2789,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                             notas=notas_alb,
                             num_albaran=num_alb
                         )
-                        if not ok_cons:
-                            st.warning("⚠️ El stock se actualizó, pero no se pudo guardar el albarán en Registro_Albaranes_Compras.csv.")
+                        tam_post = os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) else 0
+                        if not ok_cons or tam_post <= tam_prev:
+                            # Respaldo directo en ARCHIVO_COMPRAS_ALBARANES si el módulo devolvió False
+                            ciclo_fb = modulo_consumos.calcular_ciclo_operativo(fecha_registro)
+                            centro_fb = modulo_consumos.normalizar_nombre_centro(st.session_state.centro_destino)
+                            id_fb = f"ALB-{datetime.datetime.now().strftime('%y%m%d%H%M%S')}"
+                            with open(ARCHIVO_COMPRAS_ALBARANES, "a", newline="", encoding="utf-8-sig") as f_fb:
+                                csv.writer(f_fb).writerow([
+                                    id_fb, fecha_registro, str(st.session_state.proveedor_ia).strip(),
+                                    centro_fb, f"{float(total_bi_albaran):.2f}", ciclo_fb["id_semana"],
+                                    archivo_guardado, num_alb, notas_alb
+                                ])
                     except Exception as e_cons:
                         print(f"Error registrando compra en consumos: {e_cons}")
-                        st.warning(f"⚠️ No se pudo registrar la compra en Control de Consumos: {e_cons}")
+                        st.session_state["error_consumos_persistente"] = f"⚠️ El stock se actualizó, pero falló el registro en Registro_Albaranes_Compras.csv: {e_cons}"
 
                     # Eliminar de la cola de GitHub y sincronizar CSVs de forma síncrona y segura
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
