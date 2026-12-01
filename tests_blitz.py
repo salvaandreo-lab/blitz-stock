@@ -384,7 +384,7 @@ def test_12_no_mutar_chk_multi_despues_de_instanciar(src):
     assert 'st.session_state[f"activar_multi_' in despues
 
 
-def test_13_diciembre_y_persistencia_compras(src):
+def test_13_diciembre_y_persistencia_compras(src, ns):
     import datetime
     import modulo_consumos as mc
 
@@ -417,6 +417,39 @@ def test_13_diciembre_y_persistencia_compras(src):
     assert 'st.session_state[f"set_prec_' in src
     assert "def _parse_nombre_escaneo(" in src
     assert "archivos_paginas_extra" in src
+    assert "POSIBLE_DUPLICADO_AVISO" in src
+
+    # La Vaca Rosa con número de albarán DISTINTO no debe bloquearse como duplicado confirmado
+    verificar = ns["verificar_albaran_duplicado"]
+    import tempfile
+    tmp_csv = tempfile.NamedTemporaryFile("w", delete=False, suffix=".csv", encoding="utf-8-sig", newline="")
+    try:
+        w = csv.writer(tmp_csv)
+        w.writerow(["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"])
+        w.writerow(["ALB-TEST-VR", "01/12/2026", "La Vaca Rosa", "Blitz Ronda Sur", "333.50", "2026-M12-Sem1", "vr1.jpg", "1-005601", "Albarán escaneado de La Vaca Rosa (Nº 1-005601)"])
+        tmp_csv.close()
+        orig_compras = ns["ARCHIVO_COMPRAS_ALBARANES"]
+        ns["ARCHIVO_COMPRAS_ALBARANES"] = tmp_csv.name
+        try:
+            es_dup_vr, msg_vr, tipo_vr = verificar(
+                ruta_origen="",
+                proveedor="La Vaca Rosa",
+                num_albaran="1-005658",
+                centro="Blitz Ronda Sur",
+                total_bi=333.50,
+                fecha_doc="01/12/2026",
+                pagina_actual=1,
+                total_paginas=1,
+                articulos=[{"nombre": "BURGER MEAT VACUNO SMASH CAPSULA 90 GRS"}],
+            )
+            assert es_dup_vr is False and tipo_vr == "POSIBLE_DUPLICADO_AVISO", (
+                f"REGRESIÓN La Vaca Rosa: albarán distinto 1-005658 bloqueado indebidamente: {(es_dup_vr, tipo_vr, msg_vr)}"
+            )
+        finally:
+            ns["ARCHIVO_COMPRAS_ALBARANES"] = orig_compras
+    finally:
+        if os.path.exists(tmp_csv.name):
+            os.remove(tmp_csv.name)
 
 
 def main():
@@ -434,7 +467,7 @@ def main():
         ("10 Filtro compras semana operativa (L-M incluidos)", lambda: test_10_consumos_semana_operativa_y_fechas()),
         ("11 Orden Makro en Pedidos de Centros", lambda: test_11_orden_makro_pedidos()),
         ("12 Sin mutación post-widget de chk_multi_", lambda: test_12_no_mutar_chk_multi_despues_de_instanciar(src)),
-        ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src)),
+        ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:
