@@ -413,6 +413,8 @@ def test_13_diciembre_y_persistencia_compras(src):
     assert "error_consumos_persistente" in src
     assert "ciclo_fb = modulo_consumos.calcular_ciclo_operativo" in src
     assert "REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL)" in src
+    assert "REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL" in src
+    assert 'st.session_state[f"set_prec_' in src
 
 
 def main():
