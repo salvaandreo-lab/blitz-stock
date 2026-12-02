@@ -1,20 +1,20 @@
 ﻿Centro,Producto_Maestro,Referencia,Cantidad_Stock,Unidad_Inventario
 Blitz Juan de Borbón,PAPEL HIGIENICO,3.0,0.0,ROLLOS
-Blitz Juan de Borbón,ROLLO PAPEL COCINA,4.0,6.0,ROLLOS
+Blitz Juan de Borbón,ROLLO PAPEL COCINA,4.0,18.0,ROLLOS
 Blitz Juan de Borbón,QUESO CREMA,5.0,2.0,BOTE
 Blitz Juan de Borbón,QUESO CHEDDAR LONCHAS,1.0,32.0,BANDEJAS
-Blitz Juan de Borbón,PATATAS FRITAS,2.0,394.0,BOLSAS
-Blitz Juan de Borbón,BONIATO,6.0,16.8,BOLSAS
-Blitz Juan de Borbón,LECHUGA,7.0,6.0,BOLSAS
+Blitz Juan de Borbón,PATATAS FRITAS,2.0,444.0,BOLSAS
+Blitz Juan de Borbón,BONIATO,6.0,28.8,BOLSAS
+Blitz Juan de Borbón,LECHUGA,7.0,8.0,BOLSAS
 Blitz Juan de Borbón,GUACAMOLE,8.0,1.0,BOTE
-Blitz Juan de Borbón,TOMATE CONFITADO,9.0,42.0,BOTE
-Blitz Juan de Borbón,CEBOLLA CARAMELIZADA,10.0,190.0,BOTE
-Blitz Juan de Borbón,GUANTES NITRILO TALLA M,11.0,6.0,UNIDADES
+Blitz Juan de Borbón,TOMATE CONFITADO,9.0,48.0,BOTE
+Blitz Juan de Borbón,CEBOLLA CARAMELIZADA,10.0,226.0,BOTE
+Blitz Juan de Borbón,GUANTES NITRILO TALLA M,11.0,8.0,UNIDADES
 Blitz Juan de Borbón,GUANTES NITRILO TALLA L,12.0,15.0,UNIDADES
 Blitz Juan de Borbón,ACEITE FREIDORA,13.0,79.0,L
 Blitz Juan de Borbón,SALSA SMOKE BACON,14.0,137.0,BOTE
 Blitz Juan de Borbón,MANTEQUILLA BLOQUE 1 KG,15.0,0.0,KG
-Blitz Juan de Borbón,NATA LIQUIDA 1 LITRO,16.0,0.0,UNIDADES
+Blitz Juan de Borbón,NATA LIQUIDA 1 LITRO,16.0,2.0,UNIDADES
 Blitz Juan de Borbón,SOBRASADA IBERICA 250 GRS,17.0,2.0,TARRINA
 Blitz Juan de Borbón,PEPINILLO RODAJA 370GRS,18.0,8.0,BOTE
 Blitz Juan de Borbón,CEBOLLA MORADA,19.0,6.5,KG
@@ -269,10 +269,10 @@ Blitz Ronda Sur,MOSTAZA MONODOSIS,,2.0,
 Blitz Ronda Sur,0,,1.0,
 Blitz Juan de Borbón,BOLSAS BASURA,,5.0,
 Blitz Juan de Borbón,BAYETAS,,31.0,BOLSA
-Blitz Juan de Borbón,DESENGRASANTE PLANCHA,,5.0,GARRAFA
+Blitz Juan de Borbón,DESENGRASANTE PLANCHA,,6.0,GARRAFA
 Blitz Juan de Borbón,ETIQUETAS PARA FECHAS,,6.0,
-Blitz Juan de Borbón,FREGONA 2 MOCHOS,,11.0,
-Blitz Juan de Borbón,BAYETA PUNTO ROLLO,,4.0,ROLLO
+Blitz Juan de Borbón,FREGONA 2 MOCHOS,,12.0,
+Blitz Juan de Borbón,BAYETA PUNTO ROLLO,,5.0,ROLLO
 Blitz Ronda Sur,SERVILLETAS,,90.0,
 Blitz Ronda Sur,PAPEL ALUMINIO,,17.0,
 Blitz Ronda Sur,VASOS PLASTICO,,4.0,
@@ -299,3 +299,7 @@ Blitz Ronda Sur,PAN POTATO ROJO,,90.0,
 Blitz Ronda Sur,SOBRASADA TARRINA 1´5 KG,,1.5,
 Blitz Juan de Borbón,SOBRASADA TARRINA 1´5 KG,,1.5,
 Blitz Juan de Borbón,PAN POTATO ROJO,,90.0,
+Blitz Juan de Borbón,SAL FINA,,5.0,
+Blitz Juan de Borbón,FREGASUELOS,,144.0,
+Blitz Juan de Borbón,VINAGRE LIMPIEZA,,1.0,
+Blitz Juan de Borbón,LEJIA,,3.0,
