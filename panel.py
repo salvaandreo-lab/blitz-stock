@@ -126,21 +126,28 @@ ARCHIVO_HISTORICO_PRECIOS = os.path.join(BASE_DIR, "Historico_Precios.csv")
 def registrar_en_historico_precios(proveedor, sinonimo, maestro, ref, precio, unidad, centro=""):
     try:
         precio_val = float(precio)
-        if precio_val <= 0: return
+        if precio_val <= 0: return False
     except (ValueError, TypeError):
-        return
+        return False
     proveedor = normalizar_proveedor(proveedor)
     archivo_hist = ARCHIVO_HISTORICO_PRECIOS
-    existe = os.path.isfile(archivo_hist) and os.path.getsize(archivo_hist) > 0
     fecha_hoy = pd.Timestamp.now().strftime("%Y-%m-%d")
     try:
-        with open(archivo_hist, mode='a', newline='', encoding='utf-8-sig') as f:
+        filas_hist = []
+        if os.path.isfile(archivo_hist) and os.path.getsize(archivo_hist) > 0:
+            with open(archivo_hist, mode='r', newline='', encoding='utf-8-sig') as fr:
+                filas_hist = list(csv.reader(fr))
+        if not filas_hist:
+            filas_hist = [["Fecha", "Proveedor", "Sinonimo", "Producto_Maestro", "Referencia", "Precio", "Unidad", "Centro"]]
+        filas_hist.append([fecha_hoy, proveedor, sinonimo, maestro, ref, f"{precio_val:.2f}", unidad, centro])
+        with open(archivo_hist, mode='w', newline='', encoding='utf-8-sig') as f:
             writer = csv.writer(f)
-            if not existe:
-                writer.writerow(["Fecha", "Proveedor", "Sinonimo", "Producto_Maestro", "Referencia", "Precio", "Unidad", "Centro"])
-            writer.writerow([fecha_hoy, proveedor, sinonimo, maestro, ref, f"{precio_val:.2f}", unidad, centro])
-    except Exception:
-        pass
+            writer.writerows(filas_hist)
+            f.flush()
+        return True
+    except Exception as e_hp:
+        print(f"Error registrando histórico precios: {e_hp}")
+        return False
 CARPETAS_ENTRADA = [
     os.path.join(BASE_DIR, "Albaranes_Pendientes"), 
     os.path.join(BASE_DIR, "Entrada_Juan_Borbon"), 
@@ -3024,7 +3031,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                     
                     # Imputar albarán a Control de Consumos y Compras vs Ventas
                     try:
+                        import importlib
                         import modulo_consumos
+                        importlib.reload(modulo_consumos)
                         total_bi_albaran = 0.0
                         for art in st.session_state.articulos_ia:
                             if not art.get("ignorado", False):
@@ -3062,7 +3071,10 @@ if seccion_activa == "📡 Radar de Albaranes":
                         sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
                         notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
                         
-                        tam_prev = os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) else 0
+                        filas_prev = 0
+                        if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
+                            with open(ARCHIVO_COMPRAS_ALBARANES, "r", newline="", encoding="utf-8-sig") as f_cnt:
+                                filas_prev = sum(1 for _ in csv.reader(f_cnt))
                         ok_cons = modulo_consumos.registrar_albaran_archivado(
                             fecha=fecha_registro,
                             proveedor=st.session_state.proveedor_ia,
@@ -3072,33 +3084,38 @@ if seccion_activa == "📡 Radar de Albaranes":
                             notas=notas_alb,
                             num_albaran=num_alb
                         )
-                        tam_post = os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) else 0
-                        if not ok_cons or tam_post <= tam_prev:
-                            # Respaldo directo en ARCHIVO_COMPRAS_ALBARANES si el módulo devolvió False
+                        filas_post = 0
+                        if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
+                            with open(ARCHIVO_COMPRAS_ALBARANES, "r", newline="", encoding="utf-8-sig") as f_cnt2:
+                                filas_post = sum(1 for _ in csv.reader(f_cnt2))
+                        if not ok_cons or filas_post <= filas_prev:
+                            # Respaldo directo leyendo y reescribiendo todo el CSV de forma atómica
                             ciclo_fb = modulo_consumos.calcular_ciclo_operativo(fecha_registro)
                             centro_fb = modulo_consumos.normalizar_nombre_centro(st.session_state.centro_destino)
                             ahora_fb = datetime.datetime.now()
                             id_fb = f"ALB-{ahora_fb.strftime('%y%m%d%H%M%S')}-{ahora_fb.microsecond // 1000:03d}"
-                            with open(ARCHIVO_COMPRAS_ALBARANES, "a", newline="", encoding="utf-8-sig") as f_fb:
-                                csv.writer(f_fb).writerow([
-                                    id_fb, fecha_registro, str(st.session_state.proveedor_ia).strip(),
-                                    centro_fb, f"{float(total_bi_albaran):.2f}", ciclo_fb["id_semana"],
-                                    archivo_guardado, num_alb, notas_alb
-                                ])
+                            filas_fb = []
+                            if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) and os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) > 0:
+                                with open(ARCHIVO_COMPRAS_ALBARANES, "r", newline="", encoding="utf-8-sig") as fr_fb:
+                                    filas_fb = list(csv.reader(fr_fb))
+                            if not filas_fb:
+                                filas_fb = [["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"]]
+                            filas_fb.append([
+                                id_fb, fecha_registro, str(st.session_state.proveedor_ia).strip(),
+                                centro_fb, f"{float(total_bi_albaran):.2f}", ciclo_fb["id_semana"],
+                                archivo_guardado, num_alb, notas_alb
+                            ])
+                            with open(ARCHIVO_COMPRAS_ALBARANES, "w", newline="", encoding="utf-8-sig") as f_fb:
+                                csv.writer(f_fb).writerows(filas_fb)
                     except Exception as e_cons:
                         print(f"Error registrando compra en consumos: {e_cons}")
                         st.session_state["error_consumos_persistente"] = f"⚠️ El stock se actualizó, pero falló el registro en Registro_Albaranes_Compras.csv: {e_cons}"
 
-                    # Eliminar de la cola de GitHub y sincronizar CSVs de forma síncrona y verificada
+                    # Sincronizar CSVs PRIMERO (antes de borrar el archivo fuente en GitHub para evitar race de webhook Cloud)
                     fallos_sync_arch = []
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
                         try:
                             from sync_repo import delete_file_from_github, sync_file
-                            rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
-                            delete_file_from_github(rel_origen)
-                            for r_adj_del in rutas_adj_arch:
-                                rel_adj_del = os.path.relpath(r_adj_del, BASE_DIR)
-                                delete_file_from_github(rel_adj_del)
                             if not sync_file("Stock_Actual.csv"):
                                 fallos_sync_arch.append("Stock_Actual.csv")
                             if not sync_file("Historico_Precios.csv"):
@@ -3107,6 +3124,11 @@ if seccion_activa == "📡 Radar de Albaranes":
                                 fallos_sync_arch.append("Registro_Albaranes_Compras.csv")
                             if not sync_file("Equivalencias.csv"):
                                 fallos_sync_arch.append("Equivalencias.csv")
+                            rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
+                            delete_file_from_github(rel_origen)
+                            for r_adj_del in rutas_adj_arch:
+                                rel_adj_del = os.path.relpath(r_adj_del, BASE_DIR)
+                                delete_file_from_github(rel_adj_del)
                         except Exception as e_sync:
                             print(f"Error sincronizando archivo a GitHub: {e_sync}")
                             fallos_sync_arch.append(str(e_sync))
