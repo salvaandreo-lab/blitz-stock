@@ -112,6 +112,7 @@ def test_03_sincronizacion_equivalencias_y_compras(src, tree):
         f"Faltan funciones en panel.py: {funciones_sync_obligatorio - encontradas}"
     )
     assert 'sync_files_batch' in src and 'archivos_csv_arch = ["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"]' in src
+    assert 'Guardia pre-commit en RAM' in src and '_arch_needle' in src
     assert '_sincronizar_equivalencias_nube("Edicion manual de Equivalencias.csv")' in src
     import sync_repo as sr
     assert hasattr(sr, "sync_files_batch"), "REGRESIÓN: falta sync_files_batch en sync_repo.py"

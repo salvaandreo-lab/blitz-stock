@@ -3102,48 +3102,48 @@ if seccion_activa == "📡 Radar de Albaranes":
                         shutil.move(r_adj_m, ruta_dst_adj)
                     
                     # Imputar albarán a Control de Consumos y Compras vs Ventas
+                    total_bi_albaran = 0.0
+                    for art in st.session_state.articulos_ia:
+                        if not art.get("ignorado", False):
+                            try: c_art = float(art.get("cantidad", 0.0))
+                            except: c_art = 0.0
+                            try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
+                            except: p_art = 0.0
+                            total_bi_albaran += round(c_art * p_art, 2)
+
+                    f_doc = str(st.session_state.get("fecha_albaran_ia", "")).strip()
+                    fecha_registro = f_doc if f_doc else datetime.date.today().strftime("%d/%m/%Y")
+                    num_alb = str(st.session_state.get("num_albaran_ia", "")).strip()
+                    p_act_reg = st.session_state.get("pagina_actual_ia", 1)
+                    p_tot_reg = st.session_state.get("total_paginas_ia", 1)
+                    if rutas_adj_arch:
+                        n_tot_adj = 1 + len(rutas_adj_arch)
+                        sufijo_pag = f" (Completo {n_tot_adj} Págs)"
+                        archivo_guardado = " + ".join([archivo_actual] + [os.path.basename(r_adj_m) for r_adj_m in rutas_adj_arch])
+                    elif p_tot_reg > 1:
+                        sufijo_pag = f" (Pág {p_act_reg}/{p_tot_reg})"
+                        archivo_guardado = archivo_actual
+                    else:
+                        sufijo_pag = ""
+                        archivo_guardado = archivo_actual
+
+                    mods_txt = []
+                    for art in st.session_state.articulos_ia:
+                        if art.get("ignorado", False):
+                            try:
+                                _sub_m = round(float(art.get("cantidad", 0.0)) * float(art.get("precio_final", art.get("precio_unitario_final", 0.0))), 2)
+                            except Exception:
+                                _sub_m = 0.0
+                            mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
+                    sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
+                    num_sec = str(st.session_state.get("num_secundario_ia", "")).strip()
+                    extra_num = f" / Alb. {num_sec}" if (num_sec and not _numeros_albaran_equivalentes(num_alb, num_sec)) else ""
+                    notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{extra_num}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
+
                     try:
                         import importlib
                         import modulo_consumos
                         importlib.reload(modulo_consumos)
-                        total_bi_albaran = 0.0
-                        for art in st.session_state.articulos_ia:
-                            if not art.get("ignorado", False):
-                                try: c_art = float(art.get("cantidad", 0.0))
-                                except: c_art = 0.0
-                                try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
-                                except: p_art = 0.0
-                                total_bi_albaran += round(c_art * p_art, 2)
-                        
-                        f_doc = str(st.session_state.get("fecha_albaran_ia", "")).strip()
-                        fecha_registro = f_doc if f_doc else datetime.date.today().strftime("%d/%m/%Y")
-                        num_alb = str(st.session_state.get("num_albaran_ia", "")).strip()
-                        
-                        p_act_reg = st.session_state.get("pagina_actual_ia", 1)
-                        p_tot_reg = st.session_state.get("total_paginas_ia", 1)
-                        if rutas_adj_arch:
-                            n_tot_adj = 1 + len(rutas_adj_arch)
-                            sufijo_pag = f" (Completo {n_tot_adj} Págs)"
-                            archivo_guardado = " + ".join([archivo_actual] + [os.path.basename(r_adj_m) for r_adj_m in rutas_adj_arch])
-                        elif p_tot_reg > 1:
-                            sufijo_pag = f" (Pág {p_act_reg}/{p_tot_reg})"
-                            archivo_guardado = archivo_actual
-                        else:
-                            sufijo_pag = ""
-                            archivo_guardado = archivo_actual
-                            
-                        mods_txt = []
-                        for art in st.session_state.articulos_ia:
-                            if art.get("ignorado", False):
-                                try:
-                                    _sub_m = round(float(art.get("cantidad", 0.0)) * float(art.get("precio_final", art.get("precio_unitario_final", 0.0))), 2)
-                                except Exception:
-                                    _sub_m = 0.0
-                                mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
-                        sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
-                        num_sec = str(st.session_state.get("num_secundario_ia", "")).strip()
-                        extra_num = f" / Alb. {num_sec}" if (num_sec and not _numeros_albaran_equivalentes(num_alb, num_sec)) else ""
-                        notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{extra_num}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
                         
                         filas_prev = 0
                         if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
@@ -3193,6 +3193,31 @@ if seccion_activa == "📡 Radar de Albaranes":
                         if os.path.isfile(_p_csv):
                             with open(_p_csv, "rb") as _fr:
                                 blobs_arch[_nom_csv] = _fr.read()
+
+                    # Guardia pre-commit en RAM: garantizar que Registro_Albaranes_Compras.csv incluya este archivo antes de subir
+                    _arch_needle = str(archivo_guardado or archivo_actual).encode("utf-8")
+                    if _arch_needle and _arch_needle not in blobs_arch.get("Registro_Albaranes_Compras.csv", b""):
+                        import io as _io_g
+                        import modulo_consumos as _mc_g
+                        _ciclo_g = _mc_g.calcular_ciclo_operativo(fecha_registro)
+                        _centro_g = _mc_g.normalizar_nombre_centro(st.session_state.centro_destino)
+                        _ahora_g = datetime.datetime.now()
+                        _id_g = f"ALB-{_ahora_g.strftime('%y%m%d%H%M%S')}-{_ahora_g.microsecond // 1000:03d}"
+                        _raw_g = blobs_arch.get("Registro_Albaranes_Compras.csv", b"").decode("utf-8-sig", errors="replace")
+                        _filas_g = list(csv.reader(_io_g.StringIO(_raw_g))) if _raw_g.strip() else []
+                        if not _filas_g:
+                            _filas_g = [["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"]]
+                        _filas_g.append([
+                            _id_g, fecha_registro, str(st.session_state.proveedor_ia).strip(),
+                            _centro_g, f"{float(total_bi_albaran):.2f}", _ciclo_g["id_semana"],
+                            archivo_guardado, num_alb, notas_alb
+                        ])
+                        _buf_g = _io_g.StringIO()
+                        csv.writer(_buf_g).writerows(_filas_g)
+                        _bytes_g = _buf_g.getvalue().encode("utf-8-sig")
+                        blobs_arch["Registro_Albaranes_Compras.csv"] = _bytes_g
+                        with open(ARCHIVO_COMPRAS_ALBARANES, "wb") as _fw_g:
+                            _fw_g.write(_bytes_g)
 
                     # Unir en UN SOLO commit atómico los 4 CSVs + el borrado del archivo origen (evita resets intermedios en Streamlit Cloud)
                     fallos_sync_arch = []
