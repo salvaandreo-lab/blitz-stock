@@ -134,13 +134,19 @@ def enviar_alerta_windows_stock(df_bajo_minimo=None):
     cuerpo = f"{total_articulos} artículos bajo mínimos ({total_roturas} roturas críticas).\nEj: {primeros_prods}..."
     
     try:
+        import threading
         from win11toast import toast
-        toast(
-            "🚨 Blitz Stock - Alerta de Stock Mínimo",
-            cuerpo,
-            icon="🚨",
-            duration="short"
-        )
+        def _lanzar_toast():
+            try:
+                toast(
+                    "🚨 Blitz Stock - Alerta de Stock Mínimo",
+                    cuerpo,
+                    icon="🚨",
+                    duration="short"
+                )
+            except Exception:
+                pass
+        threading.Thread(target=_lanzar_toast, daemon=True).start()
         return True
     except Exception as e:
         print(f"[Windows Toast Error] {e}")
