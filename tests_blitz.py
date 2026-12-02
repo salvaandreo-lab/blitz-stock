@@ -29,6 +29,8 @@ def _cargar_funciones_panel():
         "normalizar_proveedor",
         "preparar_imagen_ia",
         "calcular_hash_archivo",
+        "_extraer_variantes_numero_albaran",
+        "_numeros_albaran_equivalentes",
         "verificar_albaran_duplicado",
         "procesar_articulos_albaran_ia",
         "cargar_equivalencias",
@@ -430,10 +432,39 @@ def test_13_diciembre_y_persistencia_compras(src, ns):
         w = csv.writer(tmp_csv)
         w.writerow(["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"])
         w.writerow(["ALB-TEST-VR", "01/12/2026", "La Vaca Rosa", "Blitz Ronda Sur", "333.50", "2026-M12-Sem1", "vr1.jpg", "1-005601", "Albarán escaneado de La Vaca Rosa (Nº 1-005601)"])
+        w.writerow(["ALB-TEST-VR2", "02/12/2026", "La Vaca Rosa", "Blitz Juan de Borbón", "333.50", "2026-M12-Sem1", "vr2.jpg", "1 007755", "Albarán escaneado de La Vaca Rosa (Nº 1 007755 / Alb. 1-005699)"])
         tmp_csv.close()
         orig_compras = ns["ARCHIVO_COMPRAS_ALBARANES"]
         ns["ARCHIVO_COMPRAS_ALBARANES"] = tmp_csv.name
         try:
+            for num_dup_var in ("007755", "7755", "1-007755", "005699"):
+                es_dup_v, msg_v, tipo_v = verificar(
+                    ruta_origen="",
+                    proveedor="La Vaca Rosa",
+                    num_albaran=num_dup_var,
+                    centro="Blitz Juan de Borbón",
+                    total_bi=449.50,
+                    fecha_doc="02/12/2026",
+                    pagina_actual=1,
+                    total_paginas=1,
+                )
+                assert es_dup_v is True and tipo_v == "NUMERO_ALBARAN", (
+                    f"REGRESIÓN duplicado serie/prefijo {num_dup_var} vs 1 007755 no bloqueado: {(es_dup_v, tipo_v, msg_v)}"
+                )
+            es_dup_sec, msg_sec, tipo_sec = verificar(
+                ruta_origen="",
+                proveedor="La Vaca Rosa",
+                num_albaran="FAC-NUEVA-TEST",
+                centro="Blitz Juan de Borbón",
+                total_bi=333.53,
+                fecha_doc="02/12/2026",
+                pagina_actual=1,
+                total_paginas=1,
+                numeros_extra=["1-005699"],
+            )
+            assert es_dup_sec is True and tipo_sec == "NUMERO_ALBARAN", (
+                f"REGRESIÓN numero_secundario 1-005699 no bloqueado: {(es_dup_sec, tipo_sec, msg_sec)}"
+            )
             es_dup_vr, msg_vr, tipo_vr = verificar(
                 ruta_origen="",
                 proveedor="La Vaca Rosa",
