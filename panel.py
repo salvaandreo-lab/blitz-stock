@@ -297,7 +297,49 @@ def calcular_hash_archivo(ruta):
     except Exception:
         return ""
 
-def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, total_bi, fecha_doc="", pagina_actual=1, total_paginas=1, articulos=None):
+def _extraer_variantes_numero_albaran(num_str):
+    """Genera variantes comparables (completa y sin prefijo corto de serie) de un nº de albarán."""
+    s = str(num_str or "").strip().lower()
+    if not s:
+        return set(), ""
+    compact = re.sub(r'[^a-z0-9]', '', s)
+    variantes = set()
+    if len(compact) >= 4:
+        variantes.add(compact)
+    tokens = [re.sub(r'[^a-z0-9]', '', t) for t in re.split(r'[\s\-/]+', s) if t]
+    if len(tokens) >= 2 and len(tokens[-1]) >= 5:
+        variantes.add(tokens[-1])
+        sin_ceros = tokens[-1].lstrip("0")
+        if len(sin_ceros) >= 4:
+            variantes.add(sin_ceros)
+    elif len(compact) >= 5:
+        sin_ceros = compact.lstrip("0")
+        if len(sin_ceros) >= 4:
+            variantes.add(sin_ceros)
+    if len(compact) >= 7 and compact[0] in "123456789" and compact[1:].isdigit() and compact[1:].startswith("00"):
+        variantes.add(compact[1:])
+        sin_ceros_m = compact[1:].lstrip("0")
+        if len(sin_ceros_m) >= 4:
+            variantes.add(sin_ceros_m)
+    return variantes, compact
+
+
+def _numeros_albaran_equivalentes(num_a, num_b):
+    """Comprueba si dos números de albarán/factura corresponden al mismo documento aunque varíe la serie o guiones."""
+    a_raw = str(num_a or "").strip().lower()
+    b_raw = str(num_b or "").strip().lower()
+    if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
+        return False
+    if a_raw == b_raw:
+        return True
+    vars_a, comp_a = _extraer_variantes_numero_albaran(a_raw)
+    vars_b, comp_b = _extraer_variantes_numero_albaran(b_raw)
+    if comp_a and comp_b and len(comp_a) >= 4 and comp_a == comp_b:
+        return True
+    return bool(vars_a & vars_b)
+
+
+def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, total_bi, fecha_doc="", pagina_actual=1, total_paginas=1, articulos=None, numeros_extra=None):
     """
     Comprueba si el albarán actual ya fue procesado o descartado mediante 5 niveles de defensa:
     1. Huella exacta del archivo de imagen (Hash MD5 en procesados o descartados).
@@ -316,7 +358,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                 if os.path.isdir(carp):
                     for f in os.listdir(carp):
                         p_f = os.path.join(carp, f)
-                        if os.path.isfile(p_f) and f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp')):
+                        if os.path.isfile(p_f) and f.lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.pdf')):
                             try:
                                 if os.path.getsize(p_f) == os.path.getsize(ruta_origen):
                                     if calcular_hash_archivo(p_f) == hash_actual:
@@ -327,6 +369,15 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
 
     prov_norm = normalizar_texto(proveedor)
     num_norm = str(num_albaran).strip().lower()
+    nums_candidatos = []
+    for _nc in ([num_albaran] + list(numeros_extra or [])):
+        _nc_s = str(_nc or "").strip()
+        if _nc_s and len(_nc_s) >= 2 and _nc_s not in nums_candidatos:
+            nums_candidatos.append(_nc_s)
+    vars_buscadas = set()
+    for _nc in nums_candidatos:
+        _va, _ = _extraer_variantes_numero_albaran(_nc)
+        vars_buscadas.update(_va)
     centro_norm = normalizar_texto(centro)
     aviso_posible = None
 
@@ -343,16 +394,24 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     r_bi = str(row.get('Base_Imponible', '0')).strip()
                     r_centro = str(row.get('Centro', '')).strip()
 
-                    # Coincidencia de Nº de Albarán y Proveedor (tolerando separadores '-', '/', espacios)
-                    num_compacto = re.sub(r'[^a-z0-9]', '', num_norm)
-                    r_num_compacto = re.sub(r'[^a-z0-9]', '', r_num)
-                    if num_norm and len(num_norm) >= 2 and (prov_norm in r_prov or r_prov in prov_norm):
-                        coincide_num = (
-                            (r_num and r_num == num_norm)
-                            or (num_compacto and len(num_compacto) >= 4 and r_num_compacto == num_compacto)
-                            or (f"nº {num_norm}" in r_notas)
-                            or (f"nº: {num_norm}" in r_notas)
-                        )
+                    # Coincidencia de Nº de Albarán/Factura y Proveedor (tolerando serie '1 ', '-', '/', ceros)
+                    if nums_candidatos and (prov_norm in r_prov or r_prov in prov_norm):
+                        coincide_num = False
+                        for _nc in nums_candidatos:
+                            _nc_low = _nc.lower()
+                            if (
+                                (r_num and _numeros_albaran_equivalentes(_nc, r_num))
+                                or (f"nº {_nc_low}" in r_notas)
+                                or (f"nº: {_nc_low}" in r_notas)
+                                or (f"alb. {_nc_low}" in r_notas)
+                            ):
+                                coincide_num = True
+                                break
+                        if not coincide_num and vars_buscadas and r_notas:
+                            for _vb in vars_buscadas:
+                                if len(_vb) >= 5 and re.search(rf'(?<![a-z0-9]){re.escape(_vb)}(?![a-z0-9])', r_notas):
+                                    coincide_num = True
+                                    break
                         if coincide_num:
                             # Si es la página 2 de 2 (o posterior) en un albarán multipágina
                             if total_paginas > 1 and pagina_actual > 1:
@@ -365,7 +424,8 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                                 elif es_solo_pag1:
                                     # La página anterior fue la 1/2 y ahora estamos en la 2/2 -> Continuación válida
                                     continue
-                            return True, f"Ya existe un albarán registrado de **{row.get('Proveedor')}** con el **Nº {num_albaran}** (archivado el {r_fecha} en {r_centro} por {r_bi} €).", "NUMERO_ALBARAN"
+                            ref_reg = row.get('Num_Albaran') or num_albaran
+                            return True, f"Ya existe un albarán registrado de **{row.get('Proveedor')}** con el **Nº {num_albaran}** (en compras figura como **{ref_reg}**, archivado el {r_fecha} en {r_centro} por {r_bi} €).", "NUMERO_ALBARAN"
 
                     # 3. Coincidencia por Importe exacto + Proveedor + Centro
                     try:
@@ -449,14 +509,14 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
 
     # 5. Comprobar contra auditoria_completa_albaranes.json si existe
     audit_file = os.path.join(BASE_DIR, "auditoria_completa_albaranes.json")
-    if os.path.isfile(audit_file) and num_norm and len(num_norm) >= 2:
+    if os.path.isfile(audit_file) and nums_candidatos:
         try:
             with open(audit_file, mode='r', encoding='utf-8') as af:
                 audit_data = json.load(af)
                 for item in audit_data:
-                    it_num = str(item.get("numero_albaran", "")).strip().lower()
+                    it_num = str(item.get("numero_albaran", "")).strip()
                     it_prov = normalizar_texto(item.get("proveedor", ""))
-                    if (prov_norm in it_prov or it_prov in prov_norm) and (it_num and it_num == num_norm):
+                    if (prov_norm in it_prov or it_prov in prov_norm) and any(_numeros_albaran_equivalentes(_nc, it_num) for _nc in nums_candidatos):
                         it_f = item.get("fecha", "")
                         it_arch = item.get("archivo", "")
                         return True, f"Este documento (Nº **{num_albaran}** de **{item.get('proveedor')}**) ya fue registrado anteriormente (foto escaneada: '{it_arch}', fecha: {it_f}).", "NUMERO_ALBARAN_AUDITORIA"
@@ -2244,7 +2304,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         2. Si la cantidad tiene formato '12/12' extrae el segundo número.
                         3. Extrae la unidad exacta (ej. CAJA, BOTE, KG, etc.).
                         4. Prohibido traducir los nombres de los productos.
-                        5. REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL (CRÍTICO EN TODOS LOS PROVEEDORES): Extrae SIEMPRE el PRECIO UNITARIO NETO de 1 sola unidad/caja/bulto, JAMÁS el 'Importe' total de la línea multiplicado por la cantidad. Si la cantidad es 5 cajas y el Importe total es 41.76 € (siendo el precio de 1 caja 8.35 €), pon OBLIGATORIAMENTE precio_final: 8.35 (NUNCA 41.76). Comprueba SIEMPRE que cantidad * precio_final ≈ Importe total de la línea. Si la línea tiene columna de descuento en porcentaje (DTO %) o descuento en euros (DTO €), APLICA SIEMPRE EL DESCUENTO AL PRECIO UNITARIO: si es DTO %, precio_final = precio * (1 - dto/100); si es DTO € (descuento en euros), resta el descuento al precio: precio_final = precio - dto_euros (ejemplo: si Precio es 12.25 y Dto € es 0.90, el precio_final neto es 11.35). Pon siempre el precio unitario neto resultante.
+                        5. REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL (CRÍTICO EN TODOS LOS PROVEEDORES): Extrae SIEMPRE el PRECIO UNITARIO NETO de 1 sola unidad/caja/bulto, JAMÁS el 'Importe' total de la línea multiplicado por la cantidad. Si la cantidad es 5 cajas y el Importe total es 41.76 € (siendo el precio de 1 caja 8.35 €), pon OBLIGATORIAMENTE precio_final: 8.35 (NUNCA 41.76). Comprueba SIEMPRE que cantidad * precio_final ≈ Importe total de la línea. Si la línea tiene columna de descuento en porcentaje (DTO %) o descuento en euros (DTO €), APLICA SIEMPRE EL DESCUENTO AL PRECIO UNITARIO: si es DTO %, precio_final = precio * (1 - dto/100) — ejemplo real LA VACA ROSA: si Precio es 15.50 y DTO % es 25.80 para 29.00 kg con Total 333.53 €, pon OBLIGATORIAMENTE precio_final: 11.50 (333.53 / 29.00 = 11.50, JAMÁS 15.50 sin descuento); si es DTO € (descuento en euros), resta el descuento al precio: precio_final = precio - dto_euros (ejemplo: si Precio es 12.25 y Dto € es 0.90, el precio_final neto es 11.35). Pon siempre el precio unitario neto resultante.
                         6. REGLA DE PESO Y UNIDADES: Si un artículo está facturado por peso (la columna de cantidad son kilos, ej. "58.8" o "58.8 KG" a un precio por kilo como 11.50 €), extrae la unidad "KG" y cantidad exacta de kilos (58.8). NO pongas unidad "CAJA" si la cantidad son kilos (58.8 kilos no son 58.8 cajas). Solo si la línea indica explícitamente el número de bultos/cajas facturadas (ej. "6 CAJAS"), pon "CAJA".
                         7. REGLA DE LÍNEAS DE REGALO / PROMOCIONES: Si un albarán tiene líneas del mismo producto con precio 0.00 € (ej. regalo, promoción 10+1), extráelas también con su cantidad real y precio 0.00.
                         8. REGLA DE COMPROBACIÓN MATEMÁTICA Y LEGIBILIDAD (DOBLE CHECK OBLIGATORIO): En albaranes con impresión matricial, números poco nítidos o tinta tenue (como albaranes de MORALES, Hermanos Morales, tickets de caja, etc.), verifica SIEMPRE matemáticamente con las columnas de Importe: precio_final = importe_linea / cantidad (o precio x cantidad = importe). Si el número impreso es ambiguo (por ejemplo parece 4.05 pero 12 x 4.50 = 54.00), usa SIEMPRE el precio matemáticamente coherente con el importe total (4.50).
@@ -2259,7 +2319,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
                             "proveedor": "Nombre del proveedor",
-                            "numero_albaran": "Número o serie del albarán (ej. '48291', 'ALB-1092', '00342', etc.) o cadena vacía si no aparece",
+                            "numero_albaran": "Número COMPLETO del albarán o factura incluyendo serie/prefijo sin omitir dígitos ni prefijos (ej. '1 007755', 'A26/52234', 'ALV261201676') o cadena vacía si no aparece",
+                            "numero_secundario": "Si el documento indica otro nº vinculado (ej. Factura '1 007755' con 'Albarán: 1-005699'), pon aquí ese segundo nº; si no hay otro, cadena vacía",
                             "fecha_albaran": "Fecha que figura en el albarán en formato DD/MM/AAAA o cadena vacía",
                             "pagina_actual": 1,
                             "total_paginas": 1,
@@ -2336,6 +2397,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         prov_canonico = normalizar_proveedor(prov_crudo)
                         st.session_state.proveedor_ia = prov_canonico
                         st.session_state.num_albaran_ia = str(datos_ia.get("numero_albaran", "") or "").strip()
+                        st.session_state.num_secundario_ia = str(datos_ia.get("numero_secundario", "") or "").strip()
                         st.session_state.fecha_albaran_ia = str(datos_ia.get("fecha_albaran", "") or "").strip()
                         
                         # Manejo inteligente de páginas (1/2, 2/2, etc.)
@@ -2528,7 +2590,12 @@ if seccion_activa == "📡 Radar de Albaranes":
                         f"• Quedará anotado automáticamente en compras para comprobar que en la **factura/relación mensual** venga descontado (abono/no facturado). Si realmente sí llegó algún artículo, desmarca su casilla debajo."
                     )
 
-                # 🛡️ COMPROBACIÓN INTELIGENTE DE DUPLICADOS (5 NIVELES)
+                # 🛡️ COMPROBACIÓN INTELIGENTE DE DUPLICADOS (5 NIVELES CON DATOS FRESCOS)
+                try:
+                    from sync_repo import descargar_csvs_maestros
+                    descargar_csvs_maestros(["Registro_Albaranes_Compras.csv", "Historico_Precios.csv"], ttl_segundos=10)
+                except Exception:
+                    pass
                 es_dup, motivo_dup, tipo_dup = verificar_albaran_duplicado(
                     ruta_origen=ruta_origen,
                     proveedor=st.session_state.proveedor_ia,
@@ -2538,7 +2605,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                     fecha_doc=st.session_state.get("fecha_albaran_ia", ""),
                     pagina_actual=st.session_state.get("pagina_actual_ia", 1),
                     total_paginas=st.session_state.get("total_paginas_ia", 1),
-                    articulos=st.session_state.articulos_ia
+                    articulos=st.session_state.articulos_ia,
+                    numeros_extra=[st.session_state.get("num_secundario_ia", "")]
                 )
 
                 if es_dup:
@@ -3069,7 +3137,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                                     _sub_m = 0.0
                                 mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
                         sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
-                        notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
+                        num_sec = str(st.session_state.get("num_secundario_ia", "")).strip()
+                        extra_num = f" / Alb. {num_sec}" if (num_sec and not _numeros_albaran_equivalentes(num_alb, num_sec)) else ""
+                        notas_alb = f"Albarán escaneado de {st.session_state.proveedor_ia}" + (f" (Nº {num_alb}{extra_num}{sufijo_pag})" if num_alb else sufijo_pag) + sufijo_mod
                         
                         filas_prev = 0
                         if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
