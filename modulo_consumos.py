@@ -286,10 +286,23 @@ def registrar_albaran_archivado(fecha, proveedor, centro, base_imponible, archiv
         ahora = datetime.datetime.now()
         nuevo_id = f"ALB-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
         fila = [nuevo_id, fecha, proveedor.strip(), centro_norm, f"{float(base_imponible):.2f}", id_semana, archivo, str(num_albaran).strip(), notas]
-        
-        with open(ARCHIVO_COMPRAS_ALBARANES, "a", newline="", encoding="utf-8-sig") as f:
+
+        filas_exist = []
+        if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES) and os.path.getsize(ARCHIVO_COMPRAS_ALBARANES) > 0:
+            with open(ARCHIVO_COMPRAS_ALBARANES, "r", newline="", encoding="utf-8-sig") as f_r:
+                filas_exist = list(csv.reader(f_r))
+        if not filas_exist:
+            filas_exist = [["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"]]
+        filas_exist.append(fila)
+
+        with open(ARCHIVO_COMPRAS_ALBARANES, "w", newline="", encoding="utf-8-sig") as f:
             writer = csv.writer(f)
-            writer.writerow(fila)
+            writer.writerows(filas_exist)
+            f.flush()
+            try:
+                os.fsync(f.fileno())
+            except Exception:
+                pass
         return True
     except Exception as e:
         print(f"Error registrando compra archivada: {e}")
