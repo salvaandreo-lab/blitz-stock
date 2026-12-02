@@ -50,13 +50,13 @@
 ## 5. Flujo Operativo de Mayte (Oficina) y Captura de Facturas (Aprobado el 02/12/2026)
 
 ### A. Automatización de descarga y entrada de facturas a la app (2 vías combinadas)
-1. **Canal automático 100 % sin intervención (Gmail ➔ `Entrada_Facturas` ➔ GitHub/App):**
-   - Activar en la configuración de cuenta de los portales (*Makro*, *Coca-Cola*, etc.) y proveedores habituales (*Jasa*, *Pedro Díaz*, *Cielo de Boca*, *Riscales*, *Morales*...) el **envío automático de facturas PDF por email**.
-   - **Vigilante de Gmail (Google Apps Script 24/7):** cada 5–15 min revisa correos nuevos de facturas (por etiqueta/remitente/asunto con adjunto `.pdf`), guarda automáticamente los PDFs en la carpeta **`Entrada_Facturas`** de Google Drive y etiqueta el correo como procesado para no duplicar.
-   - **Sincronización automática a la app:** tanto el Vigilante en la nube (Apps Script) como el local (`notificaciones.py`) detectan los PDFs en **`Entrada_Facturas`** y los suben solos a GitHub/Streamlit Cloud (igual que los albaranes), de modo que a Mayte ya le aparezcan listos en su bandeja de **`?perfil=facturacion`** sin buscar correos ni descargar adjuntos (con aviso opcional en Telegram).
-2. **Portales web sin envío automático por email (descarga asistida en lote):**
-   - Para portales protegidos por 2FA/SMS/CAPTCHA: Mayte descarga los PDFs del portal en lote y los deja en **`Entrada_Facturas`** de Drive o los arrastra directamente al Validador (al tocar Drive suben solos en segundos a la app).
-   - *(A valorar al implementar)*: solo para portales concretos que no tengan CAPTCHA/2FA y ofrezcan acceso estable, estudiar descarga programada local/conector específico sin guardar contraseñas en texto plano.
+1. **Canal automático 100 % sin intervención (Gmail `facturas@gmail.com` ➔ `Entrada_Facturas` ➔ App):**
+   - **Vigilante de Gmail (Google Apps Script 24/7 sobre la cuenta Gmail de facturas, p. ej. `facturas@gmail.com`):** con un activador cada 5–10 min, revisa automáticamente los correos nuevos que entren sin la etiqueta `Blitz_Facturado`, extrae todos los adjuntos **`.pdf`** (soporte previsto también para lotes varios PDFs o `.zip`), guarda cada factura en **`Entrada_Facturas`** de Google Drive y marca el correo con la etiqueta `Blitz_Facturado` para no repetirlo jamás.
+   - **Entrada directa a la app (cero descargas para Mayte):** en cuanto el PDF entra en **`Entrada_Facturas`**, sube automáticamente a GitHub/Streamlit Cloud (mismo sistema de doble Vigilante ya probado con albaranes). Mayte **no tiene que abrir el correo ni descargar nada**: entra directo en `?perfil=facturacion` y ya tiene allí todas las facturas pendientes listas para validar (con aviso opcional en Telegram si llega alguna nueva).
+   - **Portales web:** activar en la configuración de cuenta de los proveedores que lo permitan (*Makro*, *Coca-Cola*, etc.) el envío automático de facturas PDF hacia esa cuenta Gmail para que entren también solas.
+2. **Portales web sin envío por email (descarga asistida en lote):**
+   - Solo para portales protegidos por 2FA/SMS/CAPTCHA que no envíen PDF por email: Mayte descarga los PDFs del portal en lote y los suelta en **`Entrada_Facturas`** o los arrastra directo al Validador web.
+   - *(A valorar al implementar)*: en portales estables sin CAPTCHA/2FA, estudiar descarga programada específica sin guardar contraseñas en texto plano.
 
 ### B. Rutina diaria/semanal de Mayte en `?perfil=facturacion`
 1. **Acceso aislado:** entra en `?perfil=facturacion` e introduce su **PIN propio** (solo ve el Validador; cero acceso a stock, diccionario ni configuración).
