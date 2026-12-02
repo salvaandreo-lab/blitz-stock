@@ -281,16 +281,22 @@ def vigilar_carpetas():
         ciclo_backup += 1
         if ciclo_backup >= 1200: # ~1 hora
             ciclo_backup = 0
+            def _tareas_horarias():
+                try:
+                    from copia_seguridad import verificar_y_ejecutar_semanal
+                    verificar_y_ejecutar_semanal()
+                except Exception:
+                    pass
+                try:
+                    import modulo_alertas_stock
+                    modulo_alertas_stock.disparar_alertas_externas_si_corresponde(minutos_cooldown=120)
+                except Exception as e:
+                    print(f"[Alertas Stock Background] Error: {e}")
             try:
-                from copia_seguridad import verificar_y_ejecutar_semanal
-                verificar_y_ejecutar_semanal()
+                import threading
+                threading.Thread(target=_tareas_horarias, daemon=True).start()
             except Exception as e:
-                pass
-            try:
-                import modulo_alertas_stock
-                modulo_alertas_stock.disparar_alertas_externas_si_corresponde(minutos_cooldown=120)
-            except Exception as e:
-                print(f"[Alertas Stock Background] Error: {e}")
+                _log_vigilante(f"Error lanzando tareas horarias: {e}")
 
 if __name__ == "__main__":
     vigilar_carpetas()
