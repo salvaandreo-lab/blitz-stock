@@ -233,16 +233,19 @@ def _descartar_archivos_albaran(ruta_origen, rutas_adjuntas=None):
         if r_adj and os.path.isfile(r_adj) and r_adj not in rutas_a_mover:
             rutas_a_mover.append(r_adj)
 
+    rutas_del_gh = []
     for r_m in rutas_a_mover:
         nom_m = os.path.basename(r_m)
+        rutas_del_gh.append(os.path.relpath(r_m, BASE_DIR).replace("\\", "/"))
         ruta_desc = os.path.join(CARPETA_DESCARTADOS, nom_m)
         if os.path.exists(ruta_desc):
             base_n, ext_n = os.path.splitext(nom_m)
             ruta_desc = os.path.join(CARPETA_DESCARTADOS, f"{base_n}_{int(time.time())}{ext_n}")
         shutil.move(r_m, ruta_desc)
+    if rutas_del_gh:
         try:
-            from sync_repo import delete_file_from_github
-            delete_file_from_github(os.path.relpath(r_m, BASE_DIR))
+            from sync_repo import sync_files_batch
+            sync_files_batch([], eliminar_rutas=rutas_del_gh, commit_msg="Descartar " + " + ".join(rutas_del_gh))
         except Exception:
             pass
 
@@ -2014,13 +2017,38 @@ if seccion_activa == "📡 Radar de Albaranes":
                 time.sleep(0.5)
                 st.rerun()
 
-    # Métricas Dinámicas (KPIs) - Visibles exclusivamente en Radar de Albaranes
-    total_albaranes = 0
+    archivos_ya_reg = set()
+    if os.path.isfile(ARCHIVO_COMPRAS_ALBARANES):
+        try:
+            with open(ARCHIVO_COMPRAS_ALBARANES, mode='r', encoding='utf-8-sig') as _f_reg:
+                for _r_reg in csv.DictReader(_f_reg):
+                    _a_reg = str(_r_reg.get("Archivo", "")).strip()
+                    if _a_reg:
+                        for _p_reg in _a_reg.split("+"):
+                            if _p_reg.strip():
+                                archivos_ya_reg.add(_p_reg.strip())
+        except Exception:
+            pass
+
+    archivos_en_cola = []
     for carpeta in CARPETAS_ENTRADA:
         if os.path.exists(carpeta):
             for f in os.listdir(carpeta):
                 if f.lower().endswith(EXTENSIONES_ALBARAN):
-                    total_albaranes += 1
+                    if f in archivos_ya_reg:
+                        try:
+                            _dst_p = os.path.join(CARPETA_PROCESADOS, f)
+                            if os.path.exists(_dst_p):
+                                _b_p, _e_p = os.path.splitext(f)
+                                _dst_p = os.path.join(CARPETA_PROCESADOS, f"{_b_p}_{int(time.time())}{_e_p}")
+                            shutil.move(os.path.join(carpeta, f), _dst_p)
+                        except Exception:
+                            pass
+                        continue
+                    archivos_en_cola.append((carpeta, f))
+
+    # Métricas Dinámicas (KPIs) - Visibles exclusivamente en Radar de Albaranes
+    total_albaranes = len(archivos_en_cola)
 
     total_recetas = 0
     if os.path.isfile(ARCHIVO_RECETAS):
@@ -2044,13 +2072,6 @@ if seccion_activa == "📡 Radar de Albaranes":
     col_k3.markdown(f'<div class="kpi-card"><div class="kpi-title">📚 Artículos Diccionario</div><div class="kpi-value">{total_maestros}</div></div>', unsafe_allow_html=True)
     col_k4.markdown(f'<div class="kpi-card"><div class="kpi-title">⚡ Motor IA Vision</div><div class="kpi-value" style="color:#10b981;font-size:1.4rem;margin-top:6px;">ACTIVO (v3.8)</div></div>', unsafe_allow_html=True)
     st.write("")
-
-    archivos_en_cola = []
-    for carpeta in CARPETAS_ENTRADA:
-        if os.path.exists(carpeta):
-            for f in os.listdir(carpeta):
-                if f.lower().endswith(EXTENSIONES_ALBARAN):
-                    archivos_en_cola.append((carpeta, f))
     
     # 🕒 Ordenar SIEMPRE por fecha/hora más reciente primero (enteros para que '(1)' y '(2)' queden contiguos)
     def _parse_nombre_escaneo(nombre):
@@ -3224,9 +3245,9 @@ if seccion_activa == "📡 Radar de Albaranes":
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
                         try:
                             from sync_repo import sync_files_batch
-                            rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
-                            rutas_del_gh = [rel_origen] + [os.path.relpath(r_adj_del, BASE_DIR) for r_adj_del in rutas_adj_arch]
-                            if not sync_files_batch(blobs_arch, eliminar_rutas=rutas_del_gh, commit_msg=f"Archivar {rel_origen}"):
+                            rel_origen = os.path.relpath(ruta_origen, BASE_DIR).replace("\\", "/")
+                            rutas_del_gh = [rel_origen] + [os.path.relpath(r_adj_del, BASE_DIR).replace("\\", "/") for r_adj_del in rutas_adj_arch]
+                            if not sync_files_batch(blobs_arch, eliminar_rutas=rutas_del_gh, commit_msg="Archivar " + " + ".join(rutas_del_gh)):
                                 fallos_sync_arch.extend(list(blobs_arch.keys()))
                         except Exception as e_sync:
                             print(f"Error sincronizando archivo a GitHub: {e_sync}")
@@ -3239,6 +3260,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     # Notificación instantánea en tiempo real por Telegram
                     enviar_notificacion_telegram(st.session_state.proveedor_ia, st.session_state.centro_destino, st.session_state.articulos_ia)
                     
+                    st.session_state.archivo_actual = ""
                     st.session_state.ia_procesada = False
                     st.session_state.centro_destino = ""
                     st.session_state.archivo_segunda_pagina = ""

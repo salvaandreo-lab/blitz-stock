@@ -176,8 +176,11 @@ def sincronizar_pendientes_con_github():
                             for c in json.loads(rc.read().decode("utf-8")):
                                 msg = c.get("commit", {}).get("message", "")
                                 if msg.startswith("Archivar ") or msg.startswith("Descartar ") or msg.startswith("Eliminar "):
-                                    part = msg.split(":", 1)[-1].replace("Archivar ", "").strip()
-                                    archivados_gh.add(part)
+                                    part = msg.split(":", 1)[-1].replace("Archivar ", "").replace("Descartar ", "").replace("Eliminar ", "").strip()
+                                    for p_item in part.split("+"):
+                                        p_clean = p_item.strip()
+                                        if p_clean:
+                                            archivados_gh.add(p_clean)
                 except Exception:
                     pass
 

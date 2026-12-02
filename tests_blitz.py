@@ -137,6 +137,12 @@ def test_04_multipagina_makro_y_cocacola(src):
     assert 'arch.split("+")' in notif_src, (
         "REGRESIÓN en notificaciones.py: falta soporte para archivos combinados con '+'."
     )
+    assert 'part.split("+")' in notif_src, (
+        "REGRESIÓN en notificaciones.py: falta limpieza de páginas vinculadas en commits multipágina."
+    )
+    assert 'archivos_ya_reg' in src and '"Archivar " + " + ".join(rutas_del_gh)' in src, (
+        "REGRESIÓN en panel.py: páginas vinculadas podrían reaparecer tras archivar."
+    )
 
     # Verificar que modulo_consumos soporta fechas con puntos (ej. Coca-Cola 20.11.2026)
     import modulo_consumos
