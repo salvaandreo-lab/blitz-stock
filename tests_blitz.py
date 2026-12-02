@@ -539,6 +539,41 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     assert may is not None and not may.get("ignorado", False)
 
 
+def test_15_vigilante_no_bloqueante_y_reconciliacion():
+    # 1. Ningún módulo debe llamar a win11toast.toast() de forma síncrona en hilos principales
+    for mod in ("notificaciones.py", "modulo_alertas_stock.py", "lanzar_blitz.py"):
+        with open(os.path.join(BASE_DIR, mod), "r", encoding="utf-8") as f:
+            txt = f.read()
+        if "win11toast" in txt:
+            assert "Thread(" in txt and "daemon=True" in txt, (
+                f"{mod} usa win11toast sin envolverlo en threading.Thread(..., daemon=True)"
+            )
+        def _calls_top_level_toast(fn_node):
+            pend = list(fn_node.body)
+            while pend:
+                cur = pend.pop()
+                if isinstance(cur, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                    continue
+                if isinstance(cur, ast.Call) and isinstance(cur.func, ast.Name) and cur.func.id == "toast":
+                    return True
+                pend.extend(ast.iter_child_nodes(cur))
+            return False
+
+        tree_m = ast.parse(txt)
+        for node in ast.walk(tree_m):
+            if isinstance(node, ast.FunctionDef) and node.name == "enviar_alerta_windows_stock":
+                assert not _calls_top_level_toast(node), "enviar_alerta_windows_stock llama a toast() de forma síncrona"
+                assert "def _lanzar_toast" in txt and "Thread(target=_lanzar_toast, daemon=True)" in txt
+
+    # 2. notificaciones.py debe ejecutar tareas horarias en hilo daemon con lock y reconciliación periódica
+    with open(os.path.join(BASE_DIR, "notificaciones.py"), "r", encoding="utf-8") as f:
+        notif_txt = f.read()
+    assert "def _tareas_horarias" in notif_txt and "threading.Thread(target=_tareas_horarias, daemon=True)" in notif_txt
+    assert "_lock_horarias" in notif_txt
+    assert "ciclo_backup % 15 == 0" in notif_txt and "sincronizar_pendientes_con_github()" in notif_txt
+    assert "Error recuperado en bucle principal" in notif_txt
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -556,6 +591,7 @@ def main():
         ("12 Sin mutación post-widget de chk_multi_", lambda: test_12_no_mutar_chk_multi_despues_de_instanciar(src)),
         ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src, ns)),
         ("14 Auditoría PDF, Fechas, Traspasos, Cloud Sync y 2027", lambda: test_14_auditoria_y_robustez_dic2026(src, ns)),
+        ("15 Vigilante no bloqueante y reconciliación", lambda: test_15_vigilante_no_bloqueante_y_reconciliacion()),
     ]
     fallos = []
     for nombre, fn in pruebas:
