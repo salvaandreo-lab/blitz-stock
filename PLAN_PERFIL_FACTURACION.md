@@ -49,11 +49,14 @@
 
 ## 5. Flujo Operativo de Mayte (Oficina) y Captura de Facturas (Aprobado el 02/12/2026)
 
-### A. Cómo entran las facturas (2 vías combinadas)
-1. **Portales web de proveedores (*Makro*, *Coca-Cola*, etc.):**
-   - Mayte descarga los PDFs del portal en lote (evitando bloqueos por 2FA/CAPTCHA) y los arrastra todos juntos de golpe al Validador web (y activar en cuenta del proveedor el envío automático de PDFs por correo cuando el portal lo ofrezca).
-2. **Correo electrónico (Gmail):**
-   - Automatización prevista con Google Apps Script que lea los PDFs adjuntos de facturas entrantes y los deposite en una carpeta **`Entrada_Facturas`** en Drive para que aparezcan precargados en el Validador sin que Mayte tenga que buscarlos.
+### A. Automatización de descarga y entrada de facturas a la app (2 vías combinadas)
+1. **Canal automático 100 % sin intervención (Gmail ➔ `Entrada_Facturas` ➔ GitHub/App):**
+   - Activar en la configuración de cuenta de los portales (*Makro*, *Coca-Cola*, etc.) y proveedores habituales (*Jasa*, *Pedro Díaz*, *Cielo de Boca*, *Riscales*, *Morales*...) el **envío automático de facturas PDF por email**.
+   - **Vigilante de Gmail (Google Apps Script 24/7):** cada 5–15 min revisa correos nuevos de facturas (por etiqueta/remitente/asunto con adjunto `.pdf`), guarda automáticamente los PDFs en la carpeta **`Entrada_Facturas`** de Google Drive y etiqueta el correo como procesado para no duplicar.
+   - **Sincronización automática a la app:** tanto el Vigilante en la nube (Apps Script) como el local (`notificaciones.py`) detectan los PDFs en **`Entrada_Facturas`** y los suben solos a GitHub/Streamlit Cloud (igual que los albaranes), de modo que a Mayte ya le aparezcan listos en su bandeja de **`?perfil=facturacion`** sin buscar correos ni descargar adjuntos (con aviso opcional en Telegram).
+2. **Portales web sin envío automático por email (descarga asistida en lote):**
+   - Para portales protegidos por 2FA/SMS/CAPTCHA: Mayte descarga los PDFs del portal en lote y los deja en **`Entrada_Facturas`** de Drive o los arrastra directamente al Validador (al tocar Drive suben solos en segundos a la app).
+   - *(A valorar al implementar)*: solo para portales concretos que no tengan CAPTCHA/2FA y ofrezcan acceso estable, estudiar descarga programada local/conector específico sin guardar contraseñas en texto plano.
 
 ### B. Rutina diaria/semanal de Mayte en `?perfil=facturacion`
 1. **Acceso aislado:** entra en `?perfil=facturacion` e introduce su **PIN propio** (solo ve el Validador; cero acceso a stock, diccionario ni configuración).
