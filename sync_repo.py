@@ -294,14 +294,18 @@ def descargar_csvs_maestros(archivos=None, ttl_segundos=20, force=False):
     return actualizados
 
 
-def sync_file(file_name, commit_msg=None):
+def sync_file(file_name, commit_msg=None, content_bytes=None):
     local_path = os.path.join(BASE_DIR, file_name)
-    if not os.path.isfile(local_path):
-        print(f"Error: {local_path} no existe.")
-        return False
-        
-    with open(local_path, "rb") as f:
-        content_b64 = base64.b64encode(f.read()).decode("utf-8")
+    if content_bytes is not None:
+        raw_bytes = bytes(content_bytes)
+    else:
+        if not os.path.isfile(local_path):
+            print(f"Error: {local_path} no existe.")
+            return False
+        with open(local_path, "rb") as f:
+            raw_bytes = f.read()
+
+    content_b64 = base64.b64encode(raw_bytes).decode("utf-8")
         
     clean_path = file_name.replace("\\", "/")
     quoted_path = "/".join(urllib.parse.quote(part) for part in clean_path.split("/"))
@@ -362,6 +366,139 @@ def sync_file(file_name, commit_msg=None):
             print(f"❌ Error red subiendo {clean_path}: {e_put}")
             return False
     return False
+
+
+def sync_files_batch(archivos, eliminar_rutas=None, commit_msg=None):
+    """
+    Sube varios archivos modificados y elimina archivos fuente en UN SOLO commit atómico en GitHub.
+    Evita que el webhook de Streamlit Cloud haga git reset --hard entre CSVs consecutivos.
+    'archivos' puede ser dict {ruta_rel: bytes} o lista de rutas relativas.
+    """
+    blobs_ram = {}
+    if isinstance(archivos, dict):
+        for k, v in archivos.items():
+            clean = str(k).replace("\\", "/").strip().lstrip("/")
+            if v is not None:
+                blobs_ram[clean] = bytes(v) if isinstance(v, (bytes, bytearray)) else str(v).encode("utf-8")
+    else:
+        for k in (archivos or []):
+            clean = str(k).replace("\\", "/").strip().lstrip("/")
+            p_loc = os.path.join(BASE_DIR, clean)
+            if os.path.isfile(p_loc):
+                with open(p_loc, "rb") as f_r:
+                    blobs_ram[clean] = f_r.read()
+
+    del_clean = []
+    for d in (eliminar_rutas or []):
+        cd = str(d or "").replace("\\", "/").strip().lstrip("/")
+        if cd and cd not in del_clean and cd not in blobs_ram:
+            del_clean.append(cd)
+
+    if not blobs_ram and not del_clean:
+        return True
+
+    msg = commit_msg or f"Actualización atómica ({len(blobs_ram)} archivos)"
+
+    # Crear blobs una sola vez en GitHub para reutilizar en reintentos 409/422
+    blob_shas = {}
+    try:
+        for clean, raw in blobs_ram.items():
+            b_payload = {
+                "content": base64.b64encode(raw).decode("utf-8"),
+                "encoding": "base64"
+            }
+            req_b = urllib.request.Request(
+                f"https://api.github.com/repos/{REPO}/git/blobs",
+                data=json.dumps(b_payload).encode("utf-8"),
+                headers=headers,
+                method="POST"
+            )
+            with urllib.request.urlopen(req_b, timeout=15) as rb:
+                blob_shas[clean] = json.loads(rb.read().decode("utf-8"))["sha"]
+
+        del_existentes = [cd for cd in del_clean if existe_en_github(cd)]
+
+        for intento in range(4):
+            try:
+                req_ref = urllib.request.Request(
+                    f"https://api.github.com/repos/{REPO}/git/ref/heads/main",
+                    headers=headers,
+                    method="GET"
+                )
+                with urllib.request.urlopen(req_ref, timeout=10) as rr:
+                    head_sha = json.loads(rr.read().decode("utf-8"))["object"]["sha"]
+
+                req_c = urllib.request.Request(
+                    f"https://api.github.com/repos/{REPO}/git/commits/{head_sha}",
+                    headers=headers,
+                    method="GET"
+                )
+                with urllib.request.urlopen(req_c, timeout=10) as rc:
+                    base_tree = json.loads(rc.read().decode("utf-8"))["tree"]["sha"]
+
+                tree_entries = [
+                    {"path": clean, "mode": "100644", "type": "blob", "sha": b_sha}
+                    for clean, b_sha in blob_shas.items()
+                ]
+                for cd in del_existentes:
+                    tree_entries.append({"path": cd, "mode": "100644", "type": "blob", "sha": None})
+
+                req_t = urllib.request.Request(
+                    f"https://api.github.com/repos/{REPO}/git/trees",
+                    data=json.dumps({"base_tree": base_tree, "tree": tree_entries}).encode("utf-8"),
+                    headers=headers,
+                    method="POST"
+                )
+                with urllib.request.urlopen(req_t, timeout=15) as rt:
+                    new_tree = json.loads(rt.read().decode("utf-8"))["sha"]
+
+                req_nc = urllib.request.Request(
+                    f"https://api.github.com/repos/{REPO}/git/commits",
+                    data=json.dumps({"message": msg, "tree": new_tree, "parents": [head_sha]}).encode("utf-8"),
+                    headers=headers,
+                    method="POST"
+                )
+                with urllib.request.urlopen(req_nc, timeout=15) as rnc:
+                    new_commit = json.loads(rnc.read().decode("utf-8"))["sha"]
+
+                req_p = urllib.request.Request(
+                    f"https://api.github.com/repos/{REPO}/git/refs/heads/main",
+                    data=json.dumps({"sha": new_commit, "force": False}).encode("utf-8"),
+                    headers=headers,
+                    method="PATCH"
+                )
+                with urllib.request.urlopen(req_p, timeout=15) as rp:
+                    if rp.status in (200, 201):
+                        print(f"✅ Commit atómico en GitHub ({new_commit[:7]}): {len(blob_shas)} subidos, {len(del_existentes)} eliminados")
+                        # Re-asegurar copias locales en disco frente a resets externos
+                        for clean, raw in blobs_ram.items():
+                            try:
+                                p_loc = os.path.join(BASE_DIR, clean)
+                                os.makedirs(os.path.dirname(p_loc), exist_ok=True)
+                                with open(p_loc, "wb") as fw:
+                                    fw.write(raw)
+                            except Exception:
+                                pass
+                        return True
+            except urllib.error.HTTPError as e:
+                if e.code in (409, 422, 500, 502, 503) and intento < 3:
+                    del_existentes = [cd for cd in del_clean if existe_en_github(cd)]
+                    time.sleep(0.8 * (intento + 1))
+                    continue
+                raise
+    except Exception as e_batch:
+        print(f"⚠️ Fallback en sync_files_batch ({e_batch}), ejecutando subida individual desde RAM...")
+
+    # Fallback seguro usando siempre los bytes capturados en RAM
+    ok_all = True
+    for clean, raw in blobs_ram.items():
+        if not sync_file(clean, commit_msg=msg, content_bytes=raw):
+            ok_all = False
+    for cd in del_clean:
+        if existe_en_github(cd):
+            delete_file_from_github(cd, commit_msg=msg)
+    return ok_all
+
 
 def delete_file_from_github(file_name, commit_msg=None):
     clean_path = file_name.replace("\\", "/").strip().lstrip("/")

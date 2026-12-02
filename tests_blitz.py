@@ -111,10 +111,10 @@ def test_03_sincronizacion_equivalencias_y_compras(src, tree):
     assert encontradas == funciones_sync_obligatorio, (
         f"Faltan funciones en panel.py: {funciones_sync_obligatorio - encontradas}"
     )
-    assert 'sync_file("Stock_Actual.csv")' in src
-    assert 'sync_file("Historico_Precios.csv")' in src
-    assert 'sync_file("Registro_Albaranes_Compras.csv")' in src
+    assert 'sync_files_batch' in src and 'archivos_csv_arch = ["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"]' in src
     assert '_sincronizar_equivalencias_nube("Edicion manual de Equivalencias.csv")' in src
+    import sync_repo as sr
+    assert hasattr(sr, "sync_files_batch"), "REGRESIÓN: falta sync_files_batch en sync_repo.py"
 
 
 def test_04_multipagina_makro_y_cocacola(src):

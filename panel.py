@@ -252,10 +252,14 @@ def _descartar_archivos_albaran(ruta_origen, rutas_adjuntas=None):
     st.session_state.archivos_paginas_extra = []
 
 def _sincronizar_archivos_nube(archivos_rel, motivo="Actualización desde panel"):
-    """Sincroniza una lista de archivos con GitHub y devuelve la lista de los que fallaron."""
+    """Sincroniza una lista de archivos con GitHub de forma atómica (y fallback individual si hiciera falta)."""
     fallos = []
     try:
-        from sync_repo import sync_file
+        from sync_repo import sync_file, sync_files_batch
+        if len(archivos_rel) > 1:
+            if not sync_files_batch(list(archivos_rel), commit_msg=motivo):
+                fallos.extend(archivos_rel)
+            return fallos
         for arch in archivos_rel:
             if not sync_file(arch, motivo):
                 fallos.append(arch)
@@ -3181,24 +3185,24 @@ if seccion_activa == "📡 Radar de Albaranes":
                         print(f"Error registrando compra en consumos: {e_cons}")
                         st.session_state["error_consumos_persistente"] = f"⚠️ El stock se actualizó, pero falló el registro en Registro_Albaranes_Compras.csv: {e_cons}"
 
-                    # Sincronizar CSVs PRIMERO (antes de borrar el archivo fuente en GitHub para evitar race de webhook Cloud)
+                    # Capturar en RAM todos los CSVs modificados ANTES de llamar a GitHub (inmune a resets de Cloud)
+                    archivos_csv_arch = ["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"]
+                    blobs_arch = {}
+                    for _nom_csv in archivos_csv_arch:
+                        _p_csv = os.path.join(BASE_DIR, _nom_csv)
+                        if os.path.isfile(_p_csv):
+                            with open(_p_csv, "rb") as _fr:
+                                blobs_arch[_nom_csv] = _fr.read()
+
+                    # Unir en UN SOLO commit atómico los 4 CSVs + el borrado del archivo origen (evita resets intermedios en Streamlit Cloud)
                     fallos_sync_arch = []
                     with st.spinner("Archivando y sincronizando datos con la nube..."):
                         try:
-                            from sync_repo import delete_file_from_github, sync_file
-                            if not sync_file("Stock_Actual.csv"):
-                                fallos_sync_arch.append("Stock_Actual.csv")
-                            if not sync_file("Historico_Precios.csv"):
-                                fallos_sync_arch.append("Historico_Precios.csv")
-                            if not sync_file("Registro_Albaranes_Compras.csv"):
-                                fallos_sync_arch.append("Registro_Albaranes_Compras.csv")
-                            if not sync_file("Equivalencias.csv"):
-                                fallos_sync_arch.append("Equivalencias.csv")
+                            from sync_repo import sync_files_batch
                             rel_origen = os.path.relpath(ruta_origen, BASE_DIR)
-                            delete_file_from_github(rel_origen)
-                            for r_adj_del in rutas_adj_arch:
-                                rel_adj_del = os.path.relpath(r_adj_del, BASE_DIR)
-                                delete_file_from_github(rel_adj_del)
+                            rutas_del_gh = [rel_origen] + [os.path.relpath(r_adj_del, BASE_DIR) for r_adj_del in rutas_adj_arch]
+                            if not sync_files_batch(blobs_arch, eliminar_rutas=rutas_del_gh, commit_msg=f"Archivar {rel_origen}"):
+                                fallos_sync_arch.extend(list(blobs_arch.keys()))
                         except Exception as e_sync:
                             print(f"Error sincronizando archivo a GitHub: {e_sync}")
                             fallos_sync_arch.append(str(e_sync))

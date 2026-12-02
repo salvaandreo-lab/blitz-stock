@@ -7,7 +7,7 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
 1. **Persistencia en la Nube (`Equivalencias.csv` y CSVs):**
    - La app se usa desde **Streamlit Cloud**, cuyo disco es efímero.
    - Toda función que modifique `Equivalencias.csv` (`guardar_nueva_equivalencia`, `actualizar_precio_en_csv`, `confirmar_borrado_diccionario`, edición manual) **debe** llamar a `_sincronizar_equivalencias_nube()` / `sync_file("Equivalencias.csv")`.
-   - El archivado de albaranes debe sincronizar `Stock_Actual.csv`, `Historico_Precios.csv` y `Registro_Albaranes_Compras.csv` con `sync_file()`.
+   - El archivado de albaranes debe capturar los 4 CSVs en RAM y sincronizar `Stock_Actual.csv`, `Historico_Precios.csv`, `Registro_Albaranes_Compras.csv`, `Equivalencias.csv` + borrado del origen en **un único commit atómico** con `sync_files_batch()` (`sync_repo.py`) para impedir que los resets de webhook en Streamlit Cloud borren CSVs aún pendientes de subir.
 
 2. **Bloques Protegidos en `panel.py`:**
    - Prohibido modificar sin permiso explícito del usuario los bloques marcados como `[BLOQUE PROTEGIDO]`:
