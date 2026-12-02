@@ -104,38 +104,34 @@ def procesar_nuevo_albaran(ruta_completa, notificar=True):
 
 
 def sincronizar_pendientes_con_github():
-    """Al arrancar: limpia lo ya archivado/descartado en GitHub y sube cualquier foto local que falte en GitHub."""
+    """Limpia lo ya archivado/descartado y sube cualquier foto/PDF local que falte en GitHub."""
     try:
         import sync_repo
-        archivados_gh = set()
-        try:
-            for page in (1, 2):
-                u_c = f"https://api.github.com/repos/{sync_repo.REPO}/commits?per_page=100&page={page}"
-                req_c = urllib.request.Request(u_c, headers=sync_repo.headers, method="GET")
-                with urllib.request.urlopen(req_c, timeout=8) as rc:
-                    for c in json.loads(rc.read().decode("utf-8")):
-                        msg = c.get("commit", {}).get("message", "")
-                        if msg.startswith("Archivar ") or msg.startswith("Descartar ") or msg.startswith("Eliminar "):
-                            part = msg.split(":", 1)[-1].replace("Archivar ", "").strip()
-                            archivados_gh.add(part)
-        except Exception:
-            pass
-
-        carpeta_proc = os.path.join(BASE_DIR, "Albaranes_Procesados")
-        os.makedirs(carpeta_proc, exist_ok=True)
-
+        carpetas_con_archivos = []
         for carpeta in CARPETAS_ENTRADA:
             if not os.path.isdir(carpeta):
                 continue
-            nom_carpeta = os.path.basename(carpeta)
-            locales = [
-                f for f in sorted(os.listdir(carpeta))
-                if f.lower().endswith(EXTENSIONES_ALBARAN)
-                and os.path.isfile(os.path.join(carpeta, f))
-                and os.path.getsize(os.path.join(carpeta, f)) > 0
-            ]
-            if not locales:
+            try:
+                locales = [
+                    f for f in sorted(os.listdir(carpeta))
+                    if f.lower().endswith(EXTENSIONES_ALBARAN)
+                    and os.path.isfile(os.path.join(carpeta, f))
+                    and os.path.getsize(os.path.join(carpeta, f)) > 0
+                ]
+            except OSError:
                 continue
+            if locales:
+                carpetas_con_archivos.append((carpeta, locales))
+
+        if not carpetas_con_archivos:
+            return
+
+        carpeta_proc = os.path.join(BASE_DIR, "Albaranes_Procesados")
+        os.makedirs(carpeta_proc, exist_ok=True)
+        archivados_gh = None
+
+        for carpeta, locales in carpetas_con_archivos:
+            nom_carpeta = os.path.basename(carpeta)
             url = f"https://api.github.com/repos/{sync_repo.REPO}/contents/{nom_carpeta}"
             en_gh = set()
             try:
@@ -149,7 +145,27 @@ def sincronizar_pendientes_con_github():
                     continue
             except Exception:
                 continue
-            for f in locales:
+
+            faltantes = [f for f in locales if f not in en_gh]
+            if not faltantes:
+                continue
+
+            if archivados_gh is None:
+                archivados_gh = set()
+                try:
+                    for page in (1, 2):
+                        u_c = f"https://api.github.com/repos/{sync_repo.REPO}/commits?per_page=100&page={page}"
+                        req_c = urllib.request.Request(u_c, headers=sync_repo.headers, method="GET")
+                        with urllib.request.urlopen(req_c, timeout=8) as rc:
+                            for c in json.loads(rc.read().decode("utf-8")):
+                                msg = c.get("commit", {}).get("message", "")
+                                if msg.startswith("Archivar ") or msg.startswith("Descartar ") or msg.startswith("Eliminar "):
+                                    part = msg.split(":", 1)[-1].replace("Archivar ", "").strip()
+                                    archivados_gh.add(part)
+                except Exception:
+                    pass
+
+            for f in faltantes:
                 rel = f"{nom_carpeta}/{f}"
                 ruta = os.path.join(carpeta, f)
                 if rel in archivados_gh:
@@ -159,10 +175,10 @@ def sincronizar_pendientes_con_github():
                             b, e = os.path.splitext(f)
                             dst = os.path.join(carpeta_proc, f"{b}_{int(time.time())}{e}")
                         shutil.move(ruta, dst)
-                        _log_vigilante(f"Limpiado al arrancar (ya archivado en GH): {rel}")
+                        _log_vigilante(f"Limpiado (ya archivado en GH): {rel}")
                     except Exception:
                         pass
-                elif f not in en_gh:
+                else:
                     procesar_nuevo_albaran(ruta, notificar=False)
     except Exception as e:
         _log_vigilante(f"Error en sincronizar_pendientes_con_github: {e}")
@@ -200,17 +216,22 @@ def limpiar_albaranes_archivados_local():
                         pass
 
 def vigilar_carpetas():
+    import threading
     print("==================================================")
     print("   VIGILANTE BLITZ STOCK ACTIVO (AVISOS TELEGRAM)")
     print("==================================================")
+    _log_vigilante(f"Vigilante iniciado (PID={os.getpid()})")
     archivos_conocidos = set()
     
     # Lectura inicial de lo que ya está en cola para no duplicar avisos al arrancar
     for carpeta in CARPETAS_ENTRADA:
         if os.path.exists(carpeta):
-            for f in os.listdir(carpeta):
-                if f.lower().endswith(EXTENSIONES_ALBARAN):
-                    archivos_conocidos.add(os.path.join(carpeta, f))
+            try:
+                for f in os.listdir(carpeta):
+                    if f.lower().endswith(EXTENSIONES_ALBARAN):
+                        archivos_conocidos.add(os.path.join(carpeta, f))
+            except OSError:
+                pass
                     
     print(f"Estado inicial: {len(archivos_conocidos)} albaranes existentes monitorizados.")
     
@@ -221,82 +242,106 @@ def vigilar_carpetas():
     except Exception as e:
         _log_vigilante(f"Error arranque sync: {e}")
 
-    # Comprobación de copia de seguridad semanal al arrancar
-    try:
-        from copia_seguridad import verificar_y_ejecutar_semanal
-        verificar_y_ejecutar_semanal()
-    except Exception as e:
-        print(f"[Backup] Error: {e}")
+    # Comprobación de copia de seguridad semanal al arrancar (en segundo plano para no retrasar el bucle)
+    def _backup_inicial():
+        try:
+            from copia_seguridad import verificar_y_ejecutar_semanal
+            verificar_y_ejecutar_semanal()
+        except Exception as e:
+            print(f"[Backup] Error: {e}")
+    threading.Thread(target=_backup_inicial, daemon=True).start()
         
     ciclo_backup = 0
     pendientes_reintento = set()
+    _lock_horarias = threading.Lock()
     while True:
         time.sleep(3) # Comprobar cada 3 segundos
-        
-        archivos_actuales = set()
-        for carpeta in CARPETAS_ENTRADA:
-            if os.path.exists(carpeta):
-                for f in os.listdir(carpeta):
-                    if f.lower().endswith(EXTENSIONES_ALBARAN):
-                        ruta_p = os.path.join(carpeta, f)
-                        try:
-                            if os.path.isfile(ruta_p) and os.path.getsize(ruta_p) > 0:
-                                archivos_actuales.add(ruta_p)
-                        except OSError:
-                            pass
-                        
-        nuevos = sorted(archivos_actuales - archivos_conocidos)
-        
-        for ruta_nueva in nuevos:
-            try:
-                ok = procesar_nuevo_albaran(ruta_nueva, notificar=True)
-                if ok:
-                    archivos_conocidos.add(ruta_nueva)
-                else:
-                    pendientes_reintento.add(ruta_nueva)
-                    archivos_conocidos.add(ruta_nueva)
-            except Exception as e:
-                print(f"Error procesando {ruta_nueva}: {e}")
-                pendientes_reintento.add(ruta_nueva)
-
-        # Reintentar cualquier subida a GitHub que hubiera fallado (sin reenviar Telegram)
-        if pendientes_reintento:
-            a_reintentar = list(pendientes_reintento)
-            for ruta_retry in a_reintentar:
-                if not os.path.isfile(ruta_retry):
-                    pendientes_reintento.discard(ruta_retry)
-                    continue
-                if procesar_nuevo_albaran(ruta_retry, notificar=False):
-                    pendientes_reintento.discard(ruta_retry)
-
-        archivos_conocidos &= archivos_actuales
-        
-        # Limpiar albaranes archivados localmente
-        if ciclo_backup % 5 == 0:
-            try:
-                limpiar_albaranes_archivados_local()
-            except Exception:
-                pass
-        
-        ciclo_backup += 1
-        if ciclo_backup >= 1200: # ~1 hora
-            ciclo_backup = 0
-            def _tareas_horarias():
+        try:
+            archivos_actuales = set()
+            for carpeta in CARPETAS_ENTRADA:
+                if os.path.exists(carpeta):
+                    try:
+                        nombres = os.listdir(carpeta)
+                    except OSError:
+                        continue
+                    for f in nombres:
+                        if f.lower().endswith(EXTENSIONES_ALBARAN):
+                            ruta_p = os.path.join(carpeta, f)
+                            try:
+                                if os.path.isfile(ruta_p) and os.path.getsize(ruta_p) > 0:
+                                    archivos_actuales.add(ruta_p)
+                            except OSError:
+                                pass
+                            
+            nuevos = sorted(archivos_actuales - archivos_conocidos)
+            
+            for ruta_nueva in nuevos:
                 try:
-                    from copia_seguridad import verificar_y_ejecutar_semanal
-                    verificar_y_ejecutar_semanal()
+                    ok = procesar_nuevo_albaran(ruta_nueva, notificar=True)
+                    if ok:
+                        archivos_conocidos.add(ruta_nueva)
+                    else:
+                        pendientes_reintento.add(ruta_nueva)
+                        archivos_conocidos.add(ruta_nueva)
+                except Exception as e:
+                    print(f"Error procesando {ruta_nueva}: {e}")
+                    _log_vigilante(f"Error procesando {ruta_nueva}: {e}")
+                    pendientes_reintento.add(ruta_nueva)
+
+            # Reintentar cualquier subida a GitHub que hubiera fallado (sin reenviar Telegram)
+            if pendientes_reintento:
+                a_reintentar = list(pendientes_reintento)
+                for ruta_retry in a_reintentar:
+                    try:
+                        if not os.path.isfile(ruta_retry):
+                            pendientes_reintento.discard(ruta_retry)
+                            continue
+                        if procesar_nuevo_albaran(ruta_retry, notificar=False):
+                            pendientes_reintento.discard(ruta_retry)
+                    except Exception as e_retry:
+                        _log_vigilante(f"Error reintento {ruta_retry}: {e_retry}")
+
+            archivos_conocidos &= archivos_actuales
+            
+            # Limpiar albaranes archivados localmente cada ~15 s
+            if ciclo_backup % 5 == 0:
+                try:
+                    limpiar_albaranes_archivados_local()
                 except Exception:
                     pass
+
+            # Reconciliación periódica cada ~45 s: si hay algún archivo local no archivado que falte en GitHub, subirlo
+            if ciclo_backup % 15 == 0 and archivos_actuales:
                 try:
-                    import modulo_alertas_stock
-                    modulo_alertas_stock.disparar_alertas_externas_si_corresponde(minutos_cooldown=120)
+                    sincronizar_pendientes_con_github()
+                except Exception as e_rec:
+                    _log_vigilante(f"Error reconciliación periódica: {e_rec}")
+            
+            ciclo_backup += 1
+            if ciclo_backup >= 1200: # ~1 hora
+                ciclo_backup = 0
+                def _tareas_horarias():
+                    if not _lock_horarias.acquire(blocking=False):
+                        return
+                    try:
+                        try:
+                            from copia_seguridad import verificar_y_ejecutar_semanal
+                            verificar_y_ejecutar_semanal()
+                        except Exception:
+                            pass
+                        try:
+                            import modulo_alertas_stock
+                            modulo_alertas_stock.disparar_alertas_externas_si_corresponde(minutos_cooldown=120)
+                        except Exception as e:
+                            print(f"[Alertas Stock Background] Error: {e}")
+                    finally:
+                        _lock_horarias.release()
+                try:
+                    threading.Thread(target=_tareas_horarias, daemon=True).start()
                 except Exception as e:
-                    print(f"[Alertas Stock Background] Error: {e}")
-            try:
-                import threading
-                threading.Thread(target=_tareas_horarias, daemon=True).start()
-            except Exception as e:
-                _log_vigilante(f"Error lanzando tareas horarias: {e}")
+                    _log_vigilante(f"Error lanzando tareas horarias: {e}")
+        except Exception as e_loop:
+            _log_vigilante(f"Error recuperado en bucle principal: {e_loop}")
 
 if __name__ == "__main__":
     vigilar_carpetas()
