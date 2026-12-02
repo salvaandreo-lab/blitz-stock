@@ -44,3 +44,21 @@
 ## 4. Prerrequisito Previo (En Curso durante Diciembre)
 - Mantener `Registro_Albaranes_Compras.csv` 100 % completo y con `Num_Albaran`, `Centro`, `Base_Imponible` y `[Modificado albarán/tachado]` limpios (blindaje atómico + doble Vigilante 24/7 operativo desde el `02/12/2026`).
 - Pendiente de recopilar cuando cierre mes: 1 ejemplo real en PDF de relación mensual (*Jasa*, *Pedro Díaz*, *Riscales*, *Cielo de Boca*) para afinar el extractor al 100 % antes de activar el perfil.
+
+---
+
+## 5. Flujo Operativo de Mayte (Oficina) y Captura de Facturas (Aprobado el 02/12/2026)
+
+### A. Cómo entran las facturas (2 vías combinadas)
+1. **Portales web de proveedores (*Makro*, *Coca-Cola*, etc.):**
+   - Mayte descarga los PDFs del portal en lote (evitando bloqueos por 2FA/CAPTCHA) y los arrastra todos juntos de golpe al Validador web (y activar en cuenta del proveedor el envío automático de PDFs por correo cuando el portal lo ofrezca).
+2. **Correo electrónico (Gmail):**
+   - Automatización prevista con Google Apps Script que lea los PDFs adjuntos de facturas entrantes y los deposite en una carpeta **`Entrada_Facturas`** en Drive para que aparezcan precargados en el Validador sin que Mayte tenga que buscarlos.
+
+### B. Rutina diaria/semanal de Mayte en `?perfil=facturacion`
+1. **Acceso aislado:** entra en `?perfil=facturacion` e introduce su **PIN propio** (solo ve el Validador; cero acceso a stock, diccionario ni configuración).
+2. **Carga en lote y análisis:** arrastra 1 o varios PDFs (o selecciona los llegados a `Entrada_Facturas`) y pulsa **`🔍 Comprobar Facturas contra Albaranes`**.
+3. **Decisión rápida por semáforo:**
+   - **🟢 VERDE (`OK PARA PAGAR`, descuadre `≤ ±0,05 €`):** pulsa **`✅ Validar y Marcar para Pago`** (se guarda en `Registro_Facturas_Validadas.csv` y sus albaranes quedan conciliados para evitar pagos duplicados) y paga directo sin consultar a Salva.
+   - **🟡 AMARILLO (`REVISAR DIFERENCIA / TACHADO`):** muestra el desglose exacto (p. ej. artículo tachado no abonado `-30,83 €`), genera una **plantilla de texto lista para copiar** al correo de reclamación al proveedor y ofrece el botón **`🔔 Avisar a Salva por Telegram`**.
+   - **🔴 ROJO (`BLOQUEADA / FALTA ALBARÁN`):** indica el nº de factura, proveedor, fecha, importe y nº exacto del albarán no encontrado en `Registro_Albaranes_Compras.csv`, con botón **`🔔 Avisar a Salva por Telegram`**.
