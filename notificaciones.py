@@ -153,6 +153,22 @@ def sincronizar_pendientes_con_github():
             if archivados_gh is None:
                 archivados_gh = set()
                 try:
+                    sync_repo.refrescar_csv_desde_github("Registro_Albaranes_Compras.csv", ttl_segundos=25)
+                except Exception:
+                    pass
+                compras_csv = os.path.join(BASE_DIR, "Registro_Albaranes_Compras.csv")
+                if os.path.isfile(compras_csv):
+                    try:
+                        with open(compras_csv, mode='r', encoding='utf-8-sig') as f_c:
+                            for row_c in csv.DictReader(f_c):
+                                arch_c = row_c.get("Archivo", "").strip()
+                                if arch_c:
+                                    for a_c in arch_c.split("+"):
+                                        if a_c.strip():
+                                            archivados_gh.add(a_c.strip())
+                    except Exception:
+                        pass
+                try:
                     for page in (1, 2):
                         u_c = f"https://api.github.com/repos/{sync_repo.REPO}/commits?per_page=100&page={page}"
                         req_c = urllib.request.Request(u_c, headers=sync_repo.headers, method="GET")
@@ -168,7 +184,7 @@ def sincronizar_pendientes_con_github():
             for f in faltantes:
                 rel = f"{nom_carpeta}/{f}"
                 ruta = os.path.join(carpeta, f)
-                if rel in archivados_gh:
+                if rel in archivados_gh or f in archivados_gh:
                     try:
                         dst = os.path.join(carpeta_proc, f)
                         if os.path.exists(dst):
