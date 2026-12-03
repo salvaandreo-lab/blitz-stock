@@ -50,11 +50,11 @@
 ## 5. Flujo Operativo de Mayte (Oficina) y Captura de Facturas (Aprobado el 02/12/2026)
 
 ### A. Automatización de descarga y entrada de facturas a la app (2 vías combinadas)
-1. **Canal automático 100 % sin intervención (Buzón de dominio propio `facturas@...` ➔ `Entrada_Facturas` ➔ App):**
-   - **Si el dominio usa Google Workspace:** funciona directo con Google Apps Script (`GmailApp`, 24/7 cada 5–10 min), extrayendo los **`.pdf`** / `.zip` adjuntos a **`Entrada_Facturas`** y etiquetando con `Blitz_Facturado`.
-   - **Si el dominio usa hosting externo (IONOS, Webempresa, etc. vía IMAP):** dos opciones limpias compatibles entre sí:
-     1) **Reenvío automático de copia** en el panel del dominio hacia una cuenta Gmail controlada por Apps Script (descarga 24/7 en segundo plano manteniendo intacto el buzón original).
-     2) **Botón / auto-lectura IMAP directa (`imaplib` en Python) dentro de `?perfil=facturacion`:** al abrir Mayte el validador (o pulsar `🔄 Traer Facturas del Correo`), Streamlit Cloud se conecta por IMAP seguro al buzón usando credenciales en `secrets.toml`, importa los PDFs nuevos no leídos/no procesados y los deja listos en cola sin tocar este ordenador.
+1. **Canal automático 100 % sin intervención (Opción elegida el 03/12/2026 — segundo plano 24/7, cero clics para Mayte):**
+   - **Buzón real en servidor propio (`facturas@blitzfoo.es` / `@blitzfood.es`):** al estar en servidor propio, se prioriza la descarga **automática en segundo plano 24/7** antes de que Mayte abra la app:
+     1) **Vía principal 24/7:** regla de reenvío de copia desde el correo de facturas hacia una cuenta Gmail + **Google Apps Script** cada 5 min extrayendo los `.pdf`/`.zip` a **`Entrada_Facturas`** y subiéndolos directo a GitHub/App (igual que el Vigilante 24/7 de albaranes, sin tocar el buzón original y con aviso opcional en Telegram).
+     2) **Respaldo IMAP en segundo plano:** chequeo periódico IMAP (`imaplib` + credenciales en `secrets.toml`/entorno local) desde el Vigilante cuando el PC esté encendido y/o auto-refresco silencioso al cargar `?perfil=facturacion`.
+   - **Resultado para Mayte:** al abrir `?perfil=facturacion` no pulsa ningún botón manual; ya tiene todas las facturas nuevas cargadas instantáneamente delante.
    - **Portales web:** activar en la configuración de cuenta de los proveedores que lo permitan (*Makro*, *Coca-Cola*, etc.) el envío automático de facturas PDF hacia ese correo para que entren también solas.
 2. **Portales web sin envío por email (descarga asistida en lote):**
    - Solo para portales protegidos por 2FA/SMS/CAPTCHA que no envíen PDF por email: Mayte descarga los PDFs del portal en lote y los suelta en **`Entrada_Facturas`** o los arrastra directo al Validador web.
