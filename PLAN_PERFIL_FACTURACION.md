@@ -65,3 +65,12 @@
    - **🟢 VERDE (`OK PARA PAGAR`, descuadre `≤ ±0,05 €`):** pulsa **`✅ Validar y Marcar para Pago`** (se guarda en `Registro_Facturas_Validadas.csv` y sus albaranes quedan conciliados para evitar pagos duplicados) y paga directo sin consultar a Salva.
    - **🟡 AMARILLO (`REVISAR DIFERENCIA / TACHADO`):** muestra el desglose exacto (p. ej. artículo tachado no abonado `-30,83 €`), genera una **plantilla de texto lista para copiar** al correo de reclamación al proveedor y ofrece el botón **`🔔 Avisar a Salva por Telegram`**.
    - **🔴 ROJO (`BLOQUEADA / FALTA ALBARÁN`):** indica el nº de factura, proveedor, fecha, importe y nº exacto del albarán no encontrado en `Registro_Albaranes_Compras.csv`, con botón **`🔔 Avisar a Salva por Telegram`**.
+
+---
+
+## 6. Garantías de Seguridad y Despliegue en Modo Piloto (Anotado el 03/12/2026)
+1. **Aislamiento en modo solo lectura sobre compras/stock:** `?perfil=facturacion` nunca podrá editar `Stock_Actual.csv`, `Registro_Albaranes_Compras.csv`, `Equivalencias.csv`, `Recetas.csv` ni borrar albaranes; únicamente lee compras y escribe en su histórico aislado `Registro_Facturas_Validadas.csv`.
+2. **Principio «cero falsos verdes»:** ante cualquier duda (diferencia `> ±0,05 €`, suma de albaranes distinta a la base de la factura, línea `[Modificado albarán/tachado]` sin descontar, dígito ilegible, factura ya validada o albarán ya conciliado en otra factura previa), el semáforo bloquea obligatoriamente en **🟡/🔴** y jamás da **🟢**.
+3. **Despliegue en Modo Piloto Paralelo (2 fases antes de pagos reales):**
+   - **Fase 1 (Pruebas internas con históricos reales):** validar tú y el asistente el cruce contra facturas reales ya pagadas de noviembre/diciembre hasta clavar el 100 %.
+   - **Fase 2 (Quincena en paralelo con Mayte):** durante los primeros 15 días Mayte usa el Validador en paralelo a su revisión habitual (sin delegar pagos únicamente en el semáforo) hasta comprobar 2 semanas seguidas con **0 fallos** antes de pasarlo a flujo oficial.
