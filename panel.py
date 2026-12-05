@@ -63,6 +63,9 @@ MAPA_PROVEEDORES_CANONICOS = {
     "cielo de boca": "Cielo de Boca",
     "coca cola": "Coca-Cola",
     "coca-cola": "Coca-Cola",
+    "cocacola": "Coca-Cola",
+    "cocoa cola": "Coca-Cola",
+    "cocoacola": "Coca-Cola",
     "andres marmol": "Andrés Mármol",
 }
 
@@ -123,6 +126,16 @@ ARCHIVO_PRECIOS_VENTA = os.path.join(BASE_DIR, "Precios_Venta.csv")
 ARCHIVO_STOCK_MINIMO = os.path.join(BASE_DIR, "Stock_Minimo.csv")
 ARCHIVO_HISTORICO_PRECIOS = os.path.join(BASE_DIR, "Historico_Precios.csv")
 
+def _fmt_precio_unit(val):
+    """Formatea precios unitarios conservando 3 decimales en artículos <5 € con milésimas reales (ej. Coca-Cola 0.348)."""
+    try:
+        v = float(val)
+    except (ValueError, TypeError):
+        return "0.00"
+    if abs(v) < 5.0 and abs(round(v, 3) - round(v, 2)) >= 0.0005:
+        return f"{v:.3f}"
+    return f"{v:.2f}"
+
 def registrar_en_historico_precios(proveedor, sinonimo, maestro, ref, precio, unidad, centro=""):
     try:
         precio_val = float(precio)
@@ -139,7 +152,7 @@ def registrar_en_historico_precios(proveedor, sinonimo, maestro, ref, precio, un
                 filas_hist = list(csv.reader(fr))
         if not filas_hist:
             filas_hist = [["Fecha", "Proveedor", "Sinonimo", "Producto_Maestro", "Referencia", "Precio", "Unidad", "Centro"]]
-        filas_hist.append([fecha_hoy, proveedor, sinonimo, maestro, ref, f"{precio_val:.2f}", unidad, centro])
+        filas_hist.append([fecha_hoy, proveedor, sinonimo, maestro, ref, _fmt_precio_unit(precio_val), unidad, centro])
         with open(archivo_hist, mode='w', newline='', encoding='utf-8-sig') as f:
             writer = csv.writer(f)
             writer.writerows(filas_hist)
@@ -586,11 +599,34 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
         
         cantidades = []
         precios = []
+        p_sub_neto = 0.0
+        sub_neto_tot = 0.0
+        es_coca_prov = ("COCA" in prov_nombre.upper())
         for l in lineas_calc:
             try: c = float(l.get("cantidad", 0.0))
             except: c = 0.0
             try: p = float(l.get("precio_final", 0.0))
             except: p = 0.0
+            try: imp_neto = float(l.get("importe_neto_linea", 0.0) or 0.0)
+            except: imp_neto = 0.0
+            try: sub_neto = float(l.get("subunidades_neto", 0.0) or 0.0)
+            except: sub_neto = 0.0
+            try: p_sub = float(l.get("precio_neto_subunidad", 0.0) or 0.0)
+            except: p_sub = 0.0
+
+            if imp_neto <= 0.0 and sub_neto > 0.0 and p_sub > 0.0:
+                imp_neto = round(sub_neto * p_sub, 2)
+            if es_coca_prov and imp_neto > 0.0 and c > 0.0:
+                # Garantiza usar el importe neto final (después de Dto. Base + Punto Verde) en lugar del precio bruto
+                if sub_neto > 0.0 and abs(c - sub_neto) < 0.01 and p_sub > 0.0:
+                    p = round(p_sub, 4)
+                else:
+                    p = round(imp_neto / c, 4)
+            if p_sub > 0.0:
+                p_sub_neto = round(p_sub, 3)
+            if sub_neto > 0.0:
+                sub_neto_tot += sub_neto
+
             cantidades.append(c)
             precios.append(p)
             
@@ -628,13 +664,18 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         "precio_final": p_efectivo
                     }
         else:
-            p_medio = round(total_dinero / total_cant, 2) if total_cant > 0 else 0.0
+            redondeo_p = 4 if es_coca_prov else 2
+            p_medio = round(total_dinero / total_cant, redondeo_p) if total_cant > 0 else 0.0
             art_dict = {
                 "nombre": nombre_mostrado,
                 "cantidad": total_cant,
                 "unidad": ud_val,
                 "precio_final": p_medio
             }
+        if p_sub_neto > 0.0:
+            art_dict["precio_neto_subunidad"] = p_sub_neto
+        if sub_neto_tot > 0.0:
+            art_dict["subunidades_neto"] = sub_neto_tot
         if todas_tachadas:
             art_dict["tachado"] = True
             art_dict["ignorado"] = True
@@ -2340,6 +2381,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
                         14. REGLA DE FECHA REAL Y CLIENTE (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy). NUNCA pongas 'BLITZ FOOD', 'BLITZ BURGER' ni el nombre del destinatario como 'proveedor'.
                         15. REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO (CRÍTICO PARA CONCILIAR FACTURAS): Si ves una línea de artículo TACHADA a bolígrafo/lápiz o con anotación manual de incidencia/no entrega (como 'E.P', 'NO', 'FALTA', cantidad corregida a mano o tachada), EXTRÁELA igualmente en 'articulos' poniendo OBLIGATORIAMENTE "tachado": true y "motivo_tachado": "<descripción corta, ej. 'Línea tachada a bolígrafo (E.P)'>". Si el artículo está normal y sin tachaduras pon "tachado": false y "motivo_tachado": "".
+                        16. REGLA ESPECIAL COCA-COLA EUROPACIFIC PARTNERS (SUBUNIDADES/NETO — PROHIBIDO USAR EL PRECIO BRUTO DE ARRIBA): En los albaranes de COCA-COLA, el 'PRECIO' e 'IMPORTE' de la primera fila de cada artículo son BRUTOS sin descuentos (ej. 18.24 / 145.92, ¡JAMÁS usarlos!). Cada artículo incluye debajo 'Dto. Base', 'Punto Verde' y una última línea llamada 'SUBUNIDADES/NETO' con 3 números: subunidades servidas, precio neto unitario tras descuentos, e importe neto total de la línea (ej.: 'SUBUNIDADES/NETO   192   0,348   66,81'). Extrae SIEMPRE: "cantidad" = las cajas/bultos de la primera fila (ej. 8.0), "unidad": "CAJA", "subunidades_neto": 192, "precio_neto_subunidad": 0.348, "importe_neto_linea": 66.81, y "precio_final" = importe_neto_linea / cantidad (precio NETO de 1 caja con descuento y Punto Verde incluidos, ej. 66.81 / 8 = 8.3513). Para otros proveedores que no tengan fila SUBUNIDADES/NETO, pon 0 en esos 3 campos opcionales.
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
@@ -2352,7 +2394,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             "paginas_coinciden": true,
                             "motivo_desajuste": "",
                             "articulos": [
-                                {"nombre": "Producto Ejemplo", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 4.75, "tachado": false, "motivo_tachado": ""}
+                                {"nombre": "Producto Ejemplo", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 4.75, "subunidades_neto": 0, "precio_neto_subunidad": 0.0, "importe_neto_linea": 0.0, "tachado": false, "motivo_tachado": ""}
                             ]
                         }
                         """
@@ -2655,7 +2697,11 @@ if seccion_activa == "📡 Radar de Albaranes":
                     prov_key = st.session_state.proveedor_ia.strip().lower()
                     prod_key = prod.strip().lower()
                     
-                    st.write(f"📦 **Extraído:** {cant} *{prod}* - Precio leído: **{precio_detectado:.2f} €**" + (" *(🚫 EXCLUIDO POR TACHADO)*" if articulo.get("ignorado") else ""))
+                    _info_sub = ""
+                    if float(articulo.get("precio_neto_subunidad", 0) or 0) > 0:
+                        _sub_ud_txt = f"{int(round(float(articulo['subunidades_neto'])))}" if float(articulo.get("subunidades_neto", 0) or 0) > 0 else ""
+                        _info_sub = f" *(Neto ud: **{_fmt_precio_unit(articulo['precio_neto_subunidad'])} €**" + (f" · {_sub_ud_txt} uds" if _sub_ud_txt else "") + ")*"
+                    st.write(f"📦 **Extraído:** {cant} *{prod}* - Precio leído: **{precio_detectado:.2f} €**{_info_sub}" + (" *(🚫 EXCLUIDO POR TACHADO)*" if articulo.get("ignorado") else ""))
                     try:
                         _sub_linea = round(float(cant) * float(precio_detectado), 2)
                     except Exception:
@@ -2844,7 +2890,13 @@ if seccion_activa == "📡 Radar de Albaranes":
                                                  (uinv in ["L", "LITROS", "LITRO"] and ud_leida in ["L", "LTS", "LITRO", "LITROS"])
                                     val_calc = round(cant_float if es_directa else cant_float * factor, 2)
                                 else:
-                                    val_calc = cant_float * factor
+                                    _ya_en_subuds = (
+                                        factor > 1.0
+                                        and ud_leida in ["BOTELLA", "BOTELLAS", "BOTE", "BOTES", "UNIDAD", "UNIDADES", "UD", "UDS"]
+                                        and float(articulo.get("subunidades_neto", 0) or 0) > 0
+                                        and abs(cant_float - float(articulo.get("subunidades_neto", 0) or 0)) < 0.01
+                                    )
+                                    val_calc = cant_float if _ya_en_subuds else (cant_float * factor)
                                     unidades_discretas = ["CAJAS", "BANDEJAS", "BOLSAS", "BOTELLAS", "ESTUCHE", "BOTE", "GARRAFA", "ROLLOS", "UNIDADES", "TARRINA", "TARRINAS", "FRASCO", "FRASCOS", "CUBO", "BRIK", "PAQUETES", "PQ"]
                                     if uinv in unidades_discretas:
                                         val_calc = int(round(val_calc))
@@ -2863,20 +2915,33 @@ if seccion_activa == "📡 Radar de Albaranes":
                                     diff_unit = abs(cand_directo - p_unit_dict) if p_unit_dict else 999999.0
                                     
                                     if diff_caja < diff_unit or ud_leida in ["CAJA", "CAJAS", "BULTO", "BULTOS", "GARRAFA", "PACK", "ESTUCHE"]:
-                                        precio_unitario_real = round(cand_envase, 2)
+                                        _p_sub_art = float(articulo.get("precio_neto_subunidad", 0) or 0)
+                                        if _p_sub_art > 0 and abs(cand_envase - _p_sub_art) <= 0.05:
+                                            precio_unitario_real = round(_p_sub_art, 3)
+                                        elif abs(cand_envase) < 5.0 and abs(round(cand_envase, 3) - round(cand_envase, 2)) >= 0.0005:
+                                            precio_unitario_real = round(cand_envase, 3)
+                                        else:
+                                            precio_unitario_real = round(cand_envase, 2)
                                     else:
-                                        precio_unitario_real = round(cand_directo, 2)
-                                    precio_guardado_comparar = p_unit_dict if p_unit_dict else round(precio_guardado / factor, 2)
+                                        if abs(cand_directo) < 5.0 and abs(round(cand_directo, 3) - round(cand_directo, 2)) >= 0.0005:
+                                            precio_unitario_real = round(cand_directo, 3)
+                                        else:
+                                            precio_unitario_real = round(cand_directo, 2)
+                                    _pg_comp = p_unit_dict if p_unit_dict else (precio_guardado / factor)
+                                    precio_guardado_comparar = round(_pg_comp, 3) if abs(_pg_comp) < 5.0 else round(_pg_comp, 2)
                                 else:
-                                    precio_unitario_real = round(precio_detectado, 2)
+                                    if abs(precio_detectado) < 5.0 and abs(round(precio_detectado, 3) - round(precio_detectado, 2)) >= 0.0005:
+                                        precio_unitario_real = round(precio_detectado, 3)
+                                    else:
+                                        precio_unitario_real = round(precio_detectado, 2)
                                     precio_guardado_comparar = precio_guardado
                                         
                                 articulo["val_calc_final"] = val_calc
                                 articulo["precio_unitario_final"] = precio_unitario_real
                                     
-                                st.success(f"✅ Mapeado a **{ref_str}{eq_info['producto_maestro']}** ({val_calc} {eq_info['unidad_inv']}) • Precio: **{precio_unitario_real:.2f} €/{eq_info['unidad_inv']}**")
+                                st.success(f"✅ Mapeado a **{ref_str}{eq_info['producto_maestro']}** ({val_calc} {eq_info['unidad_inv']}) • Precio: **{_fmt_precio_unit(precio_unitario_real)} €/{eq_info['unidad_inv']}**")
                                 
-                                if precio_unitario_real > 0.0 and abs(precio_unitario_real - precio_guardado_comparar) > 0.02:
+                                if precio_unitario_real > 0.0 and abs(precio_unitario_real - precio_guardado_comparar) > 0.015:
                                     if precio_guardado_comparar > 0.0:
                                         if cant_float > 1.0 and precio_unitario_real > (precio_guardado_comparar * 1.5):
                                             p_div_cant = round(precio_unitario_real / cant_float, 2)
@@ -2893,21 +2958,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                                                     st.rerun()
                                         st.warning(
                                             f"⚠️ **PRECIO DISTINTO AL DEL DICCIONARIO**\n\n"
-                                            f"• **Precio en Diccionario:** {precio_guardado_comparar:.2f} €/{eq_info['unidad_inv']}\n\n"
-                                            f"• **Precio en este Albarán:** {precio_unitario_real:.2f} €/{eq_info['unidad_inv']}"
+                                            f"• **Precio en Diccionario:** {_fmt_precio_unit(precio_guardado_comparar)} €/{eq_info['unidad_inv']}\n\n"
+                                            f"• **Precio en este Albarán:** {_fmt_precio_unit(precio_unitario_real)} €/{eq_info['unidad_inv']}"
                                         )
                                         col_p1, col_p2 = st.columns([1, 1])
-                                        if col_p1.button(f"🔄 Actualizar Diccionario ({precio_unitario_real:.2f} €)", key=f"btn_act_p_{i}"):
+                                        if col_p1.button(f"🔄 Actualizar Diccionario ({_fmt_precio_unit(precio_unitario_real)} €)", key=f"btn_act_p_{i}"):
                                             actualizar_precio_en_csv(
                                                 st.session_state.proveedor_ia, 
                                                 eq_info.get("sinonimo_orig", prod), 
                                                 precio_unitario_real, 
                                                 referencia=eq_info.get("referencia", "")
                                             )
-                                            st.success(f"✅ Precio del diccionario actualizado a {precio_unitario_real:.2f} €/{eq_info['unidad_inv']}.")
+                                            st.success(f"✅ Precio del diccionario actualizado a {_fmt_precio_unit(precio_unitario_real)} €/{eq_info['unidad_inv']}.")
                                             import time; time.sleep(0.6)
                                             st.rerun()
-                                        if col_p2.button(f"❌ Ignorar (Compra puntual / Mantener {precio_guardado:.2f} €)", key=f"btn_ign_p_{i}"):
+                                        if col_p2.button(f"❌ Ignorar (Compra puntual / Mantener {_fmt_precio_unit(precio_guardado_comparar)} €)", key=f"btn_ign_p_{i}"):
                                             st.info("ℹ️ Precio del diccionario mantenido sin cambios.")
                                     else:
                                         # Primer registro del precio
@@ -2917,7 +2982,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                                             precio_unitario_real, 
                                             referencia=eq_info.get("referencia", "")
                                         )
-                                        st.info(f"💾 Precio inicial de {precio_unitario_real:.2f}€/{eq_info['unidad_inv']} guardado.")
+                                        st.info(f"💾 Precio inicial de {_fmt_precio_unit(precio_unitario_real)} €/{eq_info['unidad_inv']} guardado.")
                                     
                         except ValueError:
                             st.error("Error matemático en la cantidad.")

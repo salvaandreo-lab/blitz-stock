@@ -27,6 +27,7 @@ def _cargar_funciones_panel():
     objetivos = {
         "normalizar_texto",
         "normalizar_proveedor",
+        "_fmt_precio_unit",
         "preparar_imagen_ia",
         "calcular_hash_archivo",
         "_extraer_variantes_numero_albaran",
@@ -575,6 +576,26 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     may = next((a for a in res_tach if "MAYONESA" in a["nombre"]), None)
     assert nug is not None and nug.get("tachado") is True and nug.get("ignorado") is True
     assert may is not None and not may.get("ignorado", False)
+
+    # 10. Coca-Cola Europacific Partners: normalización y SUBUNIDADES/NETO (0.348 €/ud y 66.81 € neto en vez de 18.24 bruto)
+    assert ns["normalizar_proveedor"]("COCA-COLA EUROPACIFIC PARTNERS") == "Coca-Cola"
+    assert ns["_fmt_precio_unit"](0.348) == "0.348"
+    assert ns["_fmt_precio_unit"](9.35) == "9.35"
+    assert "REGLA ESPECIAL COCA-COLA EUROPACIFIC PARTNERS" in src
+    res_coca = procesar([
+        {
+            "nombre": "VILAS TURBON AGUA PET50 C24",
+            "cantidad": 8.0,
+            "unidad": "CAJA",
+            "precio_final": 18.24,  # bruto simulado si la IA lo mandase
+            "subunidades_neto": 192,
+            "precio_neto_subunidad": 0.348,
+            "importe_neto_linea": 66.81,
+        }
+    ], "Coca-Cola")
+    assert len(res_coca) == 1
+    assert abs(res_coca[0]["cantidad"] * res_coca[0]["precio_final"] - 66.81) <= 0.02, res_coca[0]
+    assert res_coca[0].get("precio_neto_subunidad") == 0.348, res_coca[0]
 
 
 def test_15_vigilante_no_bloqueante_y_reconciliacion():
