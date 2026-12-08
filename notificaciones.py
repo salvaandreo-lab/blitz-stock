@@ -1,9 +1,11 @@
 import os
+import re
 import time
 import json
 import csv
 import shutil
 import html
+from datetime import datetime
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -234,6 +236,55 @@ def limpiar_albaranes_archivados_local():
                     except Exception:
                         pass
 
+def limpiar_albaranes_antiguos(dias=75, carpetas=None):
+    """Elimina imágenes y PDFs archivados o descartados con más de `dias` días de antigüedad.
+    Nunca toca carpetas de entrada pendientes, desktop.ini, subcarpetas ni CSV/JSON."""
+    if carpetas is None:
+        carpetas = [
+            os.path.join(BASE_DIR, "Albaranes_Procesados"),
+            os.path.join(BASE_DIR, "Albaranes_Descartados"),
+        ]
+    ahora = time.time()
+    hoy = datetime.now()
+    limite_seg = float(dias) * 86400.0
+    eliminados = []
+
+    for carpeta in carpetas:
+        if not os.path.isdir(carpeta):
+            continue
+        try:
+            nombres = os.listdir(carpeta)
+        except OSError:
+            continue
+        nom_carpeta = os.path.basename(carpeta)
+        for nombre in nombres:
+            if not nombre.lower().endswith(EXTENSIONES_ALBARAN):
+                continue
+            ruta = os.path.join(carpeta, nombre)
+            try:
+                if not os.path.isfile(ruta):
+                    continue
+                if (ahora - os.path.getmtime(ruta)) <= limite_seg:
+                    continue
+                m_fecha = re.search(r'(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])', nombre)
+                if m_fecha:
+                    try:
+                        fecha_nombre = datetime(int(m_fecha.group(1)), int(m_fecha.group(2)), int(m_fecha.group(3)))
+                        if (hoy - fecha_nombre).days <= dias:
+                            continue
+                    except ValueError:
+                        pass
+                os.remove(ruta)
+                eliminados.append(f"{nom_carpeta}/{nombre}")
+            except Exception as e_del:
+                _log_vigilante(f"Error eliminando albarán antiguo {nom_carpeta}/{nombre}: {e_del}")
+
+    if eliminados:
+        resumen = ", ".join(eliminados[:5]) + ("..." if len(eliminados) > 5 else "")
+        _log_vigilante(f"Auto-limpieza (>{dias}d): {len(eliminados)} albaranes eliminados ({resumen})")
+        print(f"[Auto-limpieza >{dias}d] Eliminados {len(eliminados)} archivos antiguos.")
+    return eliminados
+
 def vigilar_carpetas():
     import threading
     print("==================================================")
@@ -261,8 +312,12 @@ def vigilar_carpetas():
     except Exception as e:
         _log_vigilante(f"Error arranque sync: {e}")
 
-    # Comprobación de copia de seguridad semanal al arrancar (en segundo plano para no retrasar el bucle)
+    # Comprobación de copia de seguridad semanal y auto-limpieza (>75 días) al arrancar
     def _backup_inicial():
+        try:
+            limpiar_albaranes_antiguos(dias=75)
+        except Exception as e_clean:
+            _log_vigilante(f"Error auto-limpieza arranque: {e_clean}")
         try:
             from copia_seguridad import verificar_y_ejecutar_semanal
             verificar_y_ejecutar_semanal()
@@ -343,6 +398,10 @@ def vigilar_carpetas():
                     if not _lock_horarias.acquire(blocking=False):
                         return
                     try:
+                        try:
+                            limpiar_albaranes_antiguos(dias=75)
+                        except Exception as e_clean:
+                            _log_vigilante(f"Error auto-limpieza horaria: {e_clean}")
                         try:
                             from copia_seguridad import verificar_y_ejecutar_semanal
                             verificar_y_ejecutar_semanal()

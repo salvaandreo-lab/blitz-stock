@@ -41,7 +41,7 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
 
 9. **Vigilante No Bloqueante y Reconciliación Automática:**
    - Prohibido llamar a `win11toast.toast(...)` de forma síncrona en hilos principales (`notificaciones.py`, `modulo_alertas_stock.py`, `lanzar_blitz.py`); siempre debe ejecutarse dentro de un hilo `daemon=True`.
-   - En `notificaciones.py` (`vigilar_carpetas`), mantener las tareas horarias en segundo plano con lock, tolerancia a errores dentro del bucle `while True` y la reconciliación periódica cada 15 ciclos (`sincronizar_pendientes_con_github()`) para garantizar que ningún albarán local quede sin subir a GitHub.
+   - En `notificaciones.py` (`vigilar_carpetas`), mantener las tareas horarias en segundo plano con lock, tolerancia a errores dentro del bucle `while True`, la reconciliación periódica cada 15 ciclos (`sincronizar_pendientes_con_github()`) para garantizar que ningún albarán local quede sin subir a GitHub y la auto-limpieza de archivos (`limpiar_albaranes_antiguos(dias=75)`) exclusivamente sobre imágenes/PDFs de `Albaranes_Procesados` y `Albaranes_Descartados` con más de 75 días.
 
 10. **Coca-Cola Europacific Partners (`SUBUNIDADES/NETO` y 3 decimales):**
    - Mantener `"cocacola": "Coca-Cola"` en `MAPA_PROVEEDORES_CANONICOS` y la Regla 16 de `prompt_estricto` + extracción neta en `procesar_articulos_albaran_ia()` usando `SUBUNIDADES/NETO` (`importe_neto_linea / cantidad`, jamás el precio bruto superior).

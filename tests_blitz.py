@@ -631,6 +631,57 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
     assert "_lock_horarias" in notif_txt
     assert "ciclo_backup % 15 == 0" in notif_txt and "sincronizar_pendientes_con_github()" in notif_txt
     assert "Error recuperado en bucle principal" in notif_txt
+    assert "limpiar_albaranes_antiguos(dias=75)" in notif_txt
+
+    # 3. Prueba funcional aislada de auto-limpieza (>75 días) en carpetas temporales
+    import importlib.util
+    import tempfile
+    import time
+    from datetime import datetime, timedelta
+
+    spec_n = importlib.util.spec_from_file_location("_notif_test", os.path.join(BASE_DIR, "notificaciones.py"))
+    mod_n = importlib.util.module_from_spec(spec_n)
+    spec_n.loader.exec_module(mod_n)
+
+    with tempfile.TemporaryDirectory() as tmpd:
+        proc_dir = os.path.join(tmpd, "Albaranes_Procesados")
+        desc_dir = os.path.join(tmpd, "Albaranes_Descartados")
+        os.makedirs(proc_dir, exist_ok=True)
+        os.makedirs(desc_dir, exist_ok=True)
+
+        ahora = time.time()
+        dt_80 = (datetime.now() - timedelta(days=80)).strftime("%Y%m%d")
+        dt_10 = (datetime.now() - timedelta(days=10)).strftime("%Y%m%d")
+
+        old_jpg = os.path.join(proc_dir, f"Escaneado_{dt_80}-1200.jpg")
+        old_pdf = os.path.join(desc_dir, f"Albaran_{dt_80}.pdf")
+        new_jpg = os.path.join(proc_dir, f"Escaneado_{dt_10}-1200.jpg")
+        mismatch_jpg = os.path.join(proc_dir, f"Escaneado_{dt_10}-copia.jpg")
+        ini_file = os.path.join(proc_dir, "desktop.ini")
+        csv_file = os.path.join(proc_dir, "resumen.csv")
+
+        for p in (old_jpg, old_pdf, new_jpg, mismatch_jpg, ini_file, csv_file):
+            with open(p, "w", encoding="utf-8") as fp:
+                fp.write("test")
+
+        mtime_80 = ahora - 80 * 86400
+        mtime_10 = ahora - 10 * 86400
+        os.utime(old_jpg, (mtime_80, mtime_80))
+        os.utime(old_pdf, (mtime_80, mtime_80))
+        os.utime(mismatch_jpg, (mtime_80, mtime_80))  # mtime viejo pero fecha de archivo reciente -> NO borrar
+        os.utime(ini_file, (mtime_80, mtime_80))
+        os.utime(csv_file, (mtime_80, mtime_80))
+        os.utime(new_jpg, (mtime_10, mtime_10))
+
+        mod_n._log_vigilante = lambda msg: None
+        eliminados = mod_n.limpiar_albaranes_antiguos(dias=75, carpetas=[proc_dir, desc_dir])
+        assert len(eliminados) == 2, f"Se esperaban 2 eliminados, resultado: {eliminados}"
+        assert not os.path.exists(old_jpg)
+        assert not os.path.exists(old_pdf)
+        assert os.path.exists(new_jpg)
+        assert os.path.exists(mismatch_jpg), "No debe borrarse un archivo cuya fecha en nombre sea <= 75 días"
+        assert os.path.exists(ini_file), "desktop.ini nunca debe borrarse"
+        assert os.path.exists(csv_file), "Archivos CSV nunca deben borrarse"
 
 
 def main():
