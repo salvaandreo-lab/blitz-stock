@@ -20,7 +20,8 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - La página `2/2` de un albarán ya registrado en página `1/2` no debe bloquearse como falso duplicado.
 
 4. **Detector Anti-Duplicados (5 Niveles):**
-   - Mantener activas las 5 comprobaciones en `verificar_albaran_duplicado()`: huella MD5, `Registro_Albaranes_Compras.csv`, importe exacto, `Historico_Precios.csv` y `auditoria_completa_albaranes.json`.
+   - Mantener activas las 5 comprobaciones en `verificar_albaran_duplicado()`: huella MD5 (en carpetas locales y en `auditoria_completa_albaranes.json`), `Registro_Albaranes_Compras.csv`, importe exacto, `Historico_Precios.csv` (incluyendo aviso cercano ±2 días y entre centros) y `auditoria_completa_albaranes.json` (comparando `numero_albaran` + `numero_secundario` normalizados con `_proveedores_equivalentes` entre todos los centros e ignorando códigos de cliente `16/785321` / `B75760785`).
+   - Todo albarán archivado en `panel.py` debe ejecutar `registrar_en_auditoria_albaran()` e incluir `auditoria_completa_albaranes.json` en `sync_files_batch()`, y el botón `Forzar Archivo` debe permanecer bloqueado tras la casilla `chk_force_dup_`.
 
 5. **Diccionario y UI de Vinculación:**
    - En `buscar_equivalencia()`, mantener el emparejamiento por palabras clave (`paso 2e`) y las `palabras_criticas` (incluyendo `boniato`, `dulce`, `zero`) para evitar cruces erróneos.

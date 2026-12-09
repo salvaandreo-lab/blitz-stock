@@ -1,0 +1,3010 @@
+[
+  {
+    "proveedor": "Pedro Diaz",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "04/11/2026",
+    "numero_albaran": "A26/48078",
+    "base_imponible_total": 48.8,
+    "iva": 1.95,
+    "total_factura": 50.75,
+    "lineas": [
+      {
+        "producto": "CHEDDAR LONCHAS PD 8x1kg",
+        "cantidad": 8.0,
+        "precio_unit": 6.1,
+        "importe": 48.8
+      }
+    ],
+    "archivo": "Escaneado_ 20261105-1405 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "af2bfe16ae97d8b12c8f42dca8b2000a"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.832",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_ 20261105-1405.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "c742b7177132bd2a972c8fff28fa7f75"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "06/11/2026",
+    "numero_albaran": "007219",
+    "base_imponible_total": 676.26,
+    "iva": 67.63,
+    "total_factura": 743.89,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 58.8,
+        "precio_unit": 15.5,
+        "importe": 676.26
+      }
+    ],
+    "archivo": "Escaneado_ 20261106-1344.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "54b07167647a18a4dc2cd4ec6ebf7da0"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_20261105-1250.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "eb4a832f077a0b3839c911456cf5975b"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": null,
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 311.13,
+    "iva": 33.98,
+    "total_factura": 345.11,
+    "lineas": [
+      {
+        "producto": "LAVAVAJILLAS ARO 1L PINO",
+        "cantidad": 10,
+        "precio_unit": 0.98,
+        "importe": 9.8
+      },
+      {
+        "producto": "LEJIA PARA TODO USO MPRO 5L",
+        "cantidad": 3,
+        "precio_unit": 2.23,
+        "importe": 6.69
+      },
+      {
+        "producto": "FREGONA ALGODÓN MPRO",
+        "cantidad": 2,
+        "precio_unit": 1.68,
+        "importe": 3.35
+      },
+      {
+        "producto": "BOLI 1MM ARO AZUL",
+        "cantidad": 50,
+        "precio_unit": 0.21,
+        "importe": 10.4
+      }
+    ],
+    "archivo": "Escaneado_20261105-1435 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "25538d3edf3a3db3c620556a744e7767"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": null,
+    "fecha": "05/11/2026",
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 272.94,
+    "iva": 23.33,
+    "total_factura": 296.27,
+    "lineas": [
+      {
+        "producto": "BOBINA ECO MPRO 2C 106MT 6R",
+        "cantidad": 2,
+        "precio_unit": 9.35,
+        "importe": 18.7
+      },
+      {
+        "producto": "KRONA ORIGINAL 35%MG BK 1L?",
+        "cantidad": 1,
+        "precio_unit": 4.4,
+        "importe": 4.4
+      },
+      {
+        "producto": "PAT SUREC FRY'N DIP MCCA 2,5KG",
+        "cantidad": 35,
+        "precio_unit": 5.3,
+        "importe": 185.5
+      },
+      {
+        "producto": "PAT DULCE BASTÓN MCCAIN 2,5 KG",
+        "cantidad": 4,
+        "precio_unit": 12.4,
+        "importe": 49.6
+      },
+      {
+        "producto": "CEBOLLINO MC MJ 125G",
+        "cantidad": 1,
+        "precio_unit": 2.26,
+        "importe": 2.26
+      },
+      {
+        "producto": "ICEBERG CORTADA MC 6 MM BL 1",
+        "cantidad": 1,
+        "precio_unit": 2.1,
+        "importe": 2.1
+      },
+      {
+        "producto": "GUACAMOLE SUAVE MC TA 1 KG",
+        "cantidad": 1,
+        "precio_unit": 6.8,
+        "importe": 6.8
+      },
+      {
+        "producto": "SAL FINA MC 5KG",
+        "cantidad": 1,
+        "precio_unit": 2.03,
+        "importe": 2.03
+      },
+      {
+        "producto": "PANKO MC 1KG",
+        "cantidad": 1,
+        "precio_unit": 4.2,
+        "importe": 4.2
+      },
+      {
+        "producto": "B.BAS NEG ARO 85X105 100L 10U",
+        "cantidad": 4,
+        "precio_unit": 1.33,
+        "importe": 5.3
+      }
+    ],
+    "archivo": "Escaneado_20261105-1435.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "6d427ecb45d66d351acc86f233a8a1d4"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "06/11/2026",
+    "numero_albaran": "007222",
+    "base_imponible_total": 563.55,
+    "iva": 56.35,
+    "total_factura": 619.9,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 49.0,
+        "precio_unit": 15.5,
+        "importe": 563.55
+      }
+    ],
+    "archivo": "Escaneado_20261106-1235.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "90b7842544a6a60fb05ecc9053e12f7c"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": null,
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 311.13,
+    "iva": 33.98,
+    "total_factura": 345.11,
+    "lineas": [
+      {
+        "producto": "LAVAVAJILLAS ARO 1L PINO",
+        "cantidad": 10,
+        "precio_unit": 0.98,
+        "importe": 9.8
+      },
+      {
+        "producto": "LEJIA PARA TODO USO MPRO 5L",
+        "cantidad": 3,
+        "precio_unit": 2.23,
+        "importe": 6.69
+      },
+      {
+        "producto": "FREGONA ALGODÓN MPRO",
+        "cantidad": 1,
+        "precio_unit": 1.68,
+        "importe": 3.35
+      },
+      {
+        "producto": "BOLI 1MM ARO AZUL",
+        "cantidad": 1,
+        "precio_unit": 0.21,
+        "importe": 10.4
+      }
+    ],
+    "archivo": "Escaneado_20261106-1336 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "d43da2601d89c71bb2a1263764b5e264"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": "05/11/2026",
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 235.03,
+    "iva": 20.37,
+    "total_factura": 255.4,
+    "lineas": [
+      {
+        "producto": "BOBINA ECO MPRO 2C 106MT 6R",
+        "cantidad": 2.0,
+        "precio_unit": 9.35,
+        "importe": 18.7
+      },
+      {
+        "producto": "KRONA ORIGINAL 35%MG BK 1L?",
+        "cantidad": 1.0,
+        "precio_unit": 4.4,
+        "importe": 4.4
+      },
+      {
+        "producto": "PAT SUREC FRY'N DIP MCCA 2,5KG",
+        "cantidad": 35.0,
+        "precio_unit": 5.3,
+        "importe": 185.5
+      },
+      {
+        "producto": "PAT DULCE BASTÓN MCCAIN 2,5 KG",
+        "cantidad": 4.0,
+        "precio_unit": 12.4,
+        "importe": 49.6
+      },
+      {
+        "producto": "CEBOLLINO MC MJ 125G",
+        "cantidad": 1.0,
+        "precio_unit": 2.26,
+        "importe": 2.26
+      },
+      {
+        "producto": "ICEBERG CORTADA MC 6 MM BL 1",
+        "cantidad": 1.0,
+        "precio_unit": 2.1,
+        "importe": 2.1
+      },
+      {
+        "producto": "GUACAMOLE SUAVE MC TA 1 KG",
+        "cantidad": 1.0,
+        "precio_unit": 6.8,
+        "importe": 6.8
+      },
+      {
+        "producto": "SAL FINA MC 5KG",
+        "cantidad": 1.0,
+        "precio_unit": 2.03,
+        "importe": 2.03
+      },
+      {
+        "producto": "PANKO MC 1KG",
+        "cantidad": 1.0,
+        "precio_unit": 4.2,
+        "importe": 4.2
+      },
+      {
+        "producto": "B.BAS NEG ARO 85X105 100L 10U",
+        "cantidad": 4.0,
+        "precio_unit": 1.33,
+        "importe": 5.3
+      }
+    ],
+    "archivo": "Escaneado_20261106-1336.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "562d3cd82c6ee1607b933135909b38b1"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED.",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_20261106-1337.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "a0915ea7cac3479abdeba3219a1109f0"
+  },
+  {
+    "proveedor": "Coca-Cola",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "06/11/2026",
+    "numero_albaran": "4538642480",
+    "base_imponible_total": 114.1,
+    "iva": 20.64,
+    "total_factura": 134.74,
+    "lineas": [
+      {
+        "producto": "VILAS TURBON AGUA PET50 C24",
+        "cantidad": 3.0,
+        "precio_unit": 18.24,
+        "importe": 25.05
+      },
+      {
+        "producto": "AQUABONA PET1.5L C6 DECORADA",
+        "cantidad": 2.0,
+        "precio_unit": 10.14,
+        "importe": 5.2
+      },
+      {
+        "producto": "COCACOLA ZER LATA33 C24 (SIN HC8)",
+        "cantidad": 4.0,
+        "precio_unit": 42.0,
+        "importe": 59.09
+      },
+      {
+        "producto": "FANTA NAR LATA33 C24",
+        "cantidad": 2.0,
+        "precio_unit": 41.04,
+        "importe": 24.76
+      }
+    ],
+    "archivo": "Escaneado_20261106-1424.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "7066eedb412b3d27d1a21cdf3bfb74c5"
+  },
+  {
+    "proveedor": "Jasa / Joaquin Ayora",
+    "cliente_centro": "Blitz Burger",
+    "fecha": "03/07/2023",
+    "numero_albaran": "ALV261100449",
+    "base_imponible_total": 184.33,
+    "iva": 18.43,
+    "total_factura": 202.76,
+    "lineas": [
+      {
+        "producto": "MAYONESA CEBOLLA TOP DOWN Heinz C/10-BT PL 40 cl",
+        "cantidad": 2,
+        "precio_unit": 24.5,
+        "importe": 49.0
+      },
+      {
+        "producto": "SALSA QUESO CHEDDAR Heinz C/3-GE 1.98 kg",
+        "cantidad": 1,
+        "precio_unit": 26.55,
+        "importe": 26.55
+      },
+      {
+        "producto": "CACAHUETE MIEL/SAL C/19-BL 1 kg",
+        "cantidad": 2,
+        "precio_unit": 5.84,
+        "importe": 11.69
+      },
+      {
+        "producto": "SALSA CHILI DULCE Uncle W. C/3-GF 3.7 kg",
+        "cantidad": 1,
+        "precio_unit": 9.99,
+        "importe": 9.99
+      },
+      {
+        "producto": "CERDO PULLED PORK, C/12-BL 500 g",
+        "cantidad": 1,
+        "precio_unit": 55.8,
+        "importe": 55.8
+      },
+      {
+        "producto": "POLLO ALITA TEX MEX 35 g C/2-BL 2'5 kg",
+        "cantidad": 1,
+        "precio_unit": 31.3,
+        "importe": 31.3
+      }
+    ],
+    "archivo": "Escaneado_20261106-1819.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "d4c8f1a02ca8c0d0fc4c206b8610d552"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "06/11/2026",
+    "numero_albaran": "007219",
+    "base_imponible_total": 676.26,
+    "iva": 67.63,
+    "total_factura": 743.89,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 58.8,
+        "precio_unit": 15.5,
+        "importe": 676.26
+      }
+    ],
+    "archivo": "Escaneado_ 20261106-1910.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "f0a199e00d860402f93d33708e61fc8b"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.832",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED.",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_ 20261106-1911 (1).jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "7daea64831d46cc8a8cc769a7bc8961a"
+  },
+  {
+    "proveedor": "Pedro Diaz",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "04/11/2026",
+    "numero_albaran": "A26/48078",
+    "base_imponible_total": 48.8,
+    "iva": 1.95,
+    "total_factura": 50.75,
+    "lineas": [
+      {
+        "producto": "CHEDDAR LONCHAS PD 8x1kg",
+        "cantidad": 8.0,
+        "precio_unit": 6.1,
+        "importe": 48.8
+      }
+    ],
+    "archivo": "Escaneado_ 20261106-1911.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "e6131161b525081f85e36d3a739e0218"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.832",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL.GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75.0,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_ 20261107-1404.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "165b1d3ec146f0a8f7b814ea21f1c02e"
+  },
+  {
+    "proveedor": "Lucas Caballero",
+    "cliente_centro": null,
+    "fecha": "10-11-2026",
+    "numero_albaran": "10350",
+    "base_imponible_total": 54.0,
+    "iva": 2.16,
+    "total_factura": 56.16,
+    "lineas": [
+      {
+        "producto": "Queso ahumado lonchas 2X500 Albe",
+        "cantidad": 6.0,
+        "precio_unit": 9.0,
+        "importe": 54.0
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1116.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "9cfdc960cc3d317fdf1c6d2baff79120"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": null,
+    "fecha": "10/11/2026",
+    "numero_albaran": "007261",
+    "base_imponible_total": 333.53,
+    "iva": 33.35,
+    "total_factura": 366.88,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 29.0,
+        "precio_unit": 15.5,
+        "importe": 333.53
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1121.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "a1e612282a3792bdb22220df6d904a93"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "10/11/2026",
+    "numero_albaran": "1-005056",
+    "base_imponible_total": 448.54,
+    "iva": 44.85,
+    "total_factura": 493.39,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 39.0,
+        "precio_unit": 15.5,
+        "importe": 448.54
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1122.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "23fb936679fd1e83e1320b04bf971ca4"
+  },
+  {
+    "proveedor": "Jasa / Joaquin Ayora",
+    "cliente_centro": "Blitz Burger",
+    "fecha": "10/11/2026",
+    "numero_albaran": "ALV261110474",
+    "base_imponible_total": 279.39,
+    "iva": 25.08,
+    "total_factura": 304.47,
+    "lineas": [
+      {
+        "producto": "MAYONESA CEBOLLA TOP DOW Heinz C/10-BT PL 40 cl",
+        "cantidad": 2,
+        "precio_unit": 24.5,
+        "importe": 49.0
+      },
+      {
+        "producto": "MAYONESA PROF Heinz C/1-CB 5 I",
+        "cantidad": 1,
+        "precio_unit": 14.95,
+        "importe": 14.95
+      },
+      {
+        "producto": "CACAHUETE MIEL/SAL C/15-BL 1 kg",
+        "cantidad": 1,
+        "precio_unit": 5.844,
+        "importe": 5.84
+      },
+      {
+        "producto": "MERMELADA HIGO V.Fabrica C/6-FR 800 g",
+        "cantidad": 1,
+        "precio_unit": 5.736,
+        "importe": 5.74
+      },
+      {
+        "producto": "QUESO LONCHEADO MONTEREY JACK C/6-PQ 1 kg",
+        "cantidad": 1,
+        "precio_unit": 47.7,
+        "importe": 47.7
+      },
+      {
+        "producto": "SALCHICHA FRANKFURT C/10-PQ 20 u",
+        "cantidad": 2,
+        "precio_unit": 41.43,
+        "importe": 82.86
+      },
+      {
+        "producto": "CHORIZO CRIOLLO 100 g Tio D Oro C/2kg",
+        "cantidad": 1,
+        "precio_unit": 11.17,
+        "importe": 11.17
+      },
+      {
+        "producto": "NUGGET POLLO SELECTO 22 g C/4,5 kg",
+        "cantidad": 1,
+        "precio_unit": 30.83,
+        "importe": 30.83
+      },
+      {
+        "producto": "POLLO ALITA TEX MEX 35 g C/2-BL 2'5 kg",
+        "cantidad": 1,
+        "precio_unit": 31.3,
+        "importe": 31.3
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1123.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "ca9b2e20215b3acffd2c35dbbabba87d"
+  },
+  {
+    "proveedor": "Macanao",
+    "cliente_centro": null,
+    "fecha": "10/11/2026",
+    "numero_albaran": "2026/3215",
+    "base_imponible_total": 380.8,
+    "iva": 38.08,
+    "total_factura": 418.88,
+    "lineas": [
+      {
+        "producto": "TEQUENO TRADICIONAL BOLSA 85 UND (CM)",
+        "cantidad": 6.0,
+        "precio_unit": 37.4,
+        "importe": 224.4
+      },
+      {
+        "producto": "TEQUENO NUTELLA BOLSA 85 UND (CM)",
+        "cantidad": 4.0,
+        "precio_unit": 39.1,
+        "importe": 156.4
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1124.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "f4ebb8813396dcb6416490e37df6a755"
+  },
+  {
+    "proveedor": "Pedro Diaz",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "04/11/2026",
+    "numero_albaran": "A26/48078",
+    "base_imponible_total": 48.8,
+    "iva": 1.95,
+    "total_factura": 50.75,
+    "lineas": [
+      {
+        "producto": "CHEDDAR LONCHAS PD 8x1kg",
+        "cantidad": 8.0,
+        "precio_unit": 6.1,
+        "importe": 48.8
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1125 (1).jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "ac2b1b7521c313053c5f07ad04779a7f"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.832",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED.",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1125 (2).jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "b8e3772c77757ed8dc62043ead19178c"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "06/11/2026",
+    "numero_albaran": "007219",
+    "base_imponible_total": 676.26,
+    "iva": 67.63,
+    "total_factura": 743.89,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 58.8,
+        "precio_unit": 15.5,
+        "importe": 676.26
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1125.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "3d3945a55e5053da3c023fe599bf221d"
+  },
+  {
+    "proveedor": "Cielo de Boca",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "11/11/2026",
+    "numero_albaran": "A26/24785",
+    "base_imponible_total": 340.5,
+    "iva": 13.62,
+    "total_factura": 354.12,
+    "lineas": [
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 30.0,
+        "precio_unit": 12.25,
+        "importe": 340.5
+      },
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 3.0,
+        "precio_unit": 0.0,
+        "importe": 0.0
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1158 (1).jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "4466301bb1ae0ecebd8f6ddffae3a552"
+  },
+  {
+    "proveedor": "Pedro Diaz",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "10/11/2026",
+    "numero_albaran": "A26/48973",
+    "base_imponible_total": 213.7,
+    "iva": 9.9,
+    "total_factura": 223.6,
+    "lineas": [
+      {
+        "producto": "GOUDA LONCHAS PD 8x1kg",
+        "cantidad": 8.0,
+        "precio_unit": 5.6,
+        "importe": 44.8
+      },
+      {
+        "producto": "CHEDDAR LONCHAS PD 8x1kg",
+        "cantidad": 24.0,
+        "precio_unit": 6.1,
+        "importe": 146.4
+      },
+      {
+        "producto": "SALSA RANCHERA BANGOR 6x1lt",
+        "cantidad": 6.0,
+        "precio_unit": 3.75,
+        "importe": 22.5
+      }
+    ],
+    "archivo": "Escaneado_ 20261111-1158.jpg",
+    "carpeta": "Entrada_Juan_Borbon",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "1faee07539d2bb13201513b120434784"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "06/11/2026",
+    "numero_albaran": "BR0012",
+    "base_imponible_total": 563.55,
+    "iva": 56.35,
+    "total_factura": 619.9,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 49.0,
+        "precio_unit": 15.5,
+        "importe": 563.55
+      }
+    ],
+    "archivo": "Escaneado_20261106-1903 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "568f3c26f1ce75406d5e45ee778d5f6e"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": "05/11/2026",
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 249.07,
+    "iva": 23.95,
+    "total_factura": 273.02,
+    "lineas": [
+      {
+        "producto": "CELULOSAS PROF 223075 BOBINA ECO MPRO 2C 106MT 6R",
+        "cantidad": 2,
+        "precio_unit": 9.35,
+        "importe": 18.7
+      },
+      {
+        "producto": "NATA 498342 KRONA ORIGINAL 35%MG BK 1L?",
+        "cantidad": 1,
+        "precio_unit": 4.4,
+        "importe": 4.4
+      },
+      {
+        "producto": "PATATAS CONGELADAS 198951 PAT SUREC FRY'N DIP MCCA 2,5KG",
+        "cantidad": 35,
+        "precio_unit": 5.3,
+        "importe": 185.5
+      },
+      {
+        "producto": "PATATAS CONGELADAS 198953 PAT DULCE BASTÓN MCCAIN 2,5 KG",
+        "cantidad": 4,
+        "precio_unit": 12.4,
+        "importe": 49.6
+      },
+      {
+        "producto": "VERDURAS 6346 CEBOLLINO MC MJ 125G",
+        "cantidad": 1,
+        "precio_unit": 2.26,
+        "importe": 2.26
+      },
+      {
+        "producto": "4A/5A GAMA 43271 ICEBERG CORTADA MC 6 MM BL 1",
+        "cantidad": 1,
+        "precio_unit": 2.1,
+        "importe": 2.1
+      },
+      {
+        "producto": "4A/5A GAMA 225832 GUACAMOLE SUAVE MC TA 1 KG",
+        "cantidad": 1,
+        "precio_unit": 6.8,
+        "importe": 6.8
+      },
+      {
+        "producto": "CONDIMENTOS 101189 SAL FINA MC 5KG",
+        "cantidad": 1,
+        "precio_unit": 2.03,
+        "importe": 2.03
+      },
+      {
+        "producto": "HARINAS 216966 PANKO MC 1KG",
+        "cantidad": 1,
+        "precio_unit": 4.2,
+        "importe": 4.2
+      },
+      {
+        "producto": "Bolsas de basura 9660 B.BAS NEG ARO 85X105 100L 10U",
+        "cantidad": 4,
+        "precio_unit": 1.33,
+        "importe": 5.3
+      }
+    ],
+    "archivo": "Escaneado_20261106-1903 (2).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "d7f3f0ff29350053d6df16f6bad50c58"
+  },
+  {
+    "proveedor": "Coca-Cola",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "06/11/2026",
+    "numero_albaran": "4538642480",
+    "base_imponible_total": 114.1,
+    "iva": 20.64,
+    "total_factura": 134.74,
+    "lineas": [
+      {
+        "producto": "VILAS TURBON AGUA PET50 C24",
+        "cantidad": 3.0,
+        "precio_unit": 18.24,
+        "importe": 25.05
+      },
+      {
+        "producto": "AQUABONA PET1.5L C6 DECORADA",
+        "cantidad": 2.0,
+        "precio_unit": 10.14,
+        "importe": 5.2
+      },
+      {
+        "producto": "COCACOLA ZER LATA33 C24 (SIN HC8)",
+        "cantidad": 4.0,
+        "precio_unit": 42.0,
+        "importe": 59.09
+      },
+      {
+        "producto": "FANTA NAR LATA33 C24",
+        "cantidad": 2.0,
+        "precio_unit": 41.04,
+        "importe": 24.76
+      }
+    ],
+    "archivo": "Escaneado_20261106-1903.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "f1704f42bca899e5aff64146a79e60a2"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": null,
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 311.13,
+    "iva": 33.98,
+    "total_factura": 345.11,
+    "lineas": [
+      {
+        "producto": "LAVAVAJILLAS ARO 1L PINO",
+        "cantidad": 10.0,
+        "precio_unit": 0.98,
+        "importe": 9.8
+      },
+      {
+        "producto": "LEJIA PARA TODO USO MPRO 5L",
+        "cantidad": 3.0,
+        "precio_unit": 2.23,
+        "importe": 6.69
+      },
+      {
+        "producto": "FREGONA ALGODÓN MPRO",
+        "cantidad": 1.0,
+        "precio_unit": 1.68,
+        "importe": 3.35
+      },
+      {
+        "producto": "BOLI 1MM ARO AZUL",
+        "cantidad": 1.0,
+        "precio_unit": 0.21,
+        "importe": 10.4
+      }
+    ],
+    "archivo": "Escaneado_20261106-1904.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "af7315bdcdf45c12cafacdc53cd97634"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_20261106-1905.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "86b4a6bb1ec92170ce355d5cac0bea71"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": null,
+    "fecha": "06/11/2026",
+    "numero_albaran": "1 007222",
+    "base_imponible_total": 563.55,
+    "iva": 56.35,
+    "total_factura": 619.9,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 49.0,
+        "precio_unit": 15.5,
+        "importe": 563.55
+      }
+    ],
+    "archivo": "Escaneado_20261106-2008 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "eb5ab3884d1cd433d00dbe8e5d1bd315"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_20261106-2008.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "40e24e05e45da684b609a48584e2b802"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": null,
+    "fecha": "05/11/2026",
+    "numero_albaran": "9-253575860",
+    "base_imponible_total": 236.87,
+    "iva": 28.51,
+    "total_factura": 265.38,
+    "lineas": [
+      {
+        "producto": "BOBINA ECO MPRO 2C 106MT 6R",
+        "cantidad": 2.0,
+        "precio_unit": 9.35,
+        "importe": 18.7
+      },
+      {
+        "producto": "KRONA ORIGINAL 35%MG BK 1L?",
+        "cantidad": 1.0,
+        "precio_unit": 4.4,
+        "importe": 4.4
+      },
+      {
+        "producto": "PAT SUREC FRY'N DIP MCCA 2,5KG",
+        "cantidad": 35.0,
+        "precio_unit": 5.3,
+        "importe": 185.5
+      },
+      {
+        "producto": "PAT DULCE BASTÓN MCCAIN 2,5 KG",
+        "cantidad": 4.0,
+        "precio_unit": 12.4,
+        "importe": 49.6
+      },
+      {
+        "producto": "CEBOLLINO MC MJ 125G",
+        "cantidad": 1.0,
+        "precio_unit": 2.26,
+        "importe": 2.26
+      },
+      {
+        "producto": "ICEBERG CORTADA MC 6 MM BL 1",
+        "cantidad": 1.0,
+        "precio_unit": 2.1,
+        "importe": 2.1
+      },
+      {
+        "producto": "GUACAMOLE SUAVE MC TA 1 KG",
+        "cantidad": 1.0,
+        "precio_unit": 6.8,
+        "importe": 6.8
+      },
+      {
+        "producto": "SAL FINA MC 5KG",
+        "cantidad": 1.0,
+        "precio_unit": 2.03,
+        "importe": 2.03
+      },
+      {
+        "producto": "PANKO MC 1KG",
+        "cantidad": 1.0,
+        "precio_unit": 4.2,
+        "importe": 4.2
+      },
+      {
+        "producto": "B.BAS NEG ARO 85X105 100L 10U",
+        "cantidad": 4.0,
+        "precio_unit": 1.33,
+        "importe": 5.3
+      }
+    ],
+    "archivo": "Escaneado_20261111-1118 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "69408cdab4cf22f2581d73f43a8c5944"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Food S.L",
+    "fecha": null,
+    "numero_albaran": "",
+    "base_imponible_total": 311.13,
+    "iva": 33.98,
+    "total_factura": 345.11,
+    "lineas": [
+      {
+        "producto": "LAVAVAJILLAS ARO 1L PINO",
+        "cantidad": 10,
+        "precio_unit": 0.98,
+        "importe": 9.8
+      },
+      {
+        "producto": "LEJIA PARA TODO USO MPRO 5L",
+        "cantidad": 3,
+        "precio_unit": 2.23,
+        "importe": 6.69
+      },
+      {
+        "producto": "FREGONA ALGODÓN MPRO",
+        "cantidad": 1,
+        "precio_unit": 1.68,
+        "importe": 3.35
+      },
+      {
+        "producto": "BOLI 1MM ARO AZUL",
+        "cantidad": 1,
+        "precio_unit": 0.21,
+        "importe": 10.4
+      }
+    ],
+    "archivo": "Escaneado_20261111-1118 (2).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "6815aa91024d21fe4749fb16a7e08ccf"
+  },
+  {
+    "proveedor": "Coca-Cola",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "06/11/2026",
+    "numero_albaran": "4538642480",
+    "base_imponible_total": 114.1,
+    "iva": 20.64,
+    "total_factura": 134.74,
+    "lineas": [
+      {
+        "producto": "VILAS TURBON AGUA PET50 C24",
+        "cantidad": 3.0,
+        "precio_unit": 18.24,
+        "importe": 25.05
+      },
+      {
+        "producto": "AQUABONA PET1.5L C6 DECORADA",
+        "cantidad": 2.0,
+        "precio_unit": 10.14,
+        "importe": 5.2
+      },
+      {
+        "producto": "COCACOLA ZER LATA33 C24 (SIN HC8)",
+        "cantidad": 4.0,
+        "precio_unit": 42.0,
+        "importe": 59.09
+      },
+      {
+        "producto": "FANTA NAR LATA33 C24",
+        "cantidad": 2.0,
+        "precio_unit": 41.04,
+        "importe": 24.76
+      }
+    ],
+    "archivo": "Escaneado_20261111-1118.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "47e495745af56d253e9bdc87b54cff73"
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "base_imponible_total": 119.25,
+    "iva": 11.93,
+    "total_factura": 131.18,
+    "lineas": [
+      {
+        "producto": "25L.FAMOSOL,GIRASOL REF.RED. LOTE Nº 141",
+        "cantidad": 75,
+        "precio_unit": 1.59,
+        "importe": 119.25
+      }
+    ],
+    "archivo": "Escaneado_20261111-1119 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "e06f6d92bd4af792471bc54e40d1b56e"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Food",
+    "fecha": "06/11/2026",
+    "numero_albaran": "1 007222",
+    "base_imponible_total": 563.55,
+    "iva": 56.35,
+    "total_factura": 619.9,
+    "lineas": [
+      {
+        "producto": "BURGER MEAT VACUNO SMASH CAPSULA 90GR (CAJA PEQ ROSA)",
+        "cantidad": 49.0,
+        "precio_unit": 15.5,
+        "importe": 563.55
+      }
+    ],
+    "archivo": "Escaneado_20261111-1119.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "624f8aea6114a9c5e9675a29a698775f"
+  },
+  {
+    "proveedor": "Jasa / Joaquin Ayora",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "09/11/2026",
+    "numero_albaran": "ALV261108787",
+    "base_imponible_total": 200.97,
+    "iva": 17.24,
+    "total_factura": 218.21,
+    "lineas": [
+      {
+        "producto": "MAYONESA CEBOLLA TOP DOW Heinz C/10-BT PL 40 cl",
+        "cantidad": 2.0,
+        "precio_unit": 24.5,
+        "importe": 49.0
+      },
+      {
+        "producto": "SALSA SMOKEY Heinz C/6-BT PL 1 l",
+        "cantidad": 2.0,
+        "precio_unit": 28.5,
+        "importe": 57.0
+      },
+      {
+        "producto": "CACAHUETE MIEL/SAL C/15-BL 1 kg",
+        "cantidad": 1.0,
+        "precio_unit": 5.84,
+        "importe": 5.84
+      },
+      {
+        "producto": "QUESO LONCHEADO MONTEREY JACK C/6-PQ 1 kg",
+        "cantidad": 1.0,
+        "precio_unit": 47.7,
+        "importe": 47.7
+      },
+      {
+        "producto": "SALCHICHA FRANKFURT C/10-PQ 20 u",
+        "cantidad": 1.0,
+        "precio_unit": 41.43,
+        "importe": 41.43
+      }
+    ],
+    "archivo": "Escaneado_20261111-1120 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "932fae953fba74b3795d4161d2133994"
+  },
+  {
+    "proveedor": "Cielo de Boca",
+    "cliente_centro": "Blitz Juan de Borbon",
+    "fecha": "10/11/2026",
+    "numero_albaran": "A26/24728",
+    "base_imponible_total": 240.0,
+    "iva": 9.6,
+    "total_factura": 249.6,
+    "lineas": [
+      {
+        "producto": "OJ-RED BURGUER 80 GR C/18 UDES",
+        "cantidad": 1.0,
+        "precio_unit": 13.0,
+        "importe": 13.0
+      },
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 20.0,
+        "precio_unit": 12.25,
+        "importe": 227.0
+      },
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 2.0,
+        "precio_unit": 0.0,
+        "importe": 0.0
+      }
+    ],
+    "archivo": "Escaneado_20261111-1122 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "cfda1fd7eaa2cf0c558aaa92954cfc14"
+  },
+  {
+    "proveedor": "Macanao",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "10/11/2026",
+    "numero_albaran": "2026/3214",
+    "base_imponible_total": 224.4,
+    "iva": 22.44,
+    "total_factura": 246.84,
+    "lineas": [
+      {
+        "producto": "TEQUENO TRADICIONAL BOLSA 85 UND (CM)",
+        "cantidad": 6.0,
+        "precio_unit": 37.4,
+        "importe": 224.4
+      }
+    ],
+    "archivo": "Escaneado_20261111-1124.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "7f41f7f76646936ae188d198dc80dcdd"
+  },
+  {
+    "proveedor": "Cielo de Boca",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "A26/24180",
+    "base_imponible_total": 354.0,
+    "iva": 14.16,
+    "total_factura": 368.16,
+    "lineas": [
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 30.0,
+        "precio_unit": 12.25,
+        "importe": 354.0
+      },
+      {
+        "producto": "OJ-POTATO ROLL 80 GR C/18 UDES",
+        "cantidad": 3.0,
+        "precio_unit": 0.0,
+        "importe": 0.0
+      }
+    ],
+    "archivo": "Escaneado_20261106-1820.jpg",
+    "carpeta": "Albaranes_Pendientes",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "5dabf6888d99ef2b4ce8c4dcc20f3259"
+  },
+  {
+    "proveedor": "Riscales Alimentación S.L.",
+    "cliente_centro": "BLITZ RONDA SUR",
+    "fecha": "09/11/2026",
+    "numero_albaran": "NE26024559",
+    "base_imponible_total": 98.23,
+    "iva": 9.82,
+    "total_factura": 108.05,
+    "archivo": "Escaneado_20261111-1122.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "8ab9e27d06d7461150e35175c383bf33"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "BLITZ FOOD",
+    "fecha": "30/10/2026",
+    "numero_albaran": "006986",
+    "base_imponible_total": 451.99,
+    "iva": 45.2,
+    "total_factura": 497.19,
+    "archivo": "Escaneado_20261106-1820 (1).jpg",
+    "carpeta": "Albaranes_Pendientes",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "a5e476220fb26d9900361944b7301e26"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": null,
+    "fecha": "09-11-2026",
+    "numero_albaran": "10300",
+    "base_imponible_total": 119.01,
+    "iva": 11.9,
+    "total_factura": 130.91,
+    "archivo": "Escaneado_20261111-1123 (1).jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "7c7e31c784cb6c4d7e2e3087d0b97832"
+  },
+  {
+    "proveedor": "Morales",
+    "cliente_centro": "BLITZ SMASH BURGERS RONDA SUR",
+    "fecha": "09/11/2026",
+    "numero_albaran": "MA-39256",
+    "base_imponible_total": 128.5,
+    "iva": 10.0,
+    "total_factura": 138.5,
+    "archivo": "Escaneado_20261111-1123.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "bc8f0ea75e1ddb659033329d5f7a272a"
+  },
+  {
+    "proveedor": "Andres Marmol",
+    "cliente_centro": "Ronda Sur",
+    "fecha": "06/11/2026",
+    "numero_albaran": "SF 236",
+    "base_imponible_total": 52.0,
+    "iva": 5.2,
+    "total_factura": 57.2,
+    "archivo": "Escaneado_20261111-1120.jpg",
+    "carpeta": "Entrada_Ronda_Sur",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "2bc433a82ec01cc411abca233727ffc7"
+  },
+  {
+    "proveedor": "MAKRO",
+    "cliente_centro": "Desconocido",
+    "fecha": "07/10/2026",
+    "numero_albaran": "9-242663255",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 3,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261007-1421.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "bf2c1f1f49fd4b630e58f4d3803769af"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "07/10/2026",
+    "numero_albaran": "A26/ 14,842",
+    "numero_secundario": "A26/22064",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 340.5,
+    "total_factura": 354.12,
+    "archivo": "Escaneado_ 20261007-1419.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "e6cebfda225a07c9d0387230a08aaa38"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA. S.A.U.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "06/10/26",
+    "numero_albaran": "ALV261006176",
+    "numero_secundario": "PV261006557",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 491.46,
+    "total_factura": 540.61,
+    "archivo": "Escaneado_ 20261007-1420 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "f67aef405cb43fcaf5d4ac082489cdd9"
+  },
+  {
+    "proveedor": "MORALES",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "06/10/2026",
+    "numero_albaran": "MA-34847",
+    "numero_secundario": "PH-2026-3717",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261007-1420.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "1bc3d49ec91b3c502a358b1d48e7f1d8"
+  },
+  {
+    "proveedor": "Pedro Díaz SA",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "06/10/2026",
+    "numero_albaran": "A26/43307",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 191.4,
+    "total_factura": 201.76,
+    "archivo": "Escaneado_ 20261007-1423.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "6e5d97cad1e4ea1943a5e7699861522a"
+  },
+  {
+    "proveedor": "COCA-COLA EUROPACIFIC PARTNERS",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "09.10.2026",
+    "numero_albaran": "4537845651",
+    "numero_secundario": "1179893",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 122.53,
+    "total_factura": 142.69,
+    "archivo": "Escaneado_ 20261009-1316.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "74b69a22395251cb8f59d5b5bb3557aa"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA. S.A.U.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "14/10/2026",
+    "numero_albaran": "ALV261014888",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 327.6,
+    "total_factura": 345.83,
+    "archivo": "Escaneado_ 20261015-1328.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "ae8dab7a7672e706586b8c1f91b1597a"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "13/10/2026",
+    "numero_albaran": "13.820",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 119.25,
+    "total_factura": 131.18,
+    "archivo": "Escaneado_ 20261015-1419.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "172a8eb5a27577213713ddd97f0cdbc7"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "14-10-2026",
+    "numero_albaran": "9402",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 486.08,
+    "total_factura": 531.68,
+    "archivo": "Escaneado_ 20261015-1420.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "9719128ea37e21623200c85b5b8fc3b5"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "16/10/2026",
+    "numero_albaran": "1 006725",
+    "numero_secundario": "1-004316",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 892.48,
+    "total_factura": 981.73,
+    "archivo": "Escaneado_ 20261017-2357.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "d4b7c60a54c32db0bca5d31f86cb235e"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "21/10/2026",
+    "numero_albaran": "9-247479322",
+    "numero_secundario": "0162026294/9-247479322",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261021-1250 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "5cf19bf43cbfb0fb8b2213fdfbaca866"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "06-10-2026",
+    "numero_albaran": "9094",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 150.4,
+    "total_factura": 162.2,
+    "archivo": "Escaneado_ 20261007-1422.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "2024abeee86cc9491a19a774a1590e23"
+  },
+  {
+    "proveedor": "Pedro Díaz SA",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "20/10/2026",
+    "numero_albaran": "A26/45674",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 168.9,
+    "total_factura": 177.01,
+    "archivo": "Escaneado_ 20261021-1251 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "3ef70f5d6aa05002f66c82a34d673d6c"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "20-10-2026",
+    "numero_albaran": "9567",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 221.4,
+    "total_factura": 240.3,
+    "archivo": "Escaneado_ 20261021-1251 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "526371be27c3cb3889ed40f9831e7cfa"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "21/10/2026",
+    "numero_albaran": "A26/ 15,540",
+    "numero_secundario": "A26/23187",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 340.5,
+    "total_factura": 354.12,
+    "archivo": "Escaneado_ 20261021-1250 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "d941fd867ee0c5c36dc3bcbbdd91936a"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA, S.A.U.",
+    "cliente_centro": "Desconocido",
+    "fecha": "20/10/2026",
+    "numero_albaran": "ALV261021667",
+    "numero_secundario": "Ped: PV261028604",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 160.63,
+    "total_factura": 176.69,
+    "archivo": "Escaneado_ 20261021-1250.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "8660b2593a6c64ffda2b41f67ba12ec0"
+  },
+  {
+    "proveedor": "Angel Linares Montalban SA.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "21/10/2026",
+    "numero_albaran": "W151/3939",
+    "numero_secundario": "2026/W151/7143",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 62.09,
+    "total_factura": 68.3,
+    "archivo": "Escaneado_ 20261021-1251.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "bd22529f97df681035a176717e157201"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-247479322",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 443.57,
+    "total_factura": 493.41,
+    "archivo": "Escaneado_ 20261021-1251 (3).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "e1ca846e62dcb4157c32ea04f0486088"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "21/10/2026",
+    "numero_albaran": "1 006795",
+    "numero_secundario": "1-004443",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 333.53,
+    "total_factura": 366.88,
+    "archivo": "Escaneado_ 20261021-1308.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "4a81e818a630a95f64dbb6c3c8ad37ce"
+  },
+  {
+    "proveedor": "MORALES",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "20/10/2026",
+    "numero_albaran": "CA-66628",
+    "numero_secundario": "CA-2025.11650",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 58.13,
+    "total_factura": 64.4,
+    "archivo": "Escaneado_ 20261021-1257.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "9115dee48380b4c26a6d546da7fcff0c"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "20/10/2026",
+    "numero_albaran": "14.241",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 159.0,
+    "total_factura": 174.9,
+    "archivo": "Escaneado_ 20261021-1414.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "965cdd09d36662c05319a45dbd28e210"
+  },
+  {
+    "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+    "cliente_centro": "Food Truck",
+    "fecha": "19/10/2026",
+    "numero_albaran": "2026/3022",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 312.8,
+    "total_factura": 344.08,
+    "archivo": "Escaneado_ 20261021-2036 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Food Truck",
+    "hash_md5": "0164bdbd9c3a6db032b117f5cea59c49"
+  },
+  {
+    "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+    "cliente_centro": "Desconocido",
+    "fecha": "19/10/2026",
+    "numero_albaran": "2026/3021",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 231.2,
+    "total_factura": 254.32,
+    "archivo": "Escaneado_ 20261021-2036.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "44be60da671c4bacb622311901c4e8bf"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "10/11/2026",
+    "numero_albaran": "15.177",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "total_factura": 87.45,
+    "archivo": "Escaneado_ 20261112-1229.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "977bf9fc2e248721471f30df8139b916"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 380.39,
+    "total_factura": 422.31,
+    "archivo": "Escaneado_ 20261112-1352-02.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "eecd8ef0e64d93545a5bb9e83d358275"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "0162026316/9-255722753",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261112-1304-01.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "0cab86a98668478d85b92e6d39e8e629"
+  },
+  {
+    "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+    "cliente_centro": "Desconocido",
+    "fecha": "19/10/2026",
+    "numero_albaran": "2026/3020",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 306.0,
+    "total_factura": 336.6,
+    "archivo": "Escaneado_ 20261021-2036 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "a2a24fd336dc3a657a2911d99391168b"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "0162026316/9-255722753",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261112-1529.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "4e0bb6b417b33d58bdea2f2944d03d93"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "0162026316/9-255722753",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261112-1516-01.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "634a99512d1e928632c26efc1694959c"
+  },
+  {
+    "proveedor": "Pedro Díaz, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "12/11/2026",
+    "numero_albaran": "A26/49568",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 250.26,
+    "total_factura": 266.51,
+    "archivo": "Escaneado_ 20261113-2353 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "1e16602fbd3e8471f3d83dba1dd9b112"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "12-11-2026",
+    "numero_albaran": "10479",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 192.8,
+    "total_factura": 212.08,
+    "archivo": "Escaneado_ 20261113-2353.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "12f1fbea58e03d1d0bf836accef5dab0"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "17-11-2026",
+    "numero_albaran": "10590",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 125.0,
+    "total_factura": 134.26,
+    "archivo": "Escaneado_ 20261118-1103 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "31b671d828867ba1dc56bcb6dd5c2f4b"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "18/11/2026",
+    "numero_albaran": "9-258282093",
+    "numero_secundario": "0162026322/9-258282093",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261118-1146 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "7cb8415e91710647ddf0dace56e66a46"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-258282093",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 344.71,
+    "total_factura": 379.1,
+    "archivo": "Escaneado_ 20261118-1146.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "2aa543791b4152f389748fb5e18fd5e7"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "0162026316/9-255722753",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261112-1458-01.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "e01270c2e806729b488fe1cb2b157256"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "18/11/2026",
+    "numero_albaran": "A26/ 16,997",
+    "numero_secundario": "Alb. A26/25289",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 340.5,
+    "total_factura": 354.12,
+    "archivo": "Escaneado_ 20261118-1316.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "b3923cbcbd5856f74b4ec47dc12cae45"
+  },
+  {
+    "proveedor": "MORALES",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "17/11/2026",
+    "numero_albaran": "MA-40388",
+    "numero_secundario": "PH-2026-4289",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 288.93,
+    "total_factura": 304.71,
+    "archivo": "Escaneado_ 20261118-1317 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "bf76b773ed45fa70adb0133399cb22aa"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "12/11/2026",
+    "numero_albaran": "10479",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 192.8,
+    "total_factura": 212.08,
+    "archivo": "Escaneado_ 20261113-1322.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "9b9ba6a500210cc7e27fd084f2ca8c2e"
+  },
+  {
+    "proveedor": "Pedro Díaz SA",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "17/11/2026",
+    "numero_albaran": "A26/50051",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 62.5,
+    "total_factura": 68.75,
+    "archivo": "Escaneado_ 20261118-1317.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "6f8c49c696160d2c3c9cc55dd1865eb4"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "18/11/2026",
+    "numero_albaran": "1 007413",
+    "numero_secundario": "Alb. 1-005293",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 333.53,
+    "total_factura": 366.88,
+    "archivo": "Escaneado_ 20261118-1421.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "ade714e261f32b7dee23244886a4cb33"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "20/11/2026",
+    "numero_albaran": "1 007476",
+    "numero_secundario": "1-005392",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 793.57,
+    "total_factura": 872.93,
+    "archivo": "Escaneado_ 20261121-0016.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "719488a8169f72b8568dc2894e8dde89"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "25/11/2026",
+    "numero_albaran": "A26/ 17,325",
+    "numero_secundario": "A26/25848",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 227.0,
+    "total_factura": 236.08,
+    "archivo": "Escaneado_ 20261125-1020.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "87db3648dd7a0521560f2d68a5b26d86"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "24-11-2026",
+    "numero_albaran": "10893",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 144.6,
+    "total_factura": 159.06,
+    "archivo": "Escaneado_ 20261125-1036_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "e2e5400cb2f942be6c38aa5910765297"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "25/11/2026",
+    "numero_albaran": "A26/ 17,326",
+    "numero_secundario": "A26/25849",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 354.0,
+    "total_factura": 368.16,
+    "archivo": "Escaneado_ 20261125-1021.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "1e142c11b74e0b3f687bb5df6136911b"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "25/11/2026",
+    "numero_albaran": "A26/ 17,326",
+    "numero_secundario": "Alb. A26/25849",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 354.0,
+    "total_factura": 368.16,
+    "archivo": "Escaneado_ 20261125-1223.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "fc9a16b1a56ed41585d294a6a2805d4f"
+  },
+  {
+    "proveedor": "NICOLÁS Y VALERO",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "25/11/2026",
+    "numero_albaran": "A26/57723",
+    "numero_secundario": "Alb. A26/71.973",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 108.62,
+    "total_factura": 119.48,
+    "archivo": "Escaneado_ 20261125-1258 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "58768022aaf38e12a4267a309ea177b3"
+  },
+  {
+    "proveedor": "Pedro Díaz SA",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "24/11/2026",
+    "numero_albaran": "A26/51149",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 182.6,
+    "total_factura": 195.0,
+    "archivo": "Escaneado_ 20261125-1300_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "651650645c8e0cf962f362cb82980a3f"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA, S.A.U.",
+    "cliente_centro": "Desconocido",
+    "fecha": "24/11/2026",
+    "numero_albaran": "ALV261126583",
+    "numero_secundario": "Ped: PV261136996",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 138.1,
+    "total_factura": 148.68,
+    "archivo": "Escaneado_ 20261125-1203.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "14b8d18f0e4080d0e54c6d3f38222db2"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "25/11/2026",
+    "numero_albaran": "9-259860272",
+    "numero_secundario": "0162026329/9-259860272",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 353.46,
+    "total_factura": 353.46,
+    "archivo": "Escaneado_ 20261125-1307.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "7ccc96eaa536682c23afed00d8efddf0"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "24-11-2026",
+    "numero_albaran": "10893",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 144.6,
+    "total_factura": 159.06,
+    "archivo": "Escaneado_ 20261125-1258_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "899da2e3447443cc971e50ffa1b410ea"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 380.39,
+    "total_factura": 422.31,
+    "archivo": "Escaneado_ 20261112-1530.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "d465d8e1bb23b0acae2c10f4db9b31a4"
+  },
+  {
+    "proveedor": "MORALES SERVICIO INTEGRAL DE ALIMENTACION",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "17/11/2026",
+    "numero_albaran": "MA-40388",
+    "numero_secundario": "PH-2025-4289",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 285.93,
+    "total_factura": 304.71,
+    "archivo": "Escaneado_ 20261125-1402_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "c8db267de2beced5da781424f0b6cd3c"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "17/11/2026",
+    "numero_albaran": "10590",
+    "numero_secundario": "430005427",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 125.0,
+    "total_factura": 134.26,
+    "archivo": "Escaneado_ 20261125-1403 (3).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "ca52d683ab208e7168d0431d0373bbe1"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "18/11/2026",
+    "numero_albaran": "9-258282093",
+    "numero_secundario": "0162026322/9-258282093",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261125-1403_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "d007cfd9d97e435f8c57bbfb92e924ad"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 380.39,
+    "total_factura": 422.31,
+    "archivo": "Escaneado_ 20261125-1406 (1)_1795676588.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "6f171dfea3472a640bd0cd5083508e97"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255722753",
+    "numero_secundario": "0162026316/9-255722753",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 313.19,
+    "total_factura": 329.8,
+    "archivo": "Escaneado_ 20261125-1406 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "8db3bdde572edcd15a5b5cba7d7a73af"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "10/11/2026",
+    "numero_albaran": "15.177",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "total_factura": 87.45,
+    "archivo": "Escaneado_ 20261125-1407.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "d8464267f1c948123c6f679a47bf6365"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Food Truck",
+    "fecha": "27/11/2026",
+    "numero_albaran": "1 007612",
+    "numero_secundario": "1-005607",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 789.54,
+    "total_factura": 868.49,
+    "archivo": "Escaneado_ 20261127-1440 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Food Truck",
+    "hash_md5": "96e3ebb85113707f4de9c1dd36d0aa89"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "27/11/2026",
+    "numero_albaran": "1 007611",
+    "numero_secundario": "1-005608",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 676.26,
+    "total_factura": 743.89,
+    "archivo": "Escaneado_ 20261127-1440.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "a215abeef354758d828f59c62b870ba0"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "24/11/2026",
+    "numero_albaran": "15.825",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "total_factura": 87.45,
+    "archivo": "Escaneado_ 20261125-1408.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "e171fb331bd0b99477d79b78ab891756"
+  },
+  {
+    "proveedor": "Coca-Cola Europacific Partners",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "20/11/2026",
+    "numero_albaran": "4539017000",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 167.33,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_ 20261125-1400.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "44e4b258be952e10a9b9ba0d02cdd504"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "02/12/2026",
+    "numero_albaran": "1 007755",
+    "numero_secundario": "1-005699",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 333.53,
+    "total_factura": 366.88,
+    "archivo": "Escaneado_ 20261202-1257.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "ad0e5eff932e248cc9b84a047f633a05"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "01/10/2026",
+    "numero_albaran": "9-242316033",
+    "numero_secundario": "0162026274/9-242316033",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 0.0,
+    "total_factura": 248.06,
+    "archivo": "Escaneado_20261005-2252.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "a4a4a2d3a78635fa2d9be9a192bba13d"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA, S.A.U.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "05/10/26",
+    "numero_albaran": "ALV261004396",
+    "numero_secundario": "PV261006555",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 491.31,
+    "total_factura": 535.96,
+    "archivo": "Escaneado_20261006-1143.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "6a4f9b5e85b1851b1d56098ee351afe5"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "06/10/26",
+    "numero_albaran": "A26/ 14,800",
+    "numero_secundario": "A26/22026",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 227.0,
+    "total_factura": 236.08,
+    "archivo": "Escaneado_20261006-1432.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "1e7d131fbf1bc6cb13d32239d3d62557"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA, S.A.U.",
+    "cliente_centro": "Desconocido",
+    "fecha": "05/10/2026",
+    "numero_albaran": "ALV261004396",
+    "numero_secundario": "PV261006555",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 491.31,
+    "total_factura": 535.96,
+    "archivo": "Escaneado_20261013-1330.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "6e7099845048b1cfd7619b1c9bb2951a"
+  },
+  {
+    "proveedor": "Makro Distribución Mayorista S.A.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-259860272",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 343.93,
+    "total_factura": 383.07,
+    "archivo": "Escaneado_ 20261125-1307 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "3659d0010cf161a71fdf3d33c9eb5c44"
+  },
+  {
+    "proveedor": "MORALES",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "19/10/2026",
+    "numero_albaran": "A-36399",
+    "numero_secundario": "1131652637",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 81.0,
+    "total_factura": 89.1,
+    "archivo": "Escaneado_20261020-1351.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "ffc6a40d48b0c3b71e86c23e89565f99"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "02/12/2026",
+    "numero_albaran": "1 007755",
+    "numero_secundario": "1-005699",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 333.53,
+    "total_factura": 366.88,
+    "archivo": "Escaneado_ 20261204-1406.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "fb607482958dc302f4cb8e5d8d6fc820"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA, S.A.U.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "19/10/26",
+    "numero_albaran": "ALV261020088",
+    "numero_secundario": "PV261028600",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 193.48,
+    "total_factura": 212.83,
+    "archivo": "Escaneado_20261020-1352.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "f5904bd89e074c7e2ee7eaea62fc5eeb"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "20/10/2026",
+    "numero_albaran": "1 006763",
+    "numero_secundario": "1-004387",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 327.78,
+    "total_factura": 360.56,
+    "archivo": "Escaneado_20261020-1334.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "ecbc2dcf19509564d55c40df6c555413"
+  },
+  {
+    "proveedor": "Pedro Díaz S.A.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "26/10/2026",
+    "numero_albaran": "A26/46558",
+    "numero_secundario": "70818",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 138.6,
+    "total_factura": 146.84,
+    "archivo": "Escaneado_20261029-1207.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "cdbe4667a78078e6331c9c5274dedf54"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "27/10/2026",
+    "numero_albaran": "A26/ 15,822",
+    "numero_secundario": "A26/23674",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 340.5,
+    "total_factura": 354.12,
+    "archivo": "Escaneado_20261029-1208 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "86c4f057b00d7673ef54e213086a122d"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "26/10/2026",
+    "numero_albaran": "9779",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 221.4,
+    "total_factura": 240.3,
+    "archivo": "Escaneado_20261029-1208.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "327496d77def44ab5f26f9b7cb843c3c"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA. S.A.U.",
+    "cliente_centro": "Desconocido",
+    "fecha": "26/10/2026",
+    "numero_albaran": "ALV261027944",
+    "numero_secundario": "PV261040199",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 168.21,
+    "total_factura": 185.03,
+    "archivo": "Escaneado_20261029-1208 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "5b0168422797cd377a5b0433cf3429a4"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "20/10/2026",
+    "numero_albaran": "A26/ 15,498",
+    "numero_secundario": "A26/23100",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 227.0,
+    "total_factura": 236.08,
+    "archivo": "Escaneado_20261020-1353.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "2f5b260c334ab78a238b4e4212a4efa1"
+  },
+  {
+    "proveedor": "MACANAO",
+    "cliente_centro": "Desconocido",
+    "fecha": "19/10/2023",
+    "numero_albaran": "20230120",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 306.0,
+    "total_factura": 336.6,
+    "archivo": "Escaneado_20261029-1209.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "68bc80b1c0de831ccb20298206557f10"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "10/11/2026",
+    "numero_albaran": "15.176",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "total_factura": 87.45,
+    "archivo": "Escaneado_20261112-1702.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "b8cce94e1b2b78c4a7043e638fff0154"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "12/11/2026",
+    "numero_albaran": "9-255607641",
+    "numero_secundario": "0162026316/9-255607641",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_20261112-1704.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "212a6d373843f25acec9eb6442f59486"
+  },
+  {
+    "proveedor": "Pedro Díaz",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "09/11/26",
+    "numero_albaran": "A26/48749",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 187.4,
+    "total_factura": 197.6,
+    "archivo": "Escaneado_20261112-1703.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "0ad0a104b39750528c30bfbb9cc4f4ba"
+  },
+  {
+    "proveedor": "Makro Distribución Mayorista S.A.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-258281643",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 348.96,
+    "total_factura": 387.28,
+    "archivo": "Escaneado_20261119-1402.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "72111e2b90025e0203e8e139639f8dca"
+  },
+  {
+    "proveedor": "Coca Cola Europacific Partners",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "20.11.2026",
+    "numero_albaran": "4539018368",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 167.31,
+    "total_factura": 202.16,
+    "archivo": "Escaneado_20261120-1340 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "e85013c30ac173ad3e29a8afd8a191ef"
+  },
+  {
+    "proveedor": "Coca Cola Europacific Partners",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "20.11.2026",
+    "numero_albaran": "4539018368",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_20261120-1340.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "0a7a023c2e883ac9fb00092d75bb7311"
+  },
+  {
+    "proveedor": "MORALES",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "16/11/2026",
+    "numero_albaran": "MA-40281",
+    "numero_secundario": "PH-2026-4283",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 210.0,
+    "total_factura": 221.64,
+    "archivo": "Escaneado_20261124-1339.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "c236fd20ab88ae3427405edb5ea3d85f"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "19/11/2026",
+    "numero_albaran": "9-258281643",
+    "numero_secundario": "0162026323/9-258281643",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_20261119-1401.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "2904bd05aae5173df02717aeaf7724ab"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "24/11/2026",
+    "numero_albaran": "1 007510",
+    "numero_secundario": "1-005451",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 334.68,
+    "total_factura": 368.15,
+    "archivo": "Escaneado_20261124-1345 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "fa218490a5591140749aece453355567"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Desconocido",
+    "fecha": "05/11/2026",
+    "numero_albaran": "9-253575860",
+    "numero_secundario": "0162026309/9-253575860",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_20261124-1357 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "091fd30b5f503c74c4b43a50e2283534"
+  },
+  {
+    "proveedor": "Distribuciones Premium La Vaca Rosa, S.L.U",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "23/10/2026",
+    "numero_albaran": "1 006858",
+    "numero_secundario": "1-004543",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 782.07,
+    "total_factura": 860.28,
+    "archivo": "Escaneado_20261029-1209 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "ba663969d162e40bea40143e10bb195f"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "03/11/2026",
+    "numero_albaran": "14.831",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 119.25,
+    "total_factura": 131.18,
+    "archivo": "Escaneado_20261124-1359 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "0931c55c90117c26899349311eadf059"
+  },
+  {
+    "proveedor": "COCA-COLA EUROPACIFIC PARTNERS",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "06.11.2026",
+    "numero_albaran": "4538642480",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 114.1,
+    "total_factura": 134.74,
+    "archivo": "Escaneado_20261124-1357.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "14fb40be8894b78392f7040c1e624817"
+  },
+  {
+    "proveedor": "JASA",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "09/11/26",
+    "numero_albaran": "ALV261108787",
+    "numero_secundario": "PV261113359",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 200.97,
+    "total_factura": 218.21,
+    "archivo": "Escaneado_20261124-1359 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "444322c3177953b00580ca94553a077a"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "06/11/2026",
+    "numero_albaran": "1 007222",
+    "numero_secundario": "Alb. 1-004978",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 563.55,
+    "total_factura": 619.9,
+    "archivo": "Escaneado_20261124-1359.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "30b076f206cc4d3915abd70f66071c36"
+  },
+  {
+    "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "10/11/2026",
+    "numero_albaran": "1 007261",
+    "numero_secundario": "1-005057",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 333.53,
+    "total_factura": 366.88,
+    "archivo": "Escaneado_20261124-1400.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "0b3965fdd5c1c4cb1fa949aaa05db048"
+  },
+  {
+    "proveedor": "Riscales Alimentación S.L.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "09/11/2026",
+    "numero_albaran": "NE26024559",
+    "numero_secundario": "PV506831",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 98.23,
+    "total_factura": 108.05,
+    "archivo": "Escaneado_20261124-1401.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "ecdde565c3fbc006ce6cbaadfc93a675"
+  },
+  {
+    "proveedor": "Morales Servicio Integral de Alimentación",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "09/11/2026",
+    "numero_albaran": "MA-39256",
+    "numero_secundario": "PH-2026-4186",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 128.5,
+    "total_factura": 138.5,
+    "archivo": "Escaneado_20261124-1401 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "4298ec77d4fd4aaced14b13f1e2da8e3"
+  },
+  {
+    "proveedor": "MORALES SERVICIO INTEGRAL DE ALIMENTACION",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "19/10/2026",
+    "numero_albaran": "A-36399",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 81.0,
+    "total_factura": 89.1,
+    "archivo": "Escaneado_20261029-1207 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "8b91107d433ff0239529318b32e0cbe5"
+  },
+  {
+    "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+    "cliente_centro": "Desconocido",
+    "fecha": "10/11/2026",
+    "numero_albaran": "2026/3214",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 224.4,
+    "total_factura": 246.84,
+    "archivo": "Escaneado_20261124-1402 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "1b390c386f2566168f588e382698ae0b"
+  },
+  {
+    "proveedor": "CIELO DE BOCA, S.L.",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "24/11/2026",
+    "numero_albaran": "A26/ 17,283",
+    "numero_secundario": "A26/25830",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 227.0,
+    "total_factura": 236.08,
+    "archivo": "Escaneado_20261124-1403 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "05752220622af903abfb742f50f86efe"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "23/11/2026",
+    "numero_albaran": "10829",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 162.25,
+    "total_factura": 175.24,
+    "archivo": "Escaneado_20261124-1403 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "c3c31c3d6fbab3885ed86f20f6f90ec4"
+  },
+  {
+    "proveedor": "LUCAS CABALLERO SL",
+    "cliente_centro": "Desconocido",
+    "fecha": "09/11/2026",
+    "numero_albaran": "10300",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 119.01,
+    "total_factura": 130.91,
+    "archivo": "Escaneado_20261124-1402.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "ff291fe26f26109eb262785a1c0ac068"
+  },
+  {
+    "proveedor": "JOAQUIN AYORA. S.A.U.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "26/11/2026",
+    "numero_albaran": "ALV261129714",
+    "numero_secundario": "PV261143136",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 125.32,
+    "total_factura": 137.85,
+    "archivo": "Escaneado_20261127-1116.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "de5e7809f1e7e6355c378ff0fc14421d"
+  },
+  {
+    "proveedor": "ACEITES MANZANO, S.A.",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "24/11/2026",
+    "numero_albaran": "15.824",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "total_factura": 87.45,
+    "archivo": "Escaneado_20261127-1249.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "3a451f89ebfc4df591fe39966836ecd2"
+  },
+  {
+    "proveedor": "Distribuciones Premium La Vaca Rosa, S.L.U",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "27/11/2026",
+    "numero_albaran": "1 007610",
+    "numero_secundario": "1-005606",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 788.97,
+    "total_factura": 867.87,
+    "archivo": "Escaneado_20261127-1511.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "d8ab2fea8db6a5c0c777ca6853d9ca48"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "26/11/2026",
+    "numero_albaran": "9-259859820",
+    "numero_secundario": "0162026330",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 0.0,
+    "total_factura": 0.0,
+    "archivo": "Escaneado_20261126-1238.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": "b084d33ac66a19c9e5a578fa38302aa6"
+  },
+  {
+    "proveedor": "Makro Distribución Mayorista S.A.U",
+    "cliente_centro": "Desconocido",
+    "fecha": "",
+    "numero_albaran": "9-259859820",
+    "numero_secundario": "",
+    "pagina_actual": 2,
+    "total_paginas": 2,
+    "base_imponible_total": 395.7,
+    "total_factura": 442.93,
+    "archivo": "Escaneado_20261126-1238 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Desconocido",
+    "hash_md5": "873bbdbad711441826b516e353e433a9"
+  }
+]

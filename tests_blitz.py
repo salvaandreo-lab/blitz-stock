@@ -5,6 +5,7 @@ sin modificar ningún CSV ni ejecutar la interfaz de Streamlit.
 """
 import ast
 import csv
+import datetime
 import difflib
 import hashlib
 import json
@@ -12,6 +13,7 @@ import os
 import py_compile
 import re
 import unicodedata
+from datetime import timedelta
 from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +34,8 @@ def _cargar_funciones_panel():
         "calcular_hash_archivo",
         "_extraer_variantes_numero_albaran",
         "_numeros_albaran_equivalentes",
+        "_proveedores_equivalentes",
+        "registrar_en_auditoria_albaran",
         "verificar_albaran_duplicado",
         "procesar_articulos_albaran_ia",
         "cargar_equivalencias",
@@ -42,6 +46,8 @@ def _cargar_funciones_panel():
     ns = {
         "os": os,
         "csv": csv,
+        "datetime": datetime,
+        "timedelta": timedelta,
         "json": json,
         "re": re,
         "unicodedata": unicodedata,
@@ -236,6 +242,55 @@ def test_05_detector_duplicados_5_niveles(ns):
     finally:
         if os.path.exists(tmp_csv.name):
             os.remove(tmp_csv.name)
+
+    # Caso crítico 1 007611 (La Vaca Rosa, escaneado el 27/11 y re-escaneado en otro centro con distinta foto)
+    es_dup_7611, _, tipo_7611 = verificar(
+        ruta_origen="",
+        proveedor="La Vaca Rosa",
+        num_albaran="1 007611",
+        centro="Blitz Ronda Sur",
+        total_bi=676.26,
+        fecha_doc="27/11/2026",
+        pagina_actual=1,
+        total_paginas=1,
+        numeros_extra=["1-005608"],
+    )
+    assert es_dup_7611 is True and tipo_7611 == "NUMERO_ALBARAN_AUDITORIA", (
+        f"REGRESIÓN CRÍTICA: La Vaca Rosa 1 007611 no fue bloqueado entre centros ({es_dup_7611}, {tipo_7611})"
+    )
+
+    # Coincidencia por nº secundario únicamente (ej. solo leyendo Alb. 1-005608)
+    es_dup_sec, _, _ = verificar(
+        ruta_origen="",
+        proveedor="La Vaca Rosa",
+        num_albaran="1-005608",
+        centro="Blitz Ronda Sur",
+        total_bi=676.26,
+        fecha_doc="27/11/2026",
+        pagina_actual=1,
+        total_paginas=1,
+    )
+    assert es_dup_sec is True, "REGRESIÓN: no detectó duplicado por nº de albarán secundario (1-005608)."
+
+    # Códigos de cliente Makro (16/785321) y CIF (B75760785) nunca deben disparar falsos duplicados
+    es_fp_cod, _, _ = verificar(
+        ruta_origen="",
+        proveedor="Makro",
+        num_albaran="9-999111222",
+        centro="Blitz Juan de Borbón",
+        total_bi=123.45,
+        fecha_doc="09/12/2026",
+        pagina_actual=1,
+        total_paginas=1,
+        numeros_extra=["16/785321", "B75760785"],
+    )
+    assert es_fp_cod is False, "REGRESIÓN: código de cliente Makro / CIF disparó falso positivo de duplicado."
+
+    # Confirmación explícita obligatoria antes de poder forzar un duplicado detectado
+    with open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8") as fp_chk:
+        src_p = fp_chk.read()
+    assert "chk_force_dup_" in src_p and "disabled=not confirmar_forzar" in src_p
+    assert "registrar_en_auditoria_albaran(" in src_p
 
 
 def test_06_diccionario_y_palabras_clave(ns):

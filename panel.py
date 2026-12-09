@@ -58,9 +58,13 @@ MAPA_PROVEEDORES_CANONICOS = {
     "angel linares": "Ángel Linares",
     "la vaca rosa": "La Vaca Rosa",
     "vaca rosa": "La Vaca Rosa",
+    "paco rosa": "La Vaca Rosa",
     "aceites manzano": "Aceites Manzano",
     "manzano": "Aceites Manzano",
     "cielo de boca": "Cielo de Boca",
+    "nicolas valero": "Nicolás y Valero",
+    "nicolas y valero": "Nicolás y Valero",
+    "riscales": "Riscales",
     "coca cola": "Coca-Cola",
     "coca-cola": "Coca-Cola",
     "cocacola": "Coca-Cola",
@@ -323,6 +327,8 @@ def _extraer_variantes_numero_albaran(num_str):
     if not s:
         return set(), ""
     compact = re.sub(r'[^a-z0-9]', '', s)
+    if compact in ("16785321", "16750420", "785321", "750420", "b75760785", "esb75760785"):
+        return set(), ""
     variantes = set()
     if len(compact) >= 4:
         variantes.add(compact)
@@ -350,13 +356,78 @@ def _numeros_albaran_equivalentes(num_a, num_b):
     b_raw = str(num_b or "").strip().lower()
     if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
         return False
-    if a_raw == b_raw:
-        return True
     vars_a, comp_a = _extraer_variantes_numero_albaran(a_raw)
     vars_b, comp_b = _extraer_variantes_numero_albaran(b_raw)
+    if not comp_a or not comp_b:
+        return False
+    if a_raw == b_raw:
+        return True
     if comp_a and comp_b and len(comp_a) >= 4 and comp_a == comp_b:
         return True
     return bool(vars_a & vars_b)
+
+
+def _proveedores_equivalentes(prov_a, prov_b):
+    """Compara dos nombres de proveedor normalizando razones sociales y alias históricos."""
+    a_can = normalizar_texto(normalizar_proveedor(prov_a))
+    b_can = normalizar_texto(normalizar_proveedor(prov_b))
+    if a_can and b_can and (a_can == b_can or (len(a_can) >= 4 and a_can in b_can) or (len(b_can) >= 4 and b_can in a_can)):
+        return True
+    a_raw = normalizar_texto(prov_a)
+    b_raw = normalizar_texto(prov_b)
+    return bool(a_raw and b_raw and (a_raw in b_raw or b_raw in a_raw))
+
+
+def registrar_en_auditoria_albaran(ruta_origen, proveedor, num_albaran, centro, total_bi, fecha_doc="", pagina_actual=1, total_paginas=1, archivo_guardado="", numeros_extra=None):
+    """Mantiene actualizado auditoria_completa_albaranes.json tras archivar un albarán (escudo anti-duplicados permanente)."""
+    audit_file = os.path.join(BASE_DIR, "auditoria_completa_albaranes.json")
+    try:
+        if os.path.isfile(audit_file):
+            with open(audit_file, "r", encoding="utf-8") as af:
+                audit_data = json.load(af)
+                if not isinstance(audit_data, list):
+                    audit_data = []
+        else:
+            audit_data = []
+    except Exception:
+        audit_data = []
+
+    arch_nom = str(archivo_guardado or (os.path.basename(ruta_origen) if ruta_origen else "")).strip()
+    sec_str = ", ".join(str(x).strip() for x in (numeros_extra or []) if str(x or "").strip())
+    hash_val = calcular_hash_archivo(ruta_origen) if ruta_origen and os.path.isfile(ruta_origen) else ""
+    try:
+        bi_val = round(float(total_bi or 0.0), 2)
+    except Exception:
+        bi_val = 0.0
+
+    nuevo_reg = {
+        "proveedor": normalizar_proveedor(proveedor) if proveedor else str(proveedor or "").strip(),
+        "cliente_centro": str(centro or "Desconocido").strip(),
+        "fecha": str(fecha_doc or "").strip(),
+        "numero_albaran": str(num_albaran or "").strip(),
+        "numero_secundario": sec_str,
+        "pagina_actual": int(pagina_actual or 1),
+        "total_paginas": int(total_paginas or 1),
+        "base_imponible_total": bi_val,
+        "archivo": arch_nom,
+        "carpeta": "Albaranes_Procesados",
+        "centro_carpeta": str(centro or "Desconocido").strip(),
+        "hash_md5": hash_val,
+    }
+
+    reemplazado = False
+    if arch_nom:
+        for idx_a, item_a in enumerate(audit_data):
+            if str(item_a.get("archivo", "")).strip() == arch_nom:
+                audit_data[idx_a] = nuevo_reg
+                reemplazado = True
+                break
+    if not reemplazado:
+        audit_data.append(nuevo_reg)
+
+    with open(audit_file, "w", encoding="utf-8") as af:
+        json.dump(audit_data, af, indent=2, ensure_ascii=False)
+    return True
 
 
 def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, total_bi, fecha_doc="", pagina_actual=1, total_paginas=1, articulos=None, numeros_extra=None):
@@ -370,7 +441,8 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
     Reconoce páginas 1/2 y 2/2 (especial Makro y Coca-Cola) para no bloquear la 2ª página como falso duplicado.
     Retorna: (es_duplicado: bool, motivo: str, tipo_alerta: str)
     """
-    # 1. Comprobar huella digital de la imagen (Hash MD5)
+    # 1. Comprobar huella digital de la imagen (Hash MD5 en archivos locales o en auditoría histórica)
+    hash_actual = ""
     if ruta_origen and os.path.isfile(ruta_origen):
         hash_actual = calcular_hash_archivo(ruta_origen)
         if hash_actual:
@@ -387,7 +459,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                             except Exception:
                                 pass
 
-    prov_norm = normalizar_texto(proveedor)
+    prov_norm = normalizar_texto(normalizar_proveedor(proveedor)) if proveedor else ""
     num_norm = str(num_albaran).strip().lower()
     nums_candidatos = []
     for _nc in ([num_albaran] + list(numeros_extra or [])):
@@ -414,8 +486,8 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     r_bi = str(row.get('Base_Imponible', '0')).strip()
                     r_centro = str(row.get('Centro', '')).strip()
 
-                    # Coincidencia de Nº de Albarán/Factura y Proveedor (tolerando serie '1 ', '-', '/', ceros)
-                    if nums_candidatos and (prov_norm in r_prov or r_prov in prov_norm):
+                    # Coincidencia de Nº de Albarán/Factura y Proveedor (tolerando serie '1 ', '-', '/', ceros y alias)
+                    if nums_candidatos and _proveedores_equivalentes(proveedor, row.get('Proveedor', '')):
                         coincide_num = False
                         for _nc in nums_candidatos:
                             _nc_low = _nc.lower()
@@ -451,7 +523,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     try:
                         bi_float = float(r_bi)
                         if abs(bi_float - total_bi) < 0.05 and total_bi > 5.0:
-                            if (prov_norm in r_prov or r_prov in prov_norm) and (centro_norm in normalizar_texto(r_centro) or normalizar_texto(r_centro) in centro_norm):
+                            if _proveedores_equivalentes(proveedor, row.get('Proveedor', '')) and (centro_norm in normalizar_texto(r_centro) or normalizar_texto(r_centro) in centro_norm):
                                 if total_paginas > 1 and pagina_actual > 1:
                                     pass
                                 elif num_norm and len(num_norm) >= 2:
@@ -491,24 +563,57 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     if nom_a:
                         prods_albaran.add(nom_a)
 
+            fechas_cercanas = set(fechas_candidatas)
+            dt_doc = None
+            try:
+                if "/" in str(fecha_doc):
+                    dt_doc = datetime.datetime.strptime(str(fecha_doc).strip(), "%d/%m/%Y").date()
+                elif "-" in str(fecha_doc):
+                    dt_doc = datetime.datetime.strptime(str(fecha_doc).strip(), "%Y-%m-%d").date()
+            except Exception:
+                dt_doc = None
+            if dt_doc is not None:
+                for delta_d in (-2, -1, 0, 1, 2):
+                    d_alt = dt_doc + timedelta(days=delta_d)
+                    fechas_cercanas.add(d_alt.strftime("%Y-%m-%d"))
+                    fechas_cercanas.add(d_alt.strftime("%d/%m/%Y"))
+
+            prods_albaran = set()
+            if articulos:
+                for art in articulos:
+                    nom_a = normalizar_texto(art.get("nombre", ""))
+                    if nom_a:
+                        prods_albaran.add(nom_a)
+
             with open(ARCHIVO_HISTORICO_PRECIOS, mode='r', encoding='utf-8-sig') as f:
                 reader_hp = csv.DictReader(f)
                 prods_coincidentes = set()
+                coincidencia_cercana = None
                 for row_hp in reader_hp:
-                    hp_prov = normalizar_texto(row_hp.get('Proveedor', ''))
-                    hp_centro = normalizar_texto(row_hp.get('Centro', ''))
+                    hp_centro_raw = str(row_hp.get('Centro', '')).strip()
+                    hp_centro = normalizar_texto(hp_centro_raw)
                     hp_fecha = str(row_hp.get('Fecha', '')).strip()
+                    mismo_prov = _proveedores_equivalentes(proveedor, row_hp.get('Proveedor', ''))
+                    if not mismo_prov:
+                        continue
+                    hp_sinonimo = normalizar_texto(row_hp.get('Sinonimo', ''))
+                    hp_maestro = normalizar_texto(row_hp.get('Producto_Maestro', ''))
+                    coincide_prod = False
+                    if prods_albaran:
+                        for p_alb in prods_albaran:
+                            if p_alb in hp_sinonimo or hp_sinonimo in p_alb or p_alb in hp_maestro or hp_maestro in p_alb:
+                                coincide_prod = True
+                                break
+                    else:
+                        coincide_prod = True
+                    if not coincide_prod:
+                        continue
 
-                    if (prov_norm in hp_prov or hp_prov in prov_norm) and (centro_norm in hp_centro or hp_centro in centro_norm):
-                        if hp_fecha in fechas_candidatas:
-                            hp_sinonimo = normalizar_texto(row_hp.get('Sinonimo', ''))
-                            hp_maestro = normalizar_texto(row_hp.get('Producto_Maestro', ''))
-                            if prods_albaran:
-                                for p_alb in prods_albaran:
-                                    if p_alb in hp_sinonimo or hp_sinonimo in p_alb or p_alb in hp_maestro or hp_maestro in p_alb:
-                                        prods_coincidentes.add(row_hp.get('Producto_Maestro', ''))
-                            else:
-                                prods_coincidentes.add(row_hp.get('Producto_Maestro', ''))
+                    mismo_centro = bool(centro_norm in hp_centro or hp_centro in centro_norm)
+                    if mismo_centro and hp_fecha in fechas_candidatas:
+                        prods_coincidentes.add(row_hp.get('Producto_Maestro', ''))
+                    elif hp_fecha in fechas_cercanas and coincidencia_cercana is None:
+                        coincidencia_cercana = (hp_centro_raw or centro, hp_fecha, row_hp.get('Producto_Maestro', ''))
 
                 if len(prods_coincidentes) >= 2 or (len(prods_albaran) == 1 and len(prods_coincidentes) >= 1):
                     if not (total_paginas > 1 and pagina_actual > 1):
@@ -524,22 +629,47 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                                 )
                         else:
                             return True, f"En **{centro}** ya figuran artículos archivados de **{proveedor}** con fecha **{fecha_doc}** ({len(prods_coincidentes)} productos ya en histórico: {ejemplos}). Este albarán ya fue procesado con anterioridad.", "HISTORICO_PRECIOS"
+                elif coincidencia_cercana and aviso_posible is None and not (total_paginas > 1 and pagina_actual > 1):
+                    c_cerc, f_cerc, p_cerc = coincidencia_cercana
+                    aviso_posible = (
+                        False,
+                        f"Ojo: existe un registro cercano de **{proveedor}** en **{c_cerc}** con fecha **{f_cerc}** ({p_cerc}). Verifica que este documento no corresponda a otro centro o ya haya sido contabilizado.",
+                        "POSIBLE_DUPLICADO_AVISO"
+                    )
         except Exception as e_hp:
             print(f"Error verificando duplicados en histórico de precios: {e_hp}")
 
-    # 5. Comprobar contra auditoria_completa_albaranes.json si existe
+    # 5. Comprobar contra auditoria_completa_albaranes.json (incluyendo hash_md5, nº principal y nº secundario entre todos los centros)
     audit_file = os.path.join(BASE_DIR, "auditoria_completa_albaranes.json")
-    if os.path.isfile(audit_file) and nums_candidatos:
+    if os.path.isfile(audit_file) and (nums_candidatos or hash_actual):
         try:
             with open(audit_file, mode='r', encoding='utf-8') as af:
                 audit_data = json.load(af)
                 for item in audit_data:
-                    it_num = str(item.get("numero_albaran", "")).strip()
-                    it_prov = normalizar_texto(item.get("proveedor", ""))
-                    if (prov_norm in it_prov or it_prov in prov_norm) and any(_numeros_albaran_equivalentes(_nc, it_num) for _nc in nums_candidatos):
+                    it_hash = str(item.get("hash_md5", "")).strip()
+                    if hash_actual and it_hash and hash_actual == it_hash:
+                        return True, f"Esta imagen es exactamente idéntica a '{item.get('archivo', '')}' (registrado en auditoría el {item.get('fecha', '')}).", "HUELLA_IMAGEN"
+                    it_nums = []
+                    for k_num in ("numero_albaran", "numero_secundario"):
+                        val_n = str(item.get(k_num, "")).strip()
+                        if val_n:
+                            for sub_n in re.split(r'[,;]+', val_n):
+                                sub_s = sub_n.strip()
+                                if sub_s and len(sub_s) >= 2:
+                                    it_nums.append(sub_s)
+                    if not (nums_candidatos and it_nums):
+                        continue
+                    same_prov = _proveedores_equivalentes(proveedor, item.get("proveedor", ""))
+                    if same_prov and any(_numeros_albaran_equivalentes(_nc, _in) for _nc in nums_candidatos for _in in it_nums):
+                        it_pag = int(item.get("pagina_actual", 1) or 1)
+                        it_tot = int(item.get("total_paginas", 1) or 1)
+                        if total_paginas > 1 and pagina_actual > 1 and it_pag == 1 and it_tot > 1:
+                            continue
                         it_f = item.get("fecha", "")
                         it_arch = item.get("archivo", "")
-                        return True, f"Este documento (Nº **{num_albaran}** de **{item.get('proveedor')}**) ya fue registrado anteriormente (foto escaneada: '{it_arch}', fecha: {it_f}).", "NUMERO_ALBARAN_AUDITORIA"
+                        it_c = item.get("cliente_centro") or item.get("centro_carpeta") or ""
+                        it_ref_show = item.get("numero_albaran") or it_nums[0]
+                        return True, f"Este documento (Nº **{num_albaran or it_ref_show}** de **{item.get('proveedor')}**) ya fue registrado anteriormente (archivo: '{it_arch}', fecha: {it_f}, centro: {it_c}).", "NUMERO_ALBARAN_AUDITORIA"
         except Exception:
             pass
 
@@ -2661,7 +2791,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                 # 🛡️ COMPROBACIÓN INTELIGENTE DE DUPLICADOS (5 NIVELES CON DATOS FRESCOS)
                 try:
                     from sync_repo import descargar_csvs_maestros
-                    descargar_csvs_maestros(["Registro_Albaranes_Compras.csv", "Historico_Precios.csv"], ttl_segundos=10)
+                    descargar_csvs_maestros(["Registro_Albaranes_Compras.csv", "Historico_Precios.csv", "auditoria_completa_albaranes.json"], ttl_segundos=10)
                 except Exception:
                     pass
                 es_dup, motivo_dup, tipo_dup = verificar_albaran_duplicado(
@@ -3100,16 +3230,21 @@ if seccion_activa == "📡 Radar de Albaranes":
                 accion_archivar = False
                 
                 if es_dup:
+                    confirmar_forzar = st.checkbox(
+                        "🔐 Confirmo bajo mi responsabilidad que he comprobado el Nº de factura/albarán y NO es un duplicado",
+                        value=False,
+                        key=f"chk_force_dup_{archivo_actual}"
+                    )
                     col_b1, col_b2 = st.columns([1, 1])
                     with col_b1:
-                        if st.button("🗑️ Descartar Albarán (Es un duplicado)", type="secondary", key=f"btn_desc_bot_{archivo_actual}", use_container_width=True):
+                        if st.button("🗑️ Descartar Albarán (Es un duplicado)", type="primary", key=f"btn_desc_bot_{archivo_actual}", use_container_width=True):
                             rutas_extra_desc = [st.session_state.get("archivo_segunda_pagina", "")] + list(st.session_state.get("archivos_paginas_extra", []))
                             _descartar_archivos_albaran(ruta_origen, rutas_extra_desc)
                             st.warning(f"🗑️ Albarán duplicado descartado y movido a descartes ({archivo_actual}). No se sumó stock ni compras.")
                             time.sleep(0.7)
                             st.rerun()
                     with col_b2:
-                        accion_archivar = st.button("⚠️ Forzar Archivo (No es duplicado)", type="primary", key=f"btn_forzar_{archivo_actual}", use_container_width=True)
+                        accion_archivar = st.button("⚠️ Forzar Archivo (No es duplicado)", type="secondary", disabled=not confirmar_forzar, key=f"btn_forzar_{archivo_actual}", use_container_width=True)
                 else:
                     accion_archivar = st.button("✅ Archivar Albarán", type="primary", key=f"btn_arch_normal_{archivo_actual}", use_container_width=True)
 
@@ -3119,7 +3254,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     # Refrescar CSVs vivos desde GitHub justo antes de modificarlos (evita que Cloud pise cambios recientes)
                     try:
                         from sync_repo import descargar_csvs_maestros
-                        descargar_csvs_maestros(["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"], force=True)
+                        descargar_csvs_maestros(["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv", "auditoria_completa_albaranes.json"], force=True)
                     except Exception:
                         pass
                     articulos_sumar = {}
@@ -3272,10 +3407,27 @@ if seccion_activa == "📡 Radar de Albaranes":
                         print(f"Error registrando compra en consumos: {e_cons}")
                         st.session_state["error_consumos_persistente"] = f"⚠️ El stock se actualizó, pero falló el registro en Registro_Albaranes_Compras.csv: {e_cons}"
 
-                    # Capturar en RAM todos los CSVs modificados ANTES de llamar a GitHub (inmune a resets de Cloud)
+                    # Registrar también en auditoria_completa_albaranes.json (blindaje anti-duplicados entre centros y tras purga de imágenes)
+                    try:
+                        registrar_en_auditoria_albaran(
+                            ruta_origen=ruta_origen,
+                            proveedor=st.session_state.proveedor_ia,
+                            num_albaran=num_alb,
+                            centro=st.session_state.centro_destino,
+                            total_bi=total_bi_albaran,
+                            fecha_doc=fecha_registro,
+                            pagina_actual=st.session_state.get("pagina_actual_ia", 1),
+                            total_paginas=st.session_state.get("total_paginas_ia", 1),
+                            archivo_guardado=archivo_guardado,
+                            numeros_extra=[st.session_state.get("num_secundario_ia", "")],
+                        )
+                    except Exception as e_aud:
+                        print(f"Error actualizando auditoria_completa_albaranes.json: {e_aud}")
+
+                    # Capturar en RAM todos los archivos modificados ANTES de llamar a GitHub (inmune a resets de Cloud)
                     archivos_csv_arch = ["Stock_Actual.csv", "Historico_Precios.csv", "Registro_Albaranes_Compras.csv", "Equivalencias.csv"]
                     blobs_arch = {}
-                    for _nom_csv in archivos_csv_arch:
+                    for _nom_csv in archivos_csv_arch + ["auditoria_completa_albaranes.json"]:
                         _p_csv = os.path.join(BASE_DIR, _nom_csv)
                         if os.path.isfile(_p_csv):
                             with open(_p_csv, "rb") as _fr:
