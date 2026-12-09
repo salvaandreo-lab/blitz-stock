@@ -2482,7 +2482,16 @@ if seccion_activa == "📡 Radar de Albaranes":
                         else:
                             st.error("Por favor, introduce una clave API válida de Google.")
 
-            if st.button("🧠 Procesar con Inteligencia Artificial", type="primary") or st.session_state.pop("auto_procesar_multi", False):
+            col_proc, col_desc_top = st.columns([2, 1])
+            _pulsar_ia = col_proc.button("🧠 Procesar con Inteligencia Artificial", type="primary", use_container_width=True)
+            if col_desc_top.button("🗑️ Descartar foto", type="secondary", key=f"btn_desc_top_{archivo_actual}", use_container_width=True, help="Mueve la imagen a Albaranes_Descartados sin procesarla ni sumar stock."):
+                rutas_extra_desc = [st.session_state.get("archivo_segunda_pagina", "")] + list(st.session_state.get("archivos_paginas_extra", []))
+                _descartar_archivos_albaran(ruta_origen, rutas_extra_desc)
+                st.warning(f"🗑️ Archivo descartado ({archivo_actual}).")
+                time.sleep(0.6)
+                st.rerun()
+
+            if _pulsar_ia or st.session_state.pop("auto_procesar_multi", False):
                 st.session_state.centro_destino = centro_seleccionado
                 with st.spinner('Analizando documento con Visión Artificial...'):
                     try:
