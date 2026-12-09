@@ -47,6 +47,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener `"cocacola": "Coca-Cola"` en `MAPA_PROVEEDORES_CANONICOS` y la Regla 16 de `prompt_estricto` + extracción neta en `procesar_articulos_albaran_ia()` usando `SUBUNIDADES/NETO` (`importe_neto_linea / cantidad`, jamás el precio bruto superior).
    - Mantener `_fmt_precio_unit()` y la precisión de 3 decimales en artículos `< 5 €` con milésimas reales (`0.348`, `0.433`, `1.345`).
 
+11. **Lucas Caballero SL (`CAJAS` vs `UNIDADES`/`KGRS` y factor 1.0 en `UNIDADES`):**
+   - Mantener la Regla 17 de `prompt_estricto` (extraer `KGRS` si > 0, o si no `UNIDADES` + `NETO`, nunca `CAJAS` con precio unitario de `UNIDADES`).
+   - En `Equivalencias.csv`, las filas de `UNIDADES`/`BOTE` de artículos unitarios como `Salsa ranch dressing 1L. Bangor` deben tener `Factor_Multiplicador = 1.0` (ej. `12` botes × `3.88 €` = `46.56 €`), reservando `Factor = 6.0` únicamente para la variante `CAJA`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

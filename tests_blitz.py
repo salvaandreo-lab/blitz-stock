@@ -597,6 +597,13 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     assert abs(res_coca[0]["cantidad"] * res_coca[0]["precio_final"] - 66.81) <= 0.02, res_coca[0]
     assert res_coca[0].get("precio_neto_subunidad") == 0.348, res_coca[0]
 
+    # 11. Lucas Caballero: Salsa ranch dressing 1L. Bangor en UNIDADES factor 1.0 (sin multiplicar 12x6=72) y Regla 17
+    assert "REGLA ESPECIAL LUCAS CABALLERO SL" in src
+    dic_eq, idx_norm = ns["cargar_equivalencias"]()
+    eq_ranch, ok_ranch = ns["buscar_equivalencia"](dic_eq, idx_norm, "Lucas Caballero", "Salsa ranch dressing 1L. Bangor", "UNIDADES", 3.88)
+    assert ok_ranch and eq_ranch["factor"] == 1.0, f"Factor incorrecto para UNIDADES de Salsa Ranchera: {eq_ranch}"
+    assert abs(eq_ranch["precio_actual"] - 3.88) <= 0.01, f"Precio esperado 3.88, obtenido {eq_ranch}"
+
 
 def test_15_vigilante_no_bloqueante_y_reconciliacion():
     # 1. Ningún módulo debe llamar a win11toast.toast() de forma síncrona en hilos principales
