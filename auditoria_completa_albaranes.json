@@ -3006,5 +3006,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Desconocido",
     "hash_md5": "873bbdbad711441826b516e353e433a9"
+  },
+  {
+    "proveedor": "Lucas Caballero",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "08/12/2026",
+    "numero_albaran": "11398",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 404.59,
+    "archivo": "Escaneado_20261209-1208.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
