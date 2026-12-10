@@ -3090,5 +3090,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Pedro Díaz",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "09/12/2026",
+    "numero_albaran": "A25/53384",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 142.6,
+    "archivo": "Escaneado_ 20261210-1206.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
