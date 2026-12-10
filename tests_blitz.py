@@ -868,6 +868,14 @@ def test_16_modulo_facturas_y_cruce(src):
     assert "Entrada_Facturas/" in js_src and "Utilities.unzip" in js_src
     assert "ghp_" not in js_src and "github_pat_" not in js_src, "Token GitHub hardcodeado en JS"
 
+    # 7. Opción B: Conector IMAP directo en modo solo lectura para encargado@blitzfood.es
+    assert hasattr(mf, "sincronizar_entrada_facturas_imap") and hasattr(mf, "_leer_config_imap_facturas")
+    assert 'select("INBOX", readonly=True)' in mf_src and "BODY.PEEK" in mf_src
+    assert mf._limpiar_nombre_archivo_imap("Factura Nº 10/26.pdf") == "Factura_N_10_26.pdf"
+    assert mf._es_adjunto_factura_valido("lucas.pdf", 4096) is True
+    assert mf._es_adjunto_factura_valido("firma.png", 2048) is False
+    assert mf._es_adjunto_factura_valido("__MACOSX/._lucas.pdf", 50000) is False
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

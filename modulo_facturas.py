@@ -7,8 +7,15 @@ Blitz Burger / Blitz Food S.L.
 import os
 import re
 import csv
+import io
 import time
 import json
+import ssl
+import imaplib
+import zipfile
+import email
+from email.header import decode_header
+from email.utils import parsedate_to_datetime
 import datetime
 import unicodedata
 try:
@@ -760,9 +767,279 @@ def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
         return {"ok": False, "error": str(e_sync), "descargados": descargados, "eliminados_local": eliminados_local}
 
 
+def _leer_config_imap_facturas():
+    """Lee credenciales IMAP desde st.secrets, entorno o .streamlit/secrets.toml (nunca en código)."""
+    claves = (
+        "FACTURAS_IMAP_HOST",
+        "FACTURAS_IMAP_PORT",
+        "FACTURAS_IMAP_USER",
+        "FACTURAS_IMAP_PASSWORD",
+        "FACTURAS_IMAP_FROM",
+    )
+    valores = {}
+    if st is not None:
+        try:
+            for k in claves:
+                if k in st.secrets:
+                    valores[k] = st.secrets[k]
+        except Exception:
+            pass
+    for k in claves:
+        if k not in valores and os.environ.get(k):
+            valores[k] = os.environ.get(k)
+    toml_path = os.path.join(BASE_DIR, ".streamlit", "secrets.toml")
+    if len(valores) < len(claves) and os.path.isfile(toml_path):
+        try:
+            import tomllib
+            with open(toml_path, "rb") as f_t:
+                data_t = tomllib.load(f_t)
+            for k in claves:
+                if k not in valores and k in data_t:
+                    valores[k] = data_t[k]
+        except Exception:
+            pass
+
+    host = str(valores.get("FACTURAS_IMAP_HOST") or "imap.serviciodecorreo.es").strip()
+    try:
+        port = int(valores.get("FACTURAS_IMAP_PORT") or 993)
+    except Exception:
+        port = 993
+    user = str(valores.get("FACTURAS_IMAP_USER") or "").strip()
+    password = str(valores.get("FACTURAS_IMAP_PASSWORD") or "")
+    from_filter = str(valores.get("FACTURAS_IMAP_FROM") or "").strip()
+    return {
+        "host": host,
+        "port": port,
+        "user": user,
+        "password": password,
+        "from_filter": from_filter,
+        "configured": bool(host and user and password),
+    }
+
+
+def _decodificar_header_email(valor):
+    if not valor:
+        return ""
+    partes = []
+    try:
+        for frag, enc in decode_header(str(valor)):
+            if isinstance(frag, bytes):
+                partes.append(frag.decode(enc or "utf-8", errors="replace"))
+            else:
+                partes.append(str(frag))
+        return "".join(partes).strip()
+    except Exception:
+        return str(valor).strip()
+
+
+def _limpiar_nombre_archivo_imap(nombre):
+    sin_ac = "".join(c for c in unicodedata.normalize("NFD", str(nombre or "factura.pdf")) if unicodedata.category(c) != "Mn")
+    limpio = re.sub(r"[^a-zA-Z0-9._-]", "_", sin_ac)
+    return re.sub(r"_+", "_", limpio).strip("_") or "factura.pdf"
+
+
+def _es_adjunto_factura_valido(nombre, size_bytes):
+    low = str(nombre or "").lower()
+    if not low or "__macosx" in low or os.path.basename(low).startswith("._"):
+        return False
+    es_pdf = low.endswith(".pdf")
+    es_img = low.endswith((".jpg", ".jpeg", ".png", ".webp"))
+    if not es_pdf and not es_img:
+        return False
+    if es_img and int(size_bytes or 0) < 10240:
+        return False
+    return True
+
+
+def sincronizar_entrada_facturas_imap(
+    ttl_segundos=20,
+    force=False,
+    dias=14,
+    remitente_override=None,
+    ignorar_vistos=False,
+):
+    """
+    Lee en modo SOLO LECTURA el buzón IMAP (p. ej. encargado@blitzfood.es en imap.serviciodecorreo.es)
+    y descarga adjuntos PDF/imagen/ZIP nuevos a Entrada_Facturas/.
+    """
+    cfg = _leer_config_imap_facturas()
+    if not cfg["configured"]:
+        return {
+            "ok": False,
+            "configured": False,
+            "reason": "Sin credenciales IMAP en secrets.toml",
+            "descargados": [],
+        }
+
+    os.makedirs(CARPETA_ENTRADA_FACTURAS, exist_ok=True)
+    meta_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
+    meta = {"last_sync": 0.0, "synced_remote": [], "imap_last_sync": 0.0, "imap_seen_uids": [], "imap_seen_keys": []}
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f_m:
+                meta_leida = json.load(f_m)
+                if isinstance(meta_leida, dict):
+                    meta.update(meta_leida)
+        except Exception:
+            pass
+
+    ahora = time.time()
+    if not force and not ignorar_vistos and (ahora - float(meta.get("imap_last_sync") or 0.0)) < ttl_segundos:
+        return {"ok": True, "configured": True, "cached": True, "descargados": []}
+
+    filtro_from = (
+        str(remitente_override).strip()
+        if remitente_override is not None and str(remitente_override).strip()
+        else cfg["from_filter"]
+    )
+    filtros_rem = [x.strip().lower() for x in re.split(r"[,;]+", filtro_from) if x.strip()]
+
+    archivos_ya_validados = set()
+    try:
+        for rv in cargar_facturas_validadas():
+            arch_v = str(rv.get("Archivo") or "").split(" [Doc ")[0].strip()
+            if arch_v:
+                archivos_ya_validados.add(arch_v)
+    except Exception:
+        pass
+
+    seen_uids = set(meta.get("imap_seen_uids") or [])
+    seen_keys = set(meta.get("imap_seen_keys") or [])
+    descargados = []
+    correos_revisados = 0
+
+    meses_en = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+    dt_desde = datetime.date.today() - datetime.timedelta(days=max(1, int(dias)))
+    fecha_imap = f"{dt_desde.day:02d}-{meses_en[dt_desde.month - 1]}-{dt_desde.year}"
+
+    mail = None
+    try:
+        ctx = ssl.create_default_context()
+        mail = imaplib.IMAP4_SSL(cfg["host"], cfg["port"], ssl_context=ctx, timeout=12)
+        mail.login(cfg["user"], cfg["password"])
+        typ_sel, _ = mail.select("INBOX", readonly=True)
+        if typ_sel != "OK":
+            return {"ok": False, "configured": True, "error": "No se pudo abrir INBOX", "descargados": []}
+
+        uid_val = "0"
+        try:
+            typ_uv, uv_data = mail.response("UIDVALIDITY")
+            if uv_data and uv_data[0]:
+                uid_val = uv_data[0].decode("utf-8", errors="ignore").strip()
+        except Exception:
+            pass
+
+        typ_s, data_uids = mail.uid("search", None, f'(SINCE "{fecha_imap}")')
+        if typ_s != "OK" or not data_uids or not data_uids[0]:
+            meta["imap_last_sync"] = ahora
+            with open(meta_path, "w", encoding="utf-8") as f_w:
+                json.dump(meta, f_w)
+            return {"ok": True, "configured": True, "cached": False, "descargados": [], "correos_revisados": 0}
+
+        uids = data_uids[0].split()[-50:]
+        for uid_b in uids:
+            uid_str = uid_b.decode("ascii", errors="ignore").strip()
+            uid_scope = f"{uid_val}:{uid_str}"
+            if not ignorar_vistos and uid_scope in seen_uids:
+                continue
+
+            typ_h, hdr_data = mail.uid("fetch", uid_b, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])")
+            if typ_h != "OK" or not hdr_data or not isinstance(hdr_data[0], tuple):
+                continue
+            hdr_msg = email.message_from_bytes(hdr_data[0][1])
+            from_dec = _decodificar_header_email(hdr_msg.get("From", ""))
+            if filtros_rem and not any(f_r in from_dec.lower() for f_r in filtros_rem):
+                continue
+
+            correos_revisados += 1
+            typ_b, full_data = mail.uid("fetch", uid_b, "(BODY.PEEK[])")
+            if typ_b != "OK" or not full_data or not isinstance(full_data[0], tuple):
+                continue
+
+            msg = email.message_from_bytes(full_data[0][1])
+            fecha_str = datetime.date.today().strftime("%Y%m%d")
+            try:
+                dt_msg = parsedate_to_datetime(msg.get("Date", ""))
+                if dt_msg:
+                    fecha_str = dt_msg.strftime("%Y%m%d")
+            except Exception:
+                pass
+
+            msg_id_clean = re.sub(r"[^a-zA-Z0-9]", "", str(msg.get("Message-ID") or ""))[-6:] or uid_str[-4:]
+            for part in msg.walk():
+                if part.get_content_maintype() == "multipart":
+                    continue
+                raw_fn = part.get_filename()
+                if not raw_fn:
+                    continue
+                fn_dec = _decodificar_header_email(raw_fn)
+                payload = part.get_payload(decode=True)
+                if not payload:
+                    continue
+
+                candidatos = []
+                if fn_dec.lower().endswith(".zip"):
+                    try:
+                        with zipfile.ZipFile(io.BytesIO(payload)) as zf:
+                            for zi in zf.infolist():
+                                if zi.is_dir():
+                                    continue
+                                if _es_adjunto_factura_valido(zi.filename, zi.file_size):
+                                    nombre_zip = zi.filename.replace("\\", "/").split("/")[-1]
+                                    candidatos.append((nombre_zip, zf.read(zi.filename)))
+                    except Exception:
+                        pass
+                elif _es_adjunto_factura_valido(fn_dec, len(payload)):
+                    candidatos.append((fn_dec, payload))
+
+                for cand_name, cand_bytes in candidatos:
+                    clean_name = _limpiar_nombre_archivo_imap(cand_name)
+                    attach_key = f"{uid_scope}::{clean_name}"
+                    dest_name = f"{fecha_str}_im{msg_id_clean[-4:]}_{clean_name}"
+                    if (not ignorar_vistos and attach_key in seen_keys) or (dest_name in archivos_ya_validados):
+                        seen_keys.add(attach_key)
+                        continue
+                    dest_path = os.path.join(CARPETA_ENTRADA_FACTURAS, dest_name)
+                    if not os.path.isfile(dest_path) or os.path.getsize(dest_path) != len(cand_bytes):
+                        tmp_p = dest_path + ".tmp"
+                        with open(tmp_p, "wb") as f_out:
+                            f_out.write(cand_bytes)
+                        os.replace(tmp_p, dest_path)
+                        descargados.append(dest_name)
+                    seen_keys.add(attach_key)
+
+            seen_uids.add(uid_scope)
+
+        meta["imap_last_sync"] = ahora
+        meta["imap_seen_uids"] = sorted(seen_uids)[-500:]
+        meta["imap_seen_keys"] = sorted(seen_keys)[-600:]
+        try:
+            with open(meta_path, "w", encoding="utf-8") as f_w:
+                json.dump(meta, f_w)
+        except Exception:
+            pass
+
+        return {
+            "ok": True,
+            "configured": True,
+            "cached": False,
+            "descargados": descargados,
+            "correos_revisados": correos_revisados,
+            "remitente_filtrado": filtro_from,
+        }
+    except Exception as e_imap:
+        return {"ok": False, "configured": True, "error": str(e_imap), "descargados": descargados}
+    finally:
+        if mail is not None:
+            try:
+                mail.logout()
+            except Exception:
+                pass
+
+
 def render_modulo_facturas():
     st.title("🧾 Control de Facturación (Validador vs Albaranes)")
-    st.caption("Fase Piloto (Paso 2B): validación de facturas desde subida manual o buzón Gmail automático contra albaranes archivados.")
+    st.caption("Fase Piloto: validación de facturas desde buzón IMAP (`encargado@blitzfood.es`) o subida manual contra albaranes archivados.")
 
     try:
         from sync_repo import descargar_csvs_maestros, sync_files_batch, enviar_telegram_seguro
@@ -774,11 +1051,23 @@ def render_modulo_facturas():
         pass
 
     res_sync_ef = sincronizar_entrada_facturas_desde_github(ttl_segundos=8)
-
-    st.info(
-        "🧪 **Modo Piloto (Paso 2B activo):** puedes arrastrar PDFs a mano **o etiquetar correos en tu Gmail con `Facturas_Blitz`** "
-        "para que caigan automáticamente en `Entrada_Facturas` y cruzarlos contra los albaranes antes de abrir el perfil exclusivo de Mayte."
+    cfg_imap = _leer_config_imap_facturas()
+    res_sync_imap = sincronizar_entrada_facturas_imap(
+        ttl_segundos=20,
+        remitente_override=st.session_state.get("imap_from_override"),
     )
+    nuevas_totales = list(dict.fromkeys((res_sync_ef.get("descargados") or []) + (res_sync_imap.get("descargados") or [])))
+
+    if cfg_imap["configured"]:
+        st.info(
+            f"📬 **Piloto Conectado (`{cfg_imap['user']}`):** los adjuntos nuevos del correo caen solos en `Entrada_Facturas` "
+            "para cruzarlos contra los albaranes antes de abrir el perfil exclusivo de Mayte."
+        )
+    else:
+        st.info(
+            "🧪 **Modo Piloto activo:** puedes arrastrar PDFs a mano **o activar la lectura directa de `encargado@blitzfood.es`** "
+            "en la pestaña **`📬 Bandeja Correo (Piloto)`**."
+        )
 
     tab_val, tab_buzon, tab_hist = st.tabs([
         "🔍 Comprobar Facturas",
@@ -806,8 +1095,8 @@ def render_modulo_facturas():
                 if f.lower().endswith(EXTENSIONES_FACTURA) and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
             ) if os.path.isdir(CARPETA_ENTRADA_FACTURAS) else []
             st.metric("📥 En buzón Entrada_Facturas", len(archivos_cola))
-            if res_sync_ef.get("descargados"):
-                st.caption(f"⬇️ Recién bajadas: {', '.join(res_sync_ef['descargados'][:3])}")
+            if nuevas_totales:
+                st.caption(f"⬇️ Recién bajadas: {', '.join(nuevas_totales[:3])}")
             usar_cola = st.checkbox(
                 "Incluir archivos de Entrada_Facturas",
                 value=bool(archivos_cola) and not subidos,
@@ -816,8 +1105,9 @@ def render_modulo_facturas():
             )
             c_b1, c_b2 = st.columns(2)
             with c_b1:
-                if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron adjuntos nuevos desde Gmail a GitHub"):
+                if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron facturas nuevas al correo o a GitHub"):
                     sincronizar_entrada_facturas_desde_github(force=True)
+                    sincronizar_entrada_facturas_imap(force=True, remitente_override=st.session_state.get("imap_from_override"))
                     st.rerun()
             with c_b2:
                 if archivos_cola and st.button("🗑️ Vaciar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos actualmente en Entrada_Facturas (local y nube)"):
@@ -1004,13 +1294,14 @@ def render_modulo_facturas():
                             id_g = guardar_factura_validada(r, archivo_nombre=r["archivo"])
                             rutas_del_cola = []
                             if r.get("es_cola") and r.get("archivo"):
-                                p_cola = os.path.join(CARPETA_ENTRADA_FACTURAS, r["archivo"])
+                                base_arch_s = r["archivo"].split(" [Doc ")[0]
+                                p_cola = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch_s)
                                 if os.path.isfile(p_cola):
                                     try:
                                         os.remove(p_cola)
                                     except Exception:
                                         pass
-                                    rutas_del_cola.append(f"Entrada_Facturas/{r['archivo']}")
+                                    rutas_del_cola.append(f"Entrada_Facturas/{base_arch_s}")
                             try:
                                 from sync_repo import sync_files_batch
                                 sync_files_batch(
@@ -1049,9 +1340,35 @@ def render_modulo_facturas():
                                     st.error(f"Error Telegram: {e_tg}")
 
     with tab_buzon:
-        st.subheader("📬 Bandeja de Correo Automática — Paso 2B (Piloto con tu Gmail)")
+        st.subheader("📬 Bandeja de Correo Directa (IMAP `encargado@blitzfood.es`)")
+        if cfg_imap["configured"]:
+            st.success(
+                f"🟢 **Conectado en modo solo lectura** a `{cfg_imap['user']}` (`{cfg_imap['host']}:{cfg_imap['port']}`)."
+                + (f" Filtrando remitente: `{cfg_imap['from_filter']}`." if cfg_imap["from_filter"] else " Sin filtro de remitente fijo.")
+            )
+            if not res_sync_imap.get("ok") and res_sync_imap.get("error"):
+                st.error(f"Error al consultar el buzón IMAP: {res_sync_imap['error']}")
+        else:
+            st.warning(
+                "⚠️ **Faltan las credenciales del correo en Secrets.** Añade estas líneas en `.streamlit/secrets.toml` "
+                "(y en Streamlit Cloud -> Settings -> Secrets):"
+            )
+            st.code(
+                'FACTURAS_IMAP_USER = "encargado@blitzfood.es"\n'
+                'FACTURAS_IMAP_PASSWORD = "TU_CONTRASENA_DEL_CORREO"\n'
+                'FACTURAS_IMAP_FROM = "correo_de_mayte@..."  # Opcional (recomendado)',
+                language="toml",
+            )
+
         col_bz1, col_bz2 = st.columns([2, 1])
         with col_bz1:
+            if "imap_from_override" not in st.session_state:
+                st.session_state["imap_from_override"] = cfg_imap.get("from_filter", "")
+            st.text_input(
+                "Filtrar correos por remitente (opcional, ej. correo de Mayte):",
+                key="imap_from_override",
+                help="Si lo dejas en blanco traerá adjuntos PDF/imagen/ZIP de los últimos 14 días. Puedes poner el email de Mayte.",
+            )
             st.metric("Adjuntos esperando en `Entrada_Facturas`", len(archivos_cola))
             if archivos_cola:
                 st.write("**Archivos en cola:**")
@@ -1060,23 +1377,28 @@ def render_modulo_facturas():
             else:
                 st.info("No hay facturas pendientes en `Entrada_Facturas` ahora mismo.")
         with col_bz2:
-            if st.button("🔄 Comprobar buzón ahora", key="btn_sync_buzon_tab", type="primary", use_container_width=True):
-                res_manual = sincronizar_entrada_facturas_desde_github(force=True)
+            st.markdown("<div style='height:26px;'></div>", unsafe_allow_html=True)
+            if st.button("🔄 Comprobar correo ahora", key="btn_sync_buzon_tab", type="primary", use_container_width=True):
+                sincronizar_entrada_facturas_desde_github(force=True)
+                res_manual = sincronizar_entrada_facturas_imap(
+                    force=True,
+                    remitente_override=st.session_state.get("imap_from_override"),
+                )
                 if res_manual.get("ok"):
-                    st.success(f"Sincronizado ({len(res_manual.get('descargados') or [])} nuevas descargadas).")
-                else:
-                    st.warning(f"Aviso sync: {res_manual.get('error', 'sin detalle')}")
+                    st.success(f"Correo revisado ({len(res_manual.get('descargados') or [])} nuevas descargadas).")
+                elif res_manual.get("error"):
+                    st.error(f"Error IMAP: {res_manual['error']}")
                 st.rerun()
-
-        st.markdown(
-            """
-            ### ¿Cómo funciona el Paso 2B con tu Gmail (`salvaandreo@gmail.com`)?
-            1. **Código en la nube (`Vigilante_Google_Apps_Script.js`):** incluye `vigilarCorreosFacturas()`, que busca cada **5 minutos** correos en tu Gmail que cumplan `label:Facturas_Blitz has:attachment newer_than:14d`.
-            2. **Etiqueta segura `Facturas_Blitz`:** solo lee los correos a los que pongas la etiqueta **`Facturas_Blitz`** (manualmente o con un filtro automático para los correos de Mayte). Nunca toca el resto de tu bandeja.
-            3. **ZIPs, PDFs e Imágenes:** extrae PDFs/fotos directos o dentro de `.zip`, descarta logos diminutos (< 10 KB de imagen), los sube a GitHub (`Entrada_Facturas/`) y te avisa por Telegram.
-            4. **Paso 3 (Final cuando esté al 100 %):** haremos exactamente el mismo filtro/script en el correo de Mayte y abriremos su perfil aislado `?perfil=facturacion` con PIN propio.
-            """
-        )
+            if st.button("🔁 Re-escanear últimos 14 días", key="btn_rescan_imap_14d", use_container_width=True, help="Vuelve a mirar correos de los últimos 14 días aunque ya se hubieran descargado/vaciado antes (omite las ya guardadas como validadas)."):
+                res_re = sincronizar_entrada_facturas_imap(
+                    force=True,
+                    dias=14,
+                    remitente_override=st.session_state.get("imap_from_override"),
+                    ignorar_vistos=True,
+                )
+                if res_re.get("error"):
+                    st.error(f"Error IMAP: {res_re['error']}")
+                st.rerun()
 
     with tab_hist:
         vals = cargar_facturas_validadas()
