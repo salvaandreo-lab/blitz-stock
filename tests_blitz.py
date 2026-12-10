@@ -888,6 +888,24 @@ def test_16_modulo_facturas_y_cruce(src):
     assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_FA8378.pdf", idx_val_test) is False
     assert "_purgar_cola_ya_validada()" in mf_src and "ya_validada" in mf_src
 
+    # 9. Nicolás y Valero primeros de noviembre (A26/67.530 y A26/67.620 vinculados a NOV-BAL-009 y NOV-BAL-018)
+    for fac_nv, alb_nv, centro_nv, f_nv in [
+        ("A26/54281", "A26/67.530", "Blitz Ronda Sur", "03/11/2026"),
+        ("A26/54481", "A26/67.620", "Blitz Juan de Borbón", "04/11/2026"),
+    ]:
+        res_nv = mf.cruzar_factura_contra_albaranes({
+            "proveedor": "DISTRIBUCIONES GASTRONÓMICAS NICOLÁS Y VALERO SRL",
+            "numero_factura": fac_nv,
+            "fecha_factura": f_nv,
+            "centro": centro_nv,
+            "base_imponible_total": 122.22,
+            "total_factura": 134.44,
+            "albaranes_incluidos": [{"num_albaran": alb_nv, "fecha": f_nv, "base_imponible": 122.22}],
+        }, compras=compras, validadas=[])
+        assert res_nv["semaforo"] == "VERDE" and abs(res_nv["diferencia_total"]) <= 0.01, (
+            f"Nicolás y Valero {fac_nv} ({alb_nv}) debía dar VERDE 122.22: {res_nv}"
+        )
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
