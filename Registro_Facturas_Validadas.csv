@@ -1,1 +1,2 @@
-Id_Factura,Fecha_Validacion,Fecha_Factura,Proveedor,Centro,Num_Factura,Base_Imponible_Factura,Total_Factura,Base_Albaranes_App,Diferencia,Estado_Semaforo,Albaranes_Conciliados,Archivo,Notas
+﻿Id_Factura,Fecha_Validacion,Fecha_Factura,Proveedor,Centro,Num_Factura,Base_Imponible_Factura,Total_Factura,Base_Albaranes_App,Diferencia,Estado_Semaforo,Albaranes_Conciliados,Archivo,Notas
+FAC-261210091144-296,10/12/2026,01/12/2026,La Vaca Rosa,Desconocido,1 007729,333.53,366.88,333.50,0.03,VERDE,ALB-261201130513,Factura 1-007729.pdf,Validación OK
