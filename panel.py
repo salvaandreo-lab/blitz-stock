@@ -332,13 +332,21 @@ def _extraer_variantes_numero_albaran(num_str):
     variantes = set()
     if len(compact) >= 4:
         variantes.add(compact)
-    tokens = [re.sub(r'[^a-z0-9]', '', t) for t in re.split(r'[\s\-/]+', s) if t]
-    if len(tokens) >= 2 and len(tokens[-1]) >= 5:
-        variantes.add(tokens[-1])
-        sin_ceros = tokens[-1].lstrip("0")
-        if len(sin_ceros) >= 4:
-            variantes.add(sin_ceros)
-    elif len(compact) >= 5:
+    s_sin_ano = re.sub(r'[/-](?:20)?2[4-9]$', '', s).strip()
+    if s_sin_ano and s_sin_ano != s:
+        comp_sa = re.sub(r'[^a-z0-9]', '', s_sin_ano)
+        if len(comp_sa) >= 4:
+            variantes.add(comp_sa)
+    tokens = [re.sub(r'[^a-z0-9]', '', t) for t in re.split(r'[\s\-/]+', s_sin_ano or s) if t]
+    for idx_t, tok in enumerate(tokens):
+        if tok in ("2024", "2025", "2026", "2027", "2028", "2029", "2030"):
+            continue
+        if len(tok) >= 5 or (idx_t == len(tokens) - 1 and len(tok) >= 4):
+            variantes.add(tok)
+            sin_ceros = tok.lstrip("0")
+            if len(sin_ceros) >= 4:
+                variantes.add(sin_ceros)
+    if len(compact) >= 5 and compact not in ("2024", "2025", "2026", "2027", "2028", "2029", "2030"):
         sin_ceros = compact.lstrip("0")
         if len(sin_ceros) >= 4:
             variantes.add(sin_ceros)

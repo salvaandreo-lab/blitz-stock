@@ -802,6 +802,42 @@ def test_16_modulo_facturas_y_cruce(src):
     assert "facturas_uploader_nonce" in mf_src and "uploader_facturas_piloto_{nonce_up}" in mf_src
     assert "REGLA MORALES" in mf_src and "Operación del día" in mf_src
 
+    # 4. Morales sufijo anual (/26), Macanao sin colisión de año y Balance histórico (pág 1-10 Morales real)
+    assert mf.numeros_equivalentes("MA-39256/26", "MA-39256") is True
+    assert mf.numeros_equivalentes("2026/3398", "2026/3214") is False
+    res_morales_39256 = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Frigorificos Morales S.A.",
+        "numero_factura": "M 18479/26",
+        "fecha_factura": "11/11/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 128.50,
+        "total_factura": 138.50,
+        "albaranes_incluidos": [{"num_albaran": "MA-39256/26", "fecha": "09/11/2026", "base_imponible": 128.50}],
+    }, compras=compras, validadas=[])
+    assert res_morales_39256["semaforo"] == "VERDE", f"Morales MA-39256/26 debía dar VERDE: {res_morales_39256}"
+
+    res_morales_bal = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Frigorificos Morales S.A.",
+        "numero_factura": "M 18005/26",
+        "fecha_factura": "04/11/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 123.85,
+        "total_factura": 136.24,
+        "albaranes_incluidos": [{"num_albaran": "MA-38351/26", "fecha": "02/11/2026", "base_imponible": 123.85}],
+    }, compras=compras, validadas=[])
+    assert res_morales_bal["semaforo"] == "VERDE", f"Morales Sem1 Nov Balance debía dar VERDE: {res_morales_bal}"
+
+    res_morales_ft = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Frigorificos Morales S.A.",
+        "numero_factura": "M 19481/26",
+        "fecha_factura": "26/11/2026",
+        "centro": "Blitz Juan de Borbón",
+        "base_imponible_total": 108.00,
+        "total_factura": 118.80,
+        "albaranes_incluidos": [{"num_albaran": "MA-41286/26", "fecha": "24/11/2026", "base_imponible": 108.00}],
+    }, compras=compras, validadas=[])
+    assert res_morales_ft["semaforo"] == "AMARILLO", f"Morales MA-41286 excluido (orig 108€) debía dar AMARILLO: {res_morales_ft}"
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

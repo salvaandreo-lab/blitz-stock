@@ -94,6 +94,28 @@ def proveedores_equivalentes(prov_a, prov_b):
     return bool(a_raw and b_raw and (a_raw in b_raw or b_raw in a_raw))
 
 
+_ANOS_EXCLUIDOS = {"2024", "2025", "2026", "2027", "2028", "2029", "2030"}
+
+
+def _parse_fecha_fac(valor):
+    s = str(valor or "").strip()
+    if not s:
+        return None
+    m = re.match(r"^(\d{1,4})[./-](\d{1,2})[./-](\d{1,4})$", s)
+    if not m:
+        return None
+    a, b, c = m.groups()
+    try:
+        if len(a) == 4:
+            return datetime.date(int(a), int(b), int(c))
+        y = int(c)
+        if y < 100:
+            y += 2000
+        return datetime.date(y, int(b), int(a))
+    except ValueError:
+        return None
+
+
 def _variantes_num(num_str):
     s = str(num_str or "").strip().lower()
     if not s:
@@ -104,15 +126,24 @@ def _variantes_num(num_str):
     variantes = set()
     if len(compact) >= 4:
         variantes.add(compact)
-    tokens = [re.sub(r"[^a-z0-9]", "", t) for t in re.split(r"[\s\-/]+", s) if t]
-    if len(tokens) >= 2 and len(tokens[-1]) >= 4:
-        variantes.add(tokens[-1])
-        sin_c = tokens[-1].lstrip("0")
-        if len(sin_c) >= 4:
-            variantes.add(sin_c)
-    elif len(compact) >= 5:
+    # Quitar sufijo anual tipo '/26', '-26', '/2026' (ej. Morales MA-39256/26 <-> MA-39256)
+    s_sin_ano = re.sub(r"[/-](?:20)?2[4-9]$", "", s).strip()
+    if s_sin_ano and s_sin_ano != s:
+        comp_sa = re.sub(r"[^a-z0-9]", "", s_sin_ano)
+        if len(comp_sa) >= 4:
+            variantes.add(comp_sa)
+    tokens = [re.sub(r"[^a-z0-9]", "", t) for t in re.split(r"[\s\-/]+", s_sin_ano or s) if t]
+    for idx_t, tok in enumerate(tokens):
+        if tok in _ANOS_EXCLUIDOS:
+            continue
+        if len(tok) >= 5 or (idx_t == len(tokens) - 1 and len(tok) >= 4):
+            variantes.add(tok)
+            sin_c = tok.lstrip("0")
+            if len(sin_c) >= 4 and sin_c not in _ANOS_EXCLUIDOS:
+                variantes.add(sin_c)
+    if len(compact) >= 5 and compact not in _ANOS_EXCLUIDOS:
         sin_c = compact.lstrip("0")
-        if len(sin_c) >= 4:
+        if len(sin_c) >= 4 and sin_c not in _ANOS_EXCLUIDOS:
             variantes.add(sin_c)
     if len(compact) >= 7 and compact[0] in "123456789" and compact[1:].isdigit() and compact[1:].startswith("00"):
         variantes.add(compact[1:])
@@ -317,6 +348,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         suma_bases_factura_lineas += bi_linea_fac
 
         match = None
+        match_por_balance = False
         for comp in compras:
             if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                 continue
@@ -324,6 +356,38 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             if any(numeros_equivalentes(c_n, comp_n) for c_n in cand_nums for comp_n in comp["numeros_busqueda"]):
                 match = comp
                 break
+
+        # Fallback controlado solo para filas antiguas de Balance semanal sin Nº de albarán (Octubre / Sem1 Nov)
+        if match is None and bi_linea_fac > 0:
+            dt_alb = _parse_fecha_fac(alb.get("fecha") or fecha_fac)
+            cands_bal = []
+            for comp in compras:
+                if comp["num_albaran"] or comp["id_albaran"] in ids_encontrados:
+                    continue
+                if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
+                    continue
+                if abs(comp["base_imponible"] - bi_linea_fac) > tolerancia:
+                    continue
+                dt_c = _parse_fecha_fac(comp["fecha"])
+                if dt_alb and dt_c:
+                    dias_diff = (dt_c - dt_alb).days
+                    # Las filas Balance semanal cierran en domingo (0..6 dias tras el albaran) o misma semana (±7)
+                    if not (0 <= dias_diff <= 6):
+                        if abs(dias_diff) > 7:
+                            continue
+                        # Descartar cierres de la semana anterior si la fecha del albaran es posterior al domingo
+                        if dias_diff < 0 and "bal" in comp["id_albaran"].lower():
+                            continue
+                cands_bal.append(comp)
+            if len(cands_bal) == 1:
+                match = cands_bal[0]
+                match_por_balance = True
+            elif len(cands_bal) > 1 and centro_fac:
+                c_norm_f = _norm_txt(centro_fac)
+                sub_c = [x for x in cands_bal if _norm_txt(x["centro"]) in c_norm_f or c_norm_f in _norm_txt(x["centro"])]
+                if len(sub_c) == 1:
+                    match = sub_c[0]
+                    match_por_balance = True
 
         if match is None:
             faltantes += 1
@@ -345,6 +409,8 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             if match["tiene_tachado"]:
                 tachados += 1
                 incidencias_l.append(f"Tachado/Modificado en entrega: {match['notas']}")
+            if match_por_balance:
+                incidencias_l.append(f"Cruce por Balance histórico sin Nº ({match['semana']}: {match['notas']})")
             if (n_alb and n_alb.lower() in albaranes_conciliados_prev) or (match["id_albaran"].lower() in albaranes_conciliados_prev):
                 reconciliados_duplicados += 1
                 incidencias_l.append("Albarán ya conciliado en otra factura previa")
@@ -353,7 +419,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 est_l = "🟡 Revisar abono / tachado"
             elif abs(diff_l) > tolerancia:
                 est_l = "🟡 Diferencia de importe"
-            elif incidencias_l:
+            elif incidencias_l and not (match_por_balance and len(incidencias_l) == 1):
                 est_l = "🟡 Revisar incidencia"
             else:
                 est_l = "🟢 Cuadra"
