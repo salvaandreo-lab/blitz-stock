@@ -1101,12 +1101,27 @@ def render_modulo_facturas():
             st.metric("📥 En buzón Entrada_Facturas", len(archivos_cola))
             if nuevas_totales:
                 st.caption(f"⬇️ Recién bajadas: {', '.join(nuevas_totales[:3])}")
-            usar_cola = st.checkbox(
-                "Incluir archivos de Entrada_Facturas",
-                value=bool(archivos_cola) and not subidos,
-                disabled=not archivos_cola,
-                key="chk_usar_entrada_facturas",
-            )
+            sel_cola = []
+            if archivos_cola:
+                usar_cola = st.checkbox(
+                    "Incluir archivos de Entrada_Facturas",
+                    value=not subidos,
+                    key=f"chk_usar_entrada_facturas_{nonce_up}",
+                )
+                if usar_cola:
+                    sel_cola = st.multiselect(
+                        "Elige cuáles comprobar:",
+                        options=archivos_cola,
+                        default=archivos_cola,
+                        key=f"sel_cola_entrada_{nonce_up}",
+                    )
+            else:
+                st.checkbox(
+                    "Incluir archivos de Entrada_Facturas",
+                    value=False,
+                    disabled=True,
+                    key=f"chk_usar_entrada_facturas_empty_{nonce_up}",
+                )
             c_b1, c_b2 = st.columns(2)
             with c_b1:
                 if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron facturas nuevas al correo o a GitHub"):
@@ -1114,9 +1129,10 @@ def render_modulo_facturas():
                     sincronizar_entrada_facturas_imap(force=True, remitente_override=st.session_state.get("imap_from_override"))
                     st.rerun()
             with c_b2:
-                if archivos_cola and st.button("🗑️ Vaciar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos actualmente en Entrada_Facturas (local y nube)"):
+                objetivos_rm = sel_cola if sel_cola else archivos_cola
+                if archivos_cola and st.button("🗑️ Descartar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos seleccionados de Entrada_Facturas (local y nube)"):
                     rutas_rm = []
-                    for fn_rm in archivos_cola:
+                    for fn_rm in objetivos_rm:
                         p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, fn_rm)
                         if os.path.isfile(p_rm):
                             try:
@@ -1135,11 +1151,12 @@ def render_modulo_facturas():
         if subidos:
             for uf in subidos:
                 items_a_procesar.append((uf.name, uf.getvalue(), False))
-        if usar_cola and archivos_cola:
-            for fn in archivos_cola:
+        if sel_cola:
+            for fn in sel_cola:
                 p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fn)
-                with open(p_loc, "rb") as fp:
-                    items_a_procesar.append((fn, fp.read(), True))
+                if os.path.isfile(p_loc):
+                    with open(p_loc, "rb") as fp:
+                        items_a_procesar.append((fn, fp.read(), True))
 
         if items_a_procesar:
             st.write(f"📄 **Documentos preparados para validar:** {len(items_a_procesar)} (`{', '.join(x[0] for x in items_a_procesar[:5])}{'...' if len(items_a_procesar) > 5 else ''}`)")
