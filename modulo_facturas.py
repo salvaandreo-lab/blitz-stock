@@ -585,6 +585,7 @@ Estructura exacta de cada factura (sin texto alrededor):
 REGLAS:
 - Si la factura agrupa varios albaranes/entregas, pon TODOS y cada uno en "albaranes_incluidos" con su Base Imponible neta (sin IVA).
 - REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
+- REGLA LUCAS CABALLERO SL: En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]

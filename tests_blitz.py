@@ -840,6 +840,24 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras, validadas=[])
     assert res_morales_ft["semaforo"] == "AMARILLO", f"Morales MA-41286 excluido (orig 108€) debía dar AMARILLO: {res_morales_ft}"
 
+    # 5. Lucas Caballero factura resumen (10.035 + 10.300 + 10.829 = 347.11 €) -> VERDE exacto
+    res_lucas = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "LUCAS CABALLERO SL.",
+        "numero_factura": "26/430005427",
+        "fecha_factura": "30/11/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 347.11,
+        "total_factura": 374.16,
+        "albaranes_incluidos": [
+            {"num_albaran": "10.035", "fecha": "03/11/2026", "base_imponible": 65.85},
+            {"num_albaran": "10.300", "fecha": "09/11/2026", "base_imponible": 119.01},
+            {"num_albaran": "10.829", "fecha": "23/11/2026", "base_imponible": 162.25},
+        ],
+    }, compras=compras, validadas=[])
+    assert res_lucas["semaforo"] == "VERDE" and abs(res_lucas["diferencia_total"]) <= 0.01, (
+        f"Lucas Caballero 26/430005427 debía dar VERDE 347.11: {res_lucas}"
+    )
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
