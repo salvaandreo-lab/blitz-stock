@@ -323,11 +323,19 @@ def vigilar_carpetas():
             verificar_y_ejecutar_semanal()
         except Exception as e:
             print(f"[Backup] Error: {e}")
+        try:
+            import modulo_facturas
+            res_f = modulo_facturas.sincronizar_buzon_facturas_con_github(notificar_telegram=False)
+            if res_f.get("descargados") or res_f.get("subidos_github"):
+                _log_vigilante(f"Facturas arranque sync: desc={res_f.get('descargados')} gh={res_f.get('subidos_github')}")
+        except Exception as e_fac0:
+            _log_vigilante(f"Error facturas arranque: {e_fac0}")
     threading.Thread(target=_backup_inicial, daemon=True).start()
         
     ciclo_backup = 0
     pendientes_reintento = set()
     _lock_horarias = threading.Lock()
+    _lock_facturas = threading.Lock()
     while True:
         time.sleep(3) # Comprobar cada 3 segundos
         try:
@@ -390,6 +398,27 @@ def vigilar_carpetas():
                     sincronizar_pendientes_con_github()
                 except Exception as e_rec:
                     _log_vigilante(f"Error reconciliación periódica: {e_rec}")
+
+            # Buzón de Facturas IMAP -> Entrada_Facturas + GitHub cada ~3 min en segundo plano (no bloqueante)
+            if ciclo_backup % 60 == 0:
+                def _reconciliar_facturas_bg():
+                    if not _lock_facturas.acquire(blocking=False):
+                        return
+                    try:
+                        import modulo_facturas
+                        res_f = modulo_facturas.sincronizar_buzon_facturas_con_github(notificar_telegram=True)
+                        if res_f.get("descargados") or res_f.get("subidos_github"):
+                            _log_vigilante(f"Facturas IMAP/GH sync: desc={res_f.get('descargados')} gh={res_f.get('subidos_github')}")
+                        elif res_f.get("error"):
+                            _log_vigilante(f"Facturas IMAP aviso: {res_f.get('error')}")
+                    except Exception as e_fac:
+                        _log_vigilante(f"Error facturas background: {e_fac}")
+                    finally:
+                        _lock_facturas.release()
+                try:
+                    threading.Thread(target=_reconciliar_facturas_bg, daemon=True).start()
+                except Exception as e_thf:
+                    _log_vigilante(f"Error lanzando hilo facturas: {e_thf}")
             
             ciclo_backup += 1
             if ciclo_backup >= 1200: # ~1 hora

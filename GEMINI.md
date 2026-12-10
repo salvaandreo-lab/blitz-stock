@@ -52,6 +52,11 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener la Regla 17 de `prompt_estricto` (extraer `KGRS` si > 0, o si no `UNIDADES` + `NETO`, nunca `CAJAS` con precio unitario de `UNIDADES`).
    - En `Equivalencias.csv`, las filas de `UNIDADES`/`BOTE` de artículos unitarios como `Salsa ranch dressing 1L. Bangor` deben tener `Factor_Multiplicador = 1.0` (ej. `12` botes × `3.88 €` = `46.56 €`), reservando `Factor = 6.0` únicamente para la variante `CAJA`.
 
+12. **Buzón de Facturas IMAP Infalible (cero pérdidas silenciosas en `Entrada_Facturas`):**
+   - Mantener en `modulo_facturas.py` (`sincronizar_entrada_facturas_imap`) ventana mínima `dias=45`, hasta `200` UIDs, `timeout=45` con reintento/reconexión (`uid_completo_ok`), e inventario `imap_uid_files` para re-rescatar cualquier adjunto pendiente si desaparece de disco efímero.
+   - Nunca omitir futuras facturas con nombre genérico (`factura.pdf` / `document.pdf`) sin verificar el texto del PDF o código numérico único en `_archivo_cola_ya_validado()`.
+   - Mantener confirmación obligatoria en `🗑️ Descartar` (`chk_confirmar_descarte_cola_`) para impedir borrados accidentales de toda la cola, aviso IMAP visible en `tab_val`, y respaldo periódico 24/7 desde `notificaciones.py` (`sincronizar_buzon_facturas_con_github()` en hilo `daemon=True` con `_lock_facturas`).
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

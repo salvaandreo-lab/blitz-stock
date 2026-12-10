@@ -906,6 +906,28 @@ def test_16_modulo_facturas_y_cruce(src):
             f"Nicolás y Valero {fac_nv} ({alb_nv}) debía dar VERDE 122.22: {res_nv}"
         )
 
+    # 10. Blindaje total anti-pérdida de facturas IMAP (sin falsos positivos en nombres genéricos ni borrado accidental)
+    idx_gen = mf._indice_validadas_cola([
+        {"Archivo": "factura.pdf", "Num_Factura": "26/1001"},
+        {"Archivo": "20261115_u1999_factura.pdf", "Num_Factura": "26/1002"},
+    ])
+    # Un PDF genérico con un nº de factura NUEVO NO debe ser omitido por coincidencia de nombre base
+    import pymupdf
+    doc_nuevo = pymupdf.open()
+    pag_n = doc_nuevo.new_page()
+    pag_n.insert_text((72, 72), "FACTURA 26/9999 LUCAS CABALLERO SL TOTAL 250.00 EUR")
+    pdf_nuevo_bytes = doc_nuevo.tobytes()
+    doc_nuevo.close()
+    assert mf._archivo_cola_ya_validado(pdf_nuevo_bytes, "20261210_u2200_factura.pdf", idx_gen) is False, (
+        "CRÍTICO: PDF genérico con factura nueva 26/9999 fue omitido erróneamente"
+    )
+    assert "dias=45" in mf_src and "[-200:]" in mf_src and "timeout=45" in mf_src
+    assert "uid_completo_ok" in mf_src and "imap_uid_files" in mf_src
+    assert "chk_confirmar_descarte_cola_" in mf_src and "disabled=not (sel_cola and conf_desc)" in mf_src
+    with open(os.path.join(BASE_DIR, "notificaciones.py"), "r", encoding="utf-8") as f_not:
+        not_src = f_not.read()
+    assert "sincronizar_buzon_facturas_con_github" in not_src and "_lock_facturas" in not_src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

@@ -862,7 +862,7 @@ def _nombre_base_sin_prefijo(arch):
 def _indice_validadas_cola(validadas=None):
     val_rows = validadas if validadas is not None else cargar_facturas_validadas()
     exact_direct = set()
-    bases_direct = set()
+    bases_direct = {}
     docs_por_base = {}
     for rv in val_rows:
         raw_a = str(rv.get("Archivo") or "").strip()
@@ -875,7 +875,7 @@ def _indice_validadas_cola(validadas=None):
         else:
             exact_direct.add(raw_a)
             if base_limpia:
-                bases_direct.add(base_limpia)
+                bases_direct.setdefault(base_limpia, []).append(rv)
     return exact_direct, bases_direct, docs_por_base
 
 
@@ -885,9 +885,31 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
     if arch_sin_doc in exact_direct:
         return True
     base = _nombre_base_sin_prefijo(arch_sin_doc)
+    tiene_codigo_unico = bool(re.search(r"\d{4,}", base or ""))
+
     if base and base in bases_direct:
-        return True
-    if base and base in docs_por_base and arch_sin_doc.lower().endswith(".pdf"):
+        rows_b = bases_direct[base]
+        nums_val = [str(r.get("Num_Factura") or "").strip() for r in rows_b if str(r.get("Num_Factura") or "").strip()]
+        if arch_sin_doc.lower().endswith(".pdf") and fuente_bytes_o_ruta and nums_val:
+            try:
+                import pymupdf
+                doc = pymupdf.open(stream=fuente_bytes_o_ruta, filetype="pdf") if isinstance(fuente_bytes_o_ruta, (bytes, bytearray)) else pymupdf.open(fuente_bytes_o_ruta)
+                try:
+                    txt_all = "\n".join((p.get_text("text") or "") for p in doc).upper()
+                    if len(txt_all.strip()) >= 40:
+                        txt_alnum = re.sub(r"[^A-Z0-9]", "", txt_all)
+                        for nv in nums_val:
+                            na = re.sub(r"[^A-Z0-9]", "", nv.upper())
+                            if (nv.upper() in txt_all) or (len(na) >= 4 and na in txt_alnum):
+                                return True
+                        return False
+                finally:
+                    doc.close()
+            except Exception:
+                pass
+        if tiene_codigo_unico:
+            return True
+    if base and base in docs_por_base and arch_sin_doc.lower().endswith(".pdf") and fuente_bytes_o_ruta:
         nums_val = [str(r.get("Num_Factura") or "").strip() for r in docs_por_base[base] if str(r.get("Num_Factura") or "").strip()]
         if nums_val:
             try:
@@ -936,7 +958,7 @@ def _purgar_cola_ya_validada():
 def sincronizar_entrada_facturas_imap(
     ttl_segundos=20,
     force=False,
-    dias=14,
+    dias=45,
     remitente_override=None,
     ignorar_vistos=False,
 ):
@@ -984,11 +1006,11 @@ def sincronizar_entrada_facturas_imap(
     )
     filtros_rem = [x.strip().lower() for x in re.split(r"[,;]+", filtro_from) if x.strip()]
 
-    indice_val = (set(), set(), {})
+    indice_val = (set(), {}, {})
     try:
         indice_val = _indice_validadas_cola()
     except Exception:
-        indice_val = (set(), set(), {})
+        indice_val = (set(), {}, {})
 
     seen_uids = set(meta.get("imap_seen_uids") or [])
     seen_keys = set(meta.get("imap_seen_keys") or [])
@@ -1001,12 +1023,16 @@ def sincronizar_entrada_facturas_imap(
     dt_desde = datetime.date.today() - datetime.timedelta(days=max(1, int(dias)))
     fecha_imap = f"{dt_desde.day:02d}-{meses_en[dt_desde.month - 1]}-{dt_desde.year}"
 
+    def _abrir_imap_inbox():
+        ctx_i = ssl.create_default_context()
+        m_i = imaplib.IMAP4_SSL(cfg["host"], cfg["port"], ssl_context=ctx_i, timeout=45)
+        m_i.login(cfg["user"], cfg["password"])
+        typ_i, _ = m_i.select("INBOX", readonly=True)
+        return m_i, typ_i
+
     mail = None
     try:
-        ctx = ssl.create_default_context()
-        mail = imaplib.IMAP4_SSL(cfg["host"], cfg["port"], ssl_context=ctx, timeout=35)
-        mail.login(cfg["user"], cfg["password"])
-        typ_sel, _ = mail.select("INBOX", readonly=True)
+        mail, typ_sel = _abrir_imap_inbox()
         if typ_sel != "OK":
             return {"ok": False, "configured": True, "error": "No se pudo abrir INBOX", "descargados": []}
 
@@ -1025,7 +1051,8 @@ def sincronizar_entrada_facturas_imap(
                 json.dump(meta, f_w)
             return {"ok": True, "configured": True, "cached": False, "descargados": [], "correos_revisados": 0}
 
-        uids = data_uids[0].split()[-50:]
+        uids = data_uids[0].split()[-200:]
+        errores_uid = []
         for uid_b in uids:
             uid_str = uid_b.decode("ascii", errors="ignore").strip()
             uid_scope = f"{uid_val}:{uid_str}"
@@ -1046,18 +1073,46 @@ def sincronizar_entrada_facturas_imap(
             if not ignorar_vistos and uid_scope in seen_uids and not falta_alguno_en_disco:
                 continue
 
-            typ_h, hdr_data = mail.uid("fetch", uid_b, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])")
-            if typ_h != "OK" or not hdr_data or not isinstance(hdr_data[0], tuple):
+            hdr_data = None
+            full_data = None
+            uid_completo_ok = False
+            for intento_u in range(2):
+                try:
+                    typ_h, hdr_data = mail.uid("fetch", uid_b, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])")
+                    if typ_h != "OK" or not hdr_data or not isinstance(hdr_data[0], tuple):
+                        break
+                    hdr_msg = email.message_from_bytes(hdr_data[0][1])
+                    from_dec = _decodificar_header_email(hdr_msg.get("From", ""))
+                    if filtros_rem and not any(f_r in from_dec.lower() for f_r in filtros_rem):
+                        uid_completo_ok = True
+                        full_data = None
+                        break
+
+                    typ_b, full_data = mail.uid("fetch", uid_b, "(BODY.PEEK[])")
+                    if typ_b == "OK" and full_data and isinstance(full_data[0], tuple):
+                        uid_completo_ok = True
+                        break
+                except Exception as e_u:
+                    if intento_u == 0:
+                        try:
+                            mail.logout()
+                        except Exception:
+                            pass
+                        try:
+                            mail, _ = _abrir_imap_inbox()
+                        except Exception as e_re:
+                            errores_uid.append(f"UID {uid_str}: {e_re}")
+                            break
+                    else:
+                        errores_uid.append(f"UID {uid_str}: {e_u}")
+
+            if not uid_completo_ok:
                 continue
-            hdr_msg = email.message_from_bytes(hdr_data[0][1])
-            from_dec = _decodificar_header_email(hdr_msg.get("From", ""))
-            if filtros_rem and not any(f_r in from_dec.lower() for f_r in filtros_rem):
+            if full_data is None:
+                seen_uids.add(uid_scope)
                 continue
 
             correos_revisados += 1
-            typ_b, full_data = mail.uid("fetch", uid_b, "(BODY.PEEK[])")
-            if typ_b != "OK" or not full_data or not isinstance(full_data[0], tuple):
-                continue
 
             msg = email.message_from_bytes(full_data[0][1])
             fecha_str = datetime.date.today().strftime("%Y%m%d")
@@ -1135,12 +1190,13 @@ def sincronizar_entrada_facturas_imap(
             pass
 
         return {
-            "ok": True,
+            "ok": not errores_uid,
             "configured": True,
             "cached": False,
             "descargados": descargados,
             "correos_revisados": correos_revisados,
             "remitente_filtrado": filtro_from,
+            "error": "; ".join(errores_uid[:3]) if errores_uid else "",
         }
     except Exception as e_imap:
         return {"ok": False, "configured": True, "error": str(e_imap), "descargados": descargados}
@@ -1150,6 +1206,63 @@ def sincronizar_entrada_facturas_imap(
                 mail.logout()
             except Exception:
                 pass
+
+
+def sincronizar_buzon_facturas_con_github(notificar_telegram=False):
+    """
+    Reconciliación 24/7 para el Vigilante local:
+    1) Descarga adjuntos pendientes desde IMAP (encargado@blitzfood.es, últimos 45 días).
+    2) Purga los ya validados según Registro_Facturas_Validadas.csv de GitHub.
+    3) Sube a GitHub Entrada_Facturas/ cualquier PDF/imagen pendiente que falte en la nube
+       para que Streamlit Cloud los tenga disponibles al instante incluso tras reinicios.
+    """
+    try:
+        from sync_repo import descargar_csvs_maestros, sync_files_batch, enviar_telegram_seguro, REPO, headers
+        import requests
+    except Exception as e_imp:
+        return {"ok": False, "error": str(e_imp)}
+
+    try:
+        descargar_csvs_maestros(["Registro_Facturas_Validadas.csv"], ttl_segundos=30)
+    except Exception:
+        pass
+
+    res_imap = sincronizar_entrada_facturas_imap(ttl_segundos=120, dias=45)
+    _purgar_cola_ya_validada()
+
+    locales = sorted(
+        f for f in os.listdir(CARPETA_ENTRADA_FACTURAS)
+        if f.lower().endswith(EXTENSIONES_FACTURA) and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
+    ) if os.path.isdir(CARPETA_ENTRADA_FACTURAS) else []
+
+    subidos = []
+    if locales and headers and headers.get("Authorization"):
+        remotos = set()
+        try:
+            r_gh = requests.get(f"https://api.github.com/repos/{REPO}/contents/Entrada_Facturas?ref=main", headers=headers, timeout=10)
+            if r_gh.status_code == 200 and isinstance(r_gh.json(), list):
+                remotos = {item["name"] for item in r_gh.json() if isinstance(item, dict) and item.get("name")}
+        except Exception:
+            pass
+        faltan_gh = [f"Entrada_Facturas/{fn}" for fn in locales if fn not in remotos]
+        if faltan_gh:
+            ok_sync = sync_files_batch(faltan_gh, commit_msg=f"Auto-respaldo Entrada_Facturas ({len(faltan_gh)} pendientes)")
+            if ok_sync:
+                subidos = [os.path.basename(x) for x in faltan_gh]
+
+    nuevas = res_imap.get("descargados") or []
+    if notificar_telegram and nuevas:
+        try:
+            txt_n = (
+                f"🧾 <b>¡NUEVA FACTURA EN CORREO ({len(nuevas)})!</b>\n\n"
+                + "\n".join(f"• <code>{fn}</code>" for fn in nuevas[:6])
+                + "\n\n👀 <i>Ya en Entrada_Facturas. Disponible en la pestaña 🧾 Facturas.</i>"
+            )
+            enviar_telegram_seguro(txt_n)
+        except Exception:
+            pass
+
+    return {"ok": res_imap.get("ok", True), "descargados": nuevas, "subidos_github": subidos, "error": res_imap.get("error", "")}
 
 
 def render_modulo_facturas():
@@ -1169,6 +1282,7 @@ def render_modulo_facturas():
     cfg_imap = _leer_config_imap_facturas()
     res_sync_imap = sincronizar_entrada_facturas_imap(
         ttl_segundos=20,
+        dias=45,
         remitente_override=st.session_state.get("imap_from_override"),
     )
     _purgar_cola_ya_validada()
@@ -1240,11 +1354,25 @@ def render_modulo_facturas():
             with c_b1:
                 if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron facturas nuevas al correo o a GitHub"):
                     sincronizar_entrada_facturas_desde_github(force=True)
-                    sincronizar_entrada_facturas_imap(force=True, ignorar_vistos=True, remitente_override=st.session_state.get("imap_from_override"))
+                    sincronizar_entrada_facturas_imap(force=True, dias=45, ignorar_vistos=True, remitente_override=st.session_state.get("imap_from_override"))
                     st.rerun()
             with c_b2:
-                objetivos_rm = sel_cola if sel_cola else archivos_cola
-                if archivos_cola and st.button("🗑️ Descartar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos seleccionados de Entrada_Facturas (local y nube)"):
+                conf_desc = False
+                if sel_cola:
+                    conf_desc = st.checkbox(
+                        f"Confirmar ({len(sel_cola)})",
+                        value=False,
+                        key=f"chk_confirmar_descarte_cola_{nonce_up}",
+                        help="Marca esta casilla solo si quieres descartar las seleccionadas sin validar",
+                    )
+                if st.button(
+                    "🗑️ Descartar",
+                    key="btn_descartar_buzon_facturas",
+                    use_container_width=True,
+                    disabled=not (sel_cola and conf_desc),
+                    help="Descarta y borra SOLO las seleccionadas (requiere seleccionarlas y confirmar).",
+                ):
+                    objetivos_rm = list(sel_cola)
                     meta_p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
                     try:
                         meta_rm = json.load(open(meta_p_rm, "r", encoding="utf-8")) if os.path.isfile(meta_p_rm) else {}
@@ -1557,6 +1685,8 @@ def render_modulo_facturas():
                 sincronizar_entrada_facturas_desde_github(force=True)
                 res_manual = sincronizar_entrada_facturas_imap(
                     force=True,
+                    dias=45,
+                    ignorar_vistos=True,
                     remitente_override=st.session_state.get("imap_from_override"),
                 )
                 if res_manual.get("ok"):
@@ -1564,10 +1694,10 @@ def render_modulo_facturas():
                 elif res_manual.get("error"):
                     st.error(f"Error IMAP: {res_manual['error']}")
                 st.rerun()
-            if st.button("🔁 Re-escanear últimos 14 días", key="btn_rescan_imap_14d", use_container_width=True, help="Vuelve a mirar correos de los últimos 14 días aunque ya se hubieran descargado/vaciado antes (omite las ya guardadas como validadas)."):
+            if st.button("🔁 Re-escanear últimos 45 días", key="btn_rescan_imap_14d", use_container_width=True, help="Vuelve a mirar correos de los últimos 45 días aunque ya se hubieran descargado antes (omite las ya guardadas como validadas)."):
                 res_re = sincronizar_entrada_facturas_imap(
                     force=True,
-                    dias=14,
+                    dias=45,
                     remitente_override=st.session_state.get("imap_from_override"),
                     ignorar_vistos=True,
                 )
