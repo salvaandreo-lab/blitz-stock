@@ -727,7 +727,15 @@ def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
             and str(item.get("name") or "").lower().endswith(EXTENSIONES_FACTURA)
         }
 
+        indice_val_gh = (set(), {}, {})
+        try:
+            indice_val_gh = _indice_validadas_cola()
+        except Exception:
+            indice_val_gh = (set(), {}, {})
+
         for fname, info in remotos.items():
+            if _archivo_cola_ya_validado(b"", fname, indice_val_gh):
+                continue
             p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fname)
             tam_remoto = int(info.get("size") or -1)
             necesita = (not os.path.isfile(p_loc)) or (tam_remoto >= 0 and os.path.getsize(p_loc) != tam_remoto)
@@ -739,6 +747,8 @@ def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
             if r_file.status_code != 200 and info.get("download_url"):
                 r_file = requests.get(info["download_url"], timeout=20)
             if r_file.status_code == 200:
+                if _archivo_cola_ya_validado(r_file.content, fname, indice_val_gh):
+                    continue
                 tmp_path = p_loc + ".tmp"
                 with open(tmp_path, "wb") as f_out:
                     f_out.write(r_file.content)
@@ -879,6 +889,19 @@ def _indice_validadas_cola(validadas=None):
     return exact_direct, bases_direct, docs_por_base
 
 
+def _factura_en_texto_pdf(num_factura, txt_all, txt_alnum):
+    nv = str(num_factura or "").strip().upper()
+    if not nv:
+        return False
+    na = re.sub(r"[^A-Z0-9]", "", nv)
+    if nv in txt_all or (len(na) >= 4 and na in txt_alnum):
+        return True
+    toks = re.findall(r"[A-Z0-9]{2,}", nv)
+    if any(len(t) >= 4 for t in toks) and all(re.search(r"\b" + re.escape(t) + r"\b", txt_all) for t in toks):
+        return True
+    return False
+
+
 def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
     exact_direct, bases_direct, docs_por_base = indice_val
     arch_sin_doc = str(nombre_archivo or "").split(" [Doc ")[0].strip()
@@ -899,8 +922,7 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
                     if len(txt_all.strip()) >= 40:
                         txt_alnum = re.sub(r"[^A-Z0-9]", "", txt_all)
                         for nv in nums_val:
-                            na = re.sub(r"[^A-Z0-9]", "", nv.upper())
-                            if (nv.upper() in txt_all) or (len(na) >= 4 and na in txt_alnum):
+                            if _factura_en_texto_pdf(nv, txt_all, txt_alnum):
                                 return True
                         return False
                 finally:
@@ -918,12 +940,11 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
                 try:
                     n_pags = len(doc)
                     if n_pags > 0:
-                        nums_alnum = [re.sub(r"[^A-Z0-9]", "", nv.upper()) for nv in nums_val]
                         pags_cubiertas = 0
                         for page in doc:
                             txt_p = (page.get_text("text") or "").upper()
                             txt_alnum = re.sub(r"[^A-Z0-9]", "", txt_p)
-                            if any((nv.upper() in txt_p) or (na and na in txt_alnum) for nv, na in zip(nums_val, nums_alnum)):
+                            if any(_factura_en_texto_pdf(nv, txt_p, txt_alnum) for nv in nums_val):
                                 pags_cubiertas += 1
                         if pags_cubiertas >= n_pags:
                             return True
@@ -934,8 +955,8 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
     return False
 
 
-def _purgar_cola_ya_validada():
-    """Elimina de Entrada_Facturas archivos ya validados en Registro_Facturas_Validadas.csv."""
+def _purgar_cola_ya_validada(eliminar_nube=False):
+    """Elimina de Entrada_Facturas (local y opcionalmente GitHub) archivos ya validados en Registro_Facturas_Validadas.csv."""
     if not os.path.isdir(CARPETA_ENTRADA_FACTURAS):
         return []
     indice_val = _indice_validadas_cola()
@@ -950,6 +971,16 @@ def _purgar_cola_ya_validada():
             if _archivo_cola_ya_validado(p_loc, fn, indice_val):
                 os.remove(p_loc)
                 eliminados.append(fn)
+        except Exception:
+            pass
+    if eliminados and eliminar_nube:
+        try:
+            from sync_repo import sync_files_batch
+            sync_files_batch(
+                [],
+                eliminar_rutas=[f"Entrada_Facturas/{fn}" for fn in eliminados],
+                commit_msg=f"Auto-limpiar {len(eliminados)} factura(s) ya validada(s) de Entrada_Facturas",
+            )
         except Exception:
             pass
     return eliminados
@@ -1233,7 +1264,7 @@ def sincronizar_buzon_facturas_con_github(notificar_telegram=False):
         pass
 
     res_imap = sincronizar_entrada_facturas_imap(ttl_segundos=120, dias=45)
-    _purgar_cola_ya_validada()
+    _purgar_cola_ya_validada(eliminar_nube=True)
 
     locales = sorted(
         f for f in os.listdir(CARPETA_ENTRADA_FACTURAS)
@@ -1290,7 +1321,7 @@ def render_modulo_facturas():
         dias=45,
         remitente_override=st.session_state.get("imap_from_override"),
     )
-    _purgar_cola_ya_validada()
+    _purgar_cola_ya_validada(eliminar_nube=True)
     nuevas_totales = list(dict.fromkeys((res_sync_ef.get("descargados") or []) + (res_sync_imap.get("descargados") or [])))
 
     if cfg_imap["configured"]:
@@ -1428,6 +1459,7 @@ def render_modulo_facturas():
                 validadas_lote = list(validadas)
                 resultados = []
                 omitidas_validadas = []
+                rutas_omitidas_cola = []
                 prog = st.progress(0.0, text="Analizando facturas con IA...")
                 for idx, (nom_f, raw_b, es_cola) in enumerate(items_a_procesar):
                     try:
@@ -1458,6 +1490,7 @@ def render_modulo_facturas():
                                     os.remove(p_done)
                                 except Exception:
                                     pass
+                            rutas_omitidas_cola.append(f"Entrada_Facturas/{nom_f}")
                     except Exception as e_f:
                         resultados.append({
                             "archivo": nom_f,
@@ -1479,6 +1512,14 @@ def render_modulo_facturas():
                 prog.empty()
                 st.session_state["resultados_validacion_facturas"] = resultados
                 st.session_state["facturas_omitidas_validadas"] = omitidas_validadas
+                if rutas_omitidas_cola:
+                    try:
+                        from sync_repo import sync_files_batch
+                        sync_files_batch([], eliminar_rutas=list(dict.fromkeys(rutas_omitidas_cola)), commit_msg="Retirar facturas ya validadas de Entrada_Facturas")
+                    except Exception:
+                        pass
+                    st.session_state["facturas_uploader_nonce"] = nonce_up + 1
+                    st.rerun()
 
         omit_prev = st.session_state.get("facturas_omitidas_validadas") or []
         if omit_prev:
@@ -1526,6 +1567,8 @@ def render_modulo_facturas():
                                         except Exception:
                                             pass
                                         rutas_del_lote.append(f"Entrada_Facturas/{base_arch}")
+                    for fn_purg in _purgar_cola_ya_validada(eliminar_nube=False):
+                        rutas_del_lote.append(f"Entrada_Facturas/{fn_purg}")
                     try:
                         from sync_repo import sync_files_batch
                         sync_files_batch(
@@ -1611,11 +1654,13 @@ def render_modulo_facturas():
                                         except Exception:
                                             pass
                                         rutas_del_cola.append(f"Entrada_Facturas/{base_arch_s}")
+                            for fn_purg in _purgar_cola_ya_validada(eliminar_nube=False):
+                                rutas_del_cola.append(f"Entrada_Facturas/{fn_purg}")
                             try:
                                 from sync_repo import sync_files_batch
                                 sync_files_batch(
                                     ["Registro_Facturas_Validadas.csv"],
-                                    eliminar_rutas=rutas_del_cola or None,
+                                    eliminar_rutas=list(dict.fromkeys(rutas_del_cola)) or None,
                                     commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})",
                                 )
                             except Exception:

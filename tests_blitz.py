@@ -947,6 +947,16 @@ def test_16_modulo_facturas_y_cruce(src):
         f"Lucas Caballero FA8378 debía dar VERDE 516.40: {res_fa8378}"
     )
 
+    # 12. Desaparición inmediata tras validar aunque Serie y Factura estén separados en celdas de tabla (26 / 8378)
+    doc_lc = pymupdf.open()
+    pag_lc = doc_lc.new_page()
+    pag_lc.insert_text((72, 72), "LUCAS CABALLERO SL\n30/11/2026\n26\n430005427\n8378\nTOTAL 561.56")
+    pdf_lc_bytes = doc_lc.tobytes()
+    doc_lc.close()
+    idx_lc = mf._indice_validadas_cola([{"Archivo": "FA8378.pdf", "Num_Factura": "26/8378"}])
+    assert mf._archivo_cola_ya_validado(pdf_lc_bytes, "20261202_u2101_FA8378.pdf", idx_lc) is True
+    assert "_purgar_cola_ya_validada(eliminar_nube=True)" in mf_src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
