@@ -425,6 +425,8 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 est_l = "🟡 Revisar abono / tachado"
             elif abs(diff_l) > tolerancia:
                 est_l = "🟡 Diferencia de importe"
+                if match.get("notas") and not incidencias_l:
+                    incidencias_l.append(match["notas"])
             elif incidencias_l and not (match_por_balance and len(incidencias_l) == 1):
                 est_l = "🟡 Revisar incidencia"
             else:
@@ -792,7 +794,18 @@ def render_modulo_facturas():
             for idx_r, r in enumerate(res_list):
                 sem = r["semaforo"]
                 icono = "🟢" if sem == "VERDE" else ("🟡" if sem == "AMARILLO" else "🔴")
-                etiq_est = "OK PARA PAGAR" if sem == "VERDE" else ("REVISAR DIFERENCIA / TACHADO" if sem == "AMARILLO" else "BLOQUEADA / FALTA ALBARÁN")
+                if sem == "VERDE":
+                    etiq_est = "OK PARA PAGAR"
+                elif sem == "AMARILLO":
+                    m_join = " ".join(r.get("motivos") or []).lower()
+                    if "tachad" in m_join:
+                        etiq_est = "REVISAR TACHADO / ABONO"
+                    elif "conciliado" in m_join:
+                        etiq_est = "REVISAR ALBARÁN CONCILIADO"
+                    else:
+                        etiq_est = "REVISAR DIFERENCIA"
+                else:
+                    etiq_est = "BLOQUEADA / FALTA ALBARÁN"
                 res_albs_txt = r.get("resumen_albaranes") or "Sin albarán emparejado"
                 titulo_exp = (
                     f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
