@@ -594,7 +594,7 @@ Estructura exacta de cada factura (sin texto alrededor):
 REGLAS:
 - Si la factura agrupa varios albaranes/entregas, pon TODOS y cada uno en "albaranes_incluidos" con su Base Imponible neta (sin IVA).
 - REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
-- REGLA LUCAS CABALLERO SL: En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
+- REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
@@ -955,7 +955,15 @@ def sincronizar_entrada_facturas_imap(
 
     os.makedirs(CARPETA_ENTRADA_FACTURAS, exist_ok=True)
     meta_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
-    meta = {"last_sync": 0.0, "synced_remote": [], "imap_last_sync": 0.0, "imap_seen_uids": [], "imap_seen_keys": []}
+    meta = {
+        "last_sync": 0.0,
+        "synced_remote": [],
+        "imap_last_sync": 0.0,
+        "imap_seen_uids": [],
+        "imap_seen_keys": [],
+        "imap_uid_files": {},
+        "discarded_files": [],
+    }
     if os.path.isfile(meta_path):
         try:
             with open(meta_path, "r", encoding="utf-8") as f_m:
@@ -976,7 +984,7 @@ def sincronizar_entrada_facturas_imap(
     )
     filtros_rem = [x.strip().lower() for x in re.split(r"[,;]+", filtro_from) if x.strip()]
 
-    indice_val = ([], [], {})
+    indice_val = (set(), set(), {})
     try:
         indice_val = _indice_validadas_cola()
     except Exception:
@@ -984,6 +992,8 @@ def sincronizar_entrada_facturas_imap(
 
     seen_uids = set(meta.get("imap_seen_uids") or [])
     seen_keys = set(meta.get("imap_seen_keys") or [])
+    uid_files = meta.get("imap_uid_files") if isinstance(meta.get("imap_uid_files"), dict) else {}
+    discarded_files = set(meta.get("discarded_files") or [])
     descargados = []
     correos_revisados = 0
 
@@ -994,7 +1004,7 @@ def sincronizar_entrada_facturas_imap(
     mail = None
     try:
         ctx = ssl.create_default_context()
-        mail = imaplib.IMAP4_SSL(cfg["host"], cfg["port"], ssl_context=ctx, timeout=12)
+        mail = imaplib.IMAP4_SSL(cfg["host"], cfg["port"], ssl_context=ctx, timeout=35)
         mail.login(cfg["user"], cfg["password"])
         typ_sel, _ = mail.select("INBOX", readonly=True)
         if typ_sel != "OK":
@@ -1019,7 +1029,21 @@ def sincronizar_entrada_facturas_imap(
         for uid_b in uids:
             uid_str = uid_b.decode("ascii", errors="ignore").strip()
             uid_scope = f"{uid_val}:{uid_str}"
-            if not ignorar_vistos and uid_scope in seen_uids:
+            falta_alguno_en_disco = False
+            if uid_scope in uid_files and isinstance(uid_files.get(uid_scope), list):
+                for df_name in uid_files[uid_scope]:
+                    if df_name in discarded_files:
+                        continue
+                    if os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, df_name)):
+                        continue
+                    if _archivo_cola_ya_validado(b"", df_name, indice_val):
+                        continue
+                    falta_alguno_en_disco = True
+                    break
+            elif uid_scope in seen_uids and uid_scope not in uid_files:
+                falta_alguno_en_disco = True
+
+            if not ignorar_vistos and uid_scope in seen_uids and not falta_alguno_en_disco:
                 continue
 
             typ_h, hdr_data = mail.uid("fetch", uid_b, "(BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE MESSAGE-ID)])")
@@ -1075,28 +1099,35 @@ def sincronizar_entrada_facturas_imap(
                 elif _es_adjunto_factura_valido(fn_dec, len(payload)):
                     candidatos.append((fn_dec, payload))
 
+                archivos_de_este_uid = []
                 for cand_name, cand_bytes in candidatos:
                     clean_name = _limpiar_nombre_archivo_imap(cand_name)
                     attach_key = f"{uid_scope}::{clean_name}"
                     dest_name = f"{fecha_str}_u{uid_str}_{clean_name}"
+                    archivos_de_este_uid.append(dest_name)
                     ya_val_archivo = _archivo_cola_ya_validado(cand_bytes, dest_name, indice_val)
-                    if (not ignorar_vistos and attach_key in seen_keys) or ya_val_archivo:
+                    dest_path = os.path.join(CARPETA_ENTRADA_FACTURAS, dest_name)
+                    en_disco = os.path.isfile(dest_path) and os.path.getsize(dest_path) == len(cand_bytes)
+                    if ya_val_archivo or (not ignorar_vistos and dest_name in discarded_files):
                         seen_keys.add(attach_key)
                         continue
-                    dest_path = os.path.join(CARPETA_ENTRADA_FACTURAS, dest_name)
-                    if not os.path.isfile(dest_path) or os.path.getsize(dest_path) != len(cand_bytes):
+                    if not en_disco:
                         tmp_p = dest_path + ".tmp"
                         with open(tmp_p, "wb") as f_out:
                             f_out.write(cand_bytes)
                         os.replace(tmp_p, dest_path)
                         descargados.append(dest_name)
                     seen_keys.add(attach_key)
+                if archivos_de_este_uid:
+                    prev_list = uid_files.get(uid_scope) or []
+                    uid_files[uid_scope] = sorted(set(prev_list) | set(archivos_de_este_uid))
 
             seen_uids.add(uid_scope)
 
         meta["imap_last_sync"] = ahora
         meta["imap_seen_uids"] = sorted(seen_uids)[-500:]
         meta["imap_seen_keys"] = sorted(seen_keys)[-600:]
+        meta["imap_uid_files"] = uid_files
         try:
             with open(meta_path, "w", encoding="utf-8") as f_w:
                 json.dump(meta, f_w)
@@ -1164,6 +1195,8 @@ def render_modulo_facturas():
         flash_fac = st.session_state.pop("factura_guardada_flash", "")
         if flash_fac:
             st.success(flash_fac)
+        if cfg_imap["configured"] and not res_sync_imap.get("ok") and res_sync_imap.get("error"):
+            st.warning(f"⚠️ Aviso al consultar correo IMAP (`{cfg_imap['user']}`): {res_sync_imap['error']}. Pulsa **🔄 Buzón** para reintentar.")
 
         nonce_up = int(st.session_state.get("facturas_uploader_nonce", 0) or 0)
         col_u1, col_u2 = st.columns([2, 1])
@@ -1207,11 +1240,21 @@ def render_modulo_facturas():
             with c_b1:
                 if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron facturas nuevas al correo o a GitHub"):
                     sincronizar_entrada_facturas_desde_github(force=True)
-                    sincronizar_entrada_facturas_imap(force=True, remitente_override=st.session_state.get("imap_from_override"))
+                    sincronizar_entrada_facturas_imap(force=True, ignorar_vistos=True, remitente_override=st.session_state.get("imap_from_override"))
                     st.rerun()
             with c_b2:
                 objetivos_rm = sel_cola if sel_cola else archivos_cola
                 if archivos_cola and st.button("🗑️ Descartar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos seleccionados de Entrada_Facturas (local y nube)"):
+                    meta_p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
+                    try:
+                        meta_rm = json.load(open(meta_p_rm, "r", encoding="utf-8")) if os.path.isfile(meta_p_rm) else {}
+                        disc_prev = set(meta_rm.get("discarded_files") or [])
+                        disc_prev.update(objetivos_rm)
+                        meta_rm["discarded_files"] = sorted(disc_prev)
+                        with open(meta_p_rm, "w", encoding="utf-8") as f_rmw:
+                            json.dump(meta_rm, f_rmw)
+                    except Exception:
+                        pass
                     rutas_rm = []
                     for fn_rm in objetivos_rm:
                         p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, fn_rm)
@@ -1323,6 +1366,7 @@ def render_modulo_facturas():
                 st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
                 if st.button("🧹 Limpiar", key="btn_limpiar_facturas_res", use_container_width=True, help="Limpia la caja de subida y los resultados pendientes."):
                     st.session_state["resultados_validacion_facturas"] = []
+                    st.session_state["facturas_omitidas_validadas"] = []
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.rerun()
 
