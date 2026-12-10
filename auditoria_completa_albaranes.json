@@ -3076,5 +3076,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "10/12/2026",
+    "numero_albaran": "9-265686909",
+    "numero_secundario": "0162026344/9-265686909",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 276.6,
+    "archivo": "Escaneado_ 20261210-1207.jpg + Escaneado_ 20261210-1206 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
