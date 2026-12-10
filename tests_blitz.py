@@ -928,6 +928,25 @@ def test_16_modulo_facturas_y_cruce(src):
         not_src = f_not.read()
     assert "sincronizar_buzon_facturas_con_github" in not_src and "_lock_facturas" in not_src
 
+    # 11. Lucas Caballero FA8378 (10.350 + 10.479 + 10.590 + 10.893 = 516.40 €) -> VERDE exacto tras restaurar 10479
+    compras_act = mf.cargar_albaranes_compras()
+    res_fa8378 = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "LUCAS CABALLERO SL.",
+        "numero_factura": "26/8378",
+        "fecha_factura": "30/11/2026",
+        "base_imponible_total": 516.40,
+        "total_factura": 561.56,
+        "albaranes_incluidos": [
+            {"num_albaran": "10.350", "fecha": "10/11/2026", "base_imponible": 54.00},
+            {"num_albaran": "10.479", "fecha": "12/11/2026", "base_imponible": 192.80},
+            {"num_albaran": "10.590", "fecha": "17/11/2026", "base_imponible": 125.00},
+            {"num_albaran": "10.893", "fecha": "24/11/2026", "base_imponible": 144.60},
+        ],
+    }, compras=compras_act, validadas=[])
+    assert res_fa8378["semaforo"] == "VERDE" and abs(res_fa8378["diferencia_total"]) <= 0.01, (
+        f"Lucas Caballero FA8378 debía dar VERDE 516.40: {res_fa8378}"
+    )
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
