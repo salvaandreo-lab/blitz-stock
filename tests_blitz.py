@@ -801,6 +801,7 @@ def test_16_modulo_facturas_y_cruce(src):
         mf_src = f_mf.read()
     assert "facturas_uploader_nonce" in mf_src and "uploader_facturas_piloto_{nonce_up}" in mf_src
     assert "REGLA MORALES" in mf_src and "Operación del día" in mf_src
+    assert "gemini-flash-latest" not in mf_src and "gemini-3.6-flash" in mf_src
 
     # 4. Morales sufijo anual (/26), Macanao sin colisión de año y Balance histórico (pág 1-10 Morales real)
     assert mf.numeros_equivalentes("MA-39256/26", "MA-39256") is True

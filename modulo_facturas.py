@@ -588,8 +588,24 @@ REGLAS:
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]
+    parte_o_texto = None
     if ext == ".pdf":
-        parte = types.Part.from_bytes(data=raw_bytes, mime_type="application/pdf")
+        # Si es un PDF digital con texto seleccionable (Morales, Jasa, Cielo de Boca, Pedro Diaz, Makro...),
+        # enviar el texto pagina por pagina ahorra ~95% de tokens y evita errores 503/timeout en lotes de 10+ hojas.
+        try:
+            import fitz
+            doc = fitz.open(stream=raw_bytes, filetype="pdf")
+            textos_pag = []
+            for idx_p, pag in enumerate(doc):
+                t_p = (pag.get_text("text") or "").strip()
+                if t_p:
+                    textos_pag.append(f"=== PÁGINA {idx_p + 1} ===\n{t_p}")
+            if doc.page_count > 0 and len(textos_pag) >= max(1, int(doc.page_count * 0.7)) and sum(len(x) for x in textos_pag) >= 120 * doc.page_count:
+                parte_o_texto = "\n\n".join(textos_pag)
+        except Exception:
+            parte_o_texto = None
+        if parte_o_texto is None:
+            parte_o_texto = types.Part.from_bytes(data=raw_bytes, mime_type="application/pdf")
     else:
         img = Image.open(io.BytesIO(raw_bytes))
         try:
@@ -599,32 +615,49 @@ REGLAS:
         if img.mode not in ("RGB", "L"):
             img = img.convert("RGB")
         img.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
-        parte = img
+        parte_o_texto = img
 
     modelos = [
         "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
         "gemini-3-flash-preview",
-        "gemini-flash-latest",
+        "gemini-3.6-flash",
+        "gemini-3.5-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
     ]
+    import time
     ultimo_err = None
     for mod in modelos:
-        try:
-            resp = client.models.generate_content(model=mod, contents=[prompt, parte])
-            txt = (resp.text or "").strip()
-            m_arr = re.search(r"\[.*\]", txt, re.DOTALL)
-            m_obj = re.search(r"\{.*\}", txt, re.DOTALL)
-            if m_arr and txt.lstrip().startswith("["):
-                parsed = json.loads(m_arr.group(0))
-                if isinstance(parsed, list) and parsed:
-                    return parsed
-            if m_obj:
-                return [json.loads(m_obj.group(0))]
-        except Exception as e:
-            ultimo_err = e
-            msg = str(e).lower()
-            if any(x in msg for x in ("404", "not_found", "429", "resourceexhausted", "quota")):
-                continue
+        for intento in range(2):
+            try:
+                resp = client.models.generate_content(model=mod, contents=[prompt, parte_o_texto])
+                txt = (resp.text or "").strip()
+                txt_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                m_arr = re.search(r"\[.*\]", txt_clean, re.DOTALL)
+                m_obj = re.search(r"\{.*\}", txt_clean, re.DOTALL)
+                if m_arr and txt_clean.lstrip().startswith("["):
+                    parsed = json.loads(m_arr.group(0))
+                    if isinstance(parsed, list) and parsed:
+                        return parsed
+                if m_obj:
+                    parsed_obj = json.loads(m_obj.group(0))
+                    return parsed_obj if isinstance(parsed_obj, list) else [parsed_obj]
+                if m_arr:
+                    parsed = json.loads(m_arr.group(0))
+                    if isinstance(parsed, list) and parsed:
+                        return parsed
+            except Exception as e:
+                ultimo_err = e
+                msg = str(e).lower()
+                if any(x in msg for x in ("404", "not_found", "429", "resourceexhausted", "quota")):
+                    break
+                if intento == 0 and any(x in msg for x in ("503", "unavailable", "deadline", "timeout")):
+                    time.sleep(0.7)
+                    continue
+                break
     raise RuntimeError(f"No se pudo analizar '{nombre_archivo}' con Gemini: {ultimo_err}")
 
 
