@@ -482,12 +482,13 @@ Puede ser:
 1) Factura directa 1 a 1 (ej. La Vaca Rosa, Makro, Coca-Cola) donde figura 1 número de factura y/o 1 número de albarán vinculado.
 2) Factura quincenal o mensual con varios albaranes desglosados (ej. Cielo de Boca, Pedro Díaz, Riscales, Jasa/Joaquín Ayora, Morales).
 3) Abono o factura rectificativa (importes negativos -> "es_abono": true).
+4) PDF multipágina con VARIAS facturas independientes juntas dentro del mismo PDF: en ese caso devuelve un ARRAY JSON `[ { ... }, { ... } ]` con una entrada por factura. Si es una sola factura, devuelve un objeto JSON `{ ... }`.
 
-Extrae EXCLUSIVAMENTE un JSON válido con esta estructura exacta (sin texto alrededor):
+Estructura exacta de cada factura (sin texto alrededor):
 {
   "proveedor": "Nombre oficial del proveedor (no Blitz Food)",
   "numero_factura": "Número COMPLETO de factura (con serie/prefijo)",
-  "numero_albaran_vinculado": "Si solo hay 1 albarán vinculado en cabecera/cuerpo (ej. 1-005608 o A26/26958), ponlo aquí; si hay varios desglosados en lista, pon ''",
+  "numero_albaran_vinculado": "Si solo hay 1 albarán vinculado en cabecera/cuerpo (ej. 1-005608, A26/26958 o MA-41150), ponlo aquí; si hay varios desglosados en lista, pon ''",
   "fecha_factura": "DD/MM/AAAA",
   "centro": "Blitz Juan de Borbón / Blitz Ronda Sur / Eventos / Desconocido",
   "es_abono": false,
@@ -495,11 +496,12 @@ Extrae EXCLUSIVAMENTE un JSON válido con esta estructura exacta (sin texto alre
   "cuota_iva": 0.00,
   "total_factura": 0.00,
   "albaranes_incluidos": [
-    {"num_albaran": "Ej. A26/52234", "fecha": "DD/MM/AAAA", "base_imponible": 0.00}
+    {"num_albaran": "Ej. MA-41150 o A26/52234", "fecha": "DD/MM/AAAA", "base_imponible": 0.00}
   ]
 }
 REGLAS:
 - Si la factura agrupa varios albaranes/entregas, pon TODOS y cada uno en "albaranes_incluidos" con su Base Imponible neta (sin IVA).
+- REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]
@@ -527,9 +529,14 @@ REGLAS:
         try:
             resp = client.models.generate_content(model=mod, contents=[prompt, parte])
             txt = (resp.text or "").strip()
-            m = re.search(r"\{.*\}", txt, re.DOTALL)
-            if m:
-                return json.loads(m.group(0))
+            m_arr = re.search(r"\[.*\]", txt, re.DOTALL)
+            m_obj = re.search(r"\{.*\}", txt, re.DOTALL)
+            if m_arr and txt.lstrip().startswith("["):
+                parsed = json.loads(m_arr.group(0))
+                if isinstance(parsed, list) and parsed:
+                    return parsed
+            if m_obj:
+                return [json.loads(m_obj.group(0))]
         except Exception as e:
             ultimo_err = e
             msg = str(e).lower()
@@ -613,11 +620,14 @@ def render_modulo_facturas():
                 prog = st.progress(0.0, text="Analizando facturas con IA...")
                 for idx, (nom_f, raw_b, es_cola) in enumerate(items_a_procesar):
                     try:
-                        datos_ia = _analizar_factura_ia(raw_b, nom_f, api_key)
-                        cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas)
-                        cruce["archivo"] = nom_f
-                        cruce["es_cola"] = es_cola
-                        resultados.append(cruce)
+                        lista_ia = _analizar_factura_ia(raw_b, nom_f, api_key)
+                        if isinstance(lista_ia, dict):
+                            lista_ia = [lista_ia]
+                        for sub_idx, datos_ia in enumerate(lista_ia):
+                            cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas)
+                            cruce["archivo"] = nom_f if len(lista_ia) == 1 else f"{nom_f} [Doc {sub_idx + 1}]"
+                            cruce["es_cola"] = es_cola and (sub_idx == len(lista_ia) - 1)
+                            resultados.append(cruce)
                     except Exception as e_f:
                         resultados.append({
                             "archivo": nom_f,

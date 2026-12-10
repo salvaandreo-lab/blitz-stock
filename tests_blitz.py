@@ -800,6 +800,7 @@ def test_16_modulo_facturas_y_cruce(src):
     with open(os.path.join(BASE_DIR, "modulo_facturas.py"), "r", encoding="utf-8") as f_mf:
         mf_src = f_mf.read()
     assert "facturas_uploader_nonce" in mf_src and "uploader_facturas_piloto_{nonce_up}" in mf_src
+    assert "REGLA MORALES" in mf_src and "Operación del día" in mf_src
 
 
 def main():
