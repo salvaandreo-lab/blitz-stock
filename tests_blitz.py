@@ -886,7 +886,7 @@ def test_16_modulo_facturas_y_cruce(src):
     assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_FA8377.pdf", idx_val_test) is True
     assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_Factura_1-007729.pdf", idx_val_test) is True
     assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_FA8378.pdf", idx_val_test) is False
-    assert "_purgar_cola_ya_validada()" in mf_src and "ya_validada" in mf_src
+    assert "_purgar_cola_ya_validada(" in mf_src and "ya_validada" in mf_src
 
     # 9. Nicolás y Valero primeros de noviembre (A26/67.530 y A26/67.620 vinculados a NOV-BAL-009 y NOV-BAL-018)
     for fac_nv, alb_nv, centro_nv, f_nv in [
