@@ -1,3 +1,12 @@
 ﻿Id_Factura,Fecha_Validacion,Fecha_Factura,Proveedor,Centro,Num_Factura,Base_Imponible_Factura,Total_Factura,Base_Albaranes_App,Diferencia,Estado_Semaforo,Albaranes_Conciliados,Archivo,Notas
 FAC-261210091144-296,10/12/2026,01/12/2026,La Vaca Rosa,Desconocido,1 007729,333.53,366.88,333.50,0.03,VERDE,ALB-261201130513,Factura 1-007729.pdf,Validación OK
 FAC-261210094710-680,10/12/2026,26/11/2026,Morales,Blitz Juan de Borbón,M 19481/26,108.00,118.80,0.00,108.00,AMARILLO,ALB-261125125059,document.pdf [Doc 10],Descuadre total entre factura (108.00 €) y albaranes app (0.00 €): +108.00 €.
+FAC-261210094929-486,10/12/2026,04/11/2026,Morales,Blitz Ronda Sur,M 18005/26,123.85,136.24,123.85,0.00,VERDE,NOV-BAL-011,document.pdf [Doc 1],Validación OK
+FAC-261210094929-487,10/12/2026,05/11/2026,Morales,Blitz Juan de Borbón,M 18119/26,163.68,170.23,163.68,0.00,VERDE,NOV-BAL-019,document.pdf [Doc 2],Validación OK
+FAC-261210094929-489,10/12/2026,11/11/2026,Morales,Blitz Ronda Sur,M 18479/26,128.50,138.50,128.50,0.00,VERDE,ALB-HIST-0163,document.pdf [Doc 3],Validación OK
+FAC-261210094929-490,10/12/2026,18/11/2026,Morales,Blitz Ronda Sur,M 18933/26,17.40,18.10,17.40,0.00,VERDE,ALB-261201120953,document.pdf [Doc 4],Validación OK
+FAC-261210094929-492,10/12/2026,18/11/2026,Morales,Blitz Ronda Sur,M 18934/26,210.00,221.64,210.00,0.00,VERDE,ALB-261201120902,document.pdf [Doc 5],Validación OK
+FAC-261210094929-495,10/12/2026,19/11/2026,Morales,Blitz Juan de Borbón,M 19030/26,285.93,304.71,285.94,-0.01,VERDE,ALB-261125154154,document.pdf [Doc 6],Validación OK
+FAC-261210094929-496,10/12/2026,25/11/2026,Morales,Blitz Ronda Sur,M 19366/26,34.80,36.19,34.80,0.00,VERDE,ALB-261201140901,document.pdf [Doc 7],Validación OK
+FAC-261210094929-498,10/12/2026,25/11/2026,Morales,Blitz Ronda Sur,M 19369/26,295.50,315.69,295.50,0.00,VERDE,ALB-261201140902,document.pdf [Doc 8],Validación OK
+FAC-261210094929-499,10/12/2026,26/11/2026,Morales,Blitz Juan de Borbón,M 19480/26,156.00,162.24,156.00,0.00,VERDE,ALB-261125122459,document.pdf [Doc 9],Validación OK
