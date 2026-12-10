@@ -1044,7 +1044,12 @@ def sincronizar_entrada_facturas_imap(
         except Exception:
             pass
 
-        typ_s, data_uids = mail.uid("search", None, f'(SINCE "{fecha_imap}")')
+        if len(filtros_rem) == 1 and '"' not in filtros_rem[0]:
+            typ_s, data_uids = mail.uid("search", None, f'(SINCE "{fecha_imap}" FROM "{filtros_rem[0]}")')
+            if typ_s != "OK":
+                typ_s, data_uids = mail.uid("search", None, f'(SINCE "{fecha_imap}")')
+        else:
+            typ_s, data_uids = mail.uid("search", None, f'(SINCE "{fecha_imap}")')
         if typ_s != "OK" or not data_uids or not data_uids[0]:
             meta["imap_last_sync"] = ahora
             with open(meta_path, "w", encoding="utf-8") as f_w:
