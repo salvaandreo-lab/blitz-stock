@@ -333,6 +333,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     suma_bases_app = 0.0
     suma_bases_factura_lineas = 0.0
     ids_encontrados = []
+    etiquetas_emparejados = []
 
     for alb in albs_in:
         n_alb = str(alb.get("num_albaran", "") or "").strip()
@@ -393,6 +394,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             faltantes += 1
             detalles_cruce.append({
                 "Albarán Factura": n_alb or "-",
+                "Albarán App": "❌ No encontrado",
                 "Fecha": str(alb.get("fecha", "") or fecha_fac),
                 "Base Factura (€)": bi_linea_fac,
                 "Base App (€)": 0.0,
@@ -403,6 +405,10 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             })
         else:
             ids_encontrados.append(match["id_albaran"] or match["num_albaran"])
+            etiq_app = f"Alb. {match['num_albaran']}" if match["num_albaran"] else f"Balance {match['id_albaran']}"
+            if match.get("fecha"):
+                etiq_app += f" ({match['fecha']})"
+            etiquetas_emparejados.append(etiq_app)
             suma_bases_app += match["base_imponible"]
             diff_l = round(bi_linea_fac - match["base_imponible"], 2)
             incidencias_l = []
@@ -426,6 +432,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
 
             detalles_cruce.append({
                 "Albarán Factura": n_alb or match["num_albaran"],
+                "Albarán App": f"{match['num_albaran'] or 'Balance'} ({match['id_albaran']})",
                 "Fecha": match["fecha"] or str(alb.get("fecha", "") or fecha_fac),
                 "Base Factura (€)": bi_linea_fac,
                 "Base App (€)": match["base_imponible"],
@@ -462,6 +469,13 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     else:
         semaforo = "VERDE"
 
+    if len(etiquetas_emparejados) == 0:
+        resumen_albs = "Sin albarán emparejado"
+    elif len(etiquetas_emparejados) == 1:
+        resumen_albs = etiquetas_emparejados[0]
+    else:
+        resumen_albs = f"{len(etiquetas_emparejados)} Albs: " + ", ".join(etiquetas_emparejados[:3]) + ("..." if len(etiquetas_emparejados) > 3 else "")
+
     return {
         "proveedor": prov_fac,
         "numero_factura": num_fac,
@@ -476,6 +490,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         "motivos": motivos,
         "detalles": detalles_cruce,
         "ids_conciliados": ids_encontrados,
+        "resumen_albaranes": resumen_albs,
     }
 
 
@@ -682,6 +697,7 @@ def render_modulo_facturas():
             else:
                 compras = cargar_albaranes_compras()
                 validadas = cargar_facturas_validadas()
+                validadas_lote = list(validadas)
                 resultados = []
                 prog = st.progress(0.0, text="Analizando facturas con IA...")
                 for idx, (nom_f, raw_b, es_cola) in enumerate(items_a_procesar):
@@ -690,10 +706,16 @@ def render_modulo_facturas():
                         if isinstance(lista_ia, dict):
                             lista_ia = [lista_ia]
                         for sub_idx, datos_ia in enumerate(lista_ia):
-                            cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas)
+                            cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas_lote)
                             cruce["archivo"] = nom_f if len(lista_ia) == 1 else f"{nom_f} [Doc {sub_idx + 1}]"
                             cruce["es_cola"] = es_cola and (sub_idx == len(lista_ia) - 1)
                             resultados.append(cruce)
+                            if cruce.get("ids_conciliados") or cruce.get("numero_factura"):
+                                validadas_lote.append({
+                                    "Proveedor": cruce.get("proveedor", ""),
+                                    "Num_Factura": cruce.get("numero_factura", ""),
+                                    "Albaranes_Conciliados": "; ".join(cruce.get("ids_conciliados") or []),
+                                })
                     except Exception as e_f:
                         resultados.append({
                             "archivo": nom_f,
@@ -731,13 +753,50 @@ def render_modulo_facturas():
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.rerun()
 
+            if n_verde > 0:
+                if st.button(f"✅ Validar TODAS las Verdes del tirón ({n_verde})", type="primary", use_container_width=True, key="btn_save_todas_verdes"):
+                    ids_guardados_lote = []
+                    rutas_del_lote = []
+                    restantes_lote = []
+                    for item_l in res_list:
+                        if item_l.get("semaforo") == "VERDE":
+                            id_gl = guardar_factura_validada(item_l, archivo_nombre=item_l.get("archivo", ""))
+                            ids_guardados_lote.append(id_gl)
+                            if item_l.get("es_cola") and item_l.get("archivo"):
+                                base_arch = item_l["archivo"].split(" [Doc ")[0]
+                                p_cl = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch)
+                                if os.path.isfile(p_cl):
+                                    try:
+                                        os.remove(p_cl)
+                                    except Exception:
+                                        pass
+                                    rutas_del_lote.append(f"Entrada_Facturas/{base_arch}")
+                        else:
+                            restantes_lote.append(item_l)
+                    try:
+                        from sync_repo import sync_files_batch
+                        sync_files_batch(
+                            ["Registro_Facturas_Validadas.csv"],
+                            eliminar_rutas=list(dict.fromkeys(rutas_del_lote)) or None,
+                            commit_msg=f"Validar lote de {len(ids_guardados_lote)} facturas OK",
+                        )
+                    except Exception:
+                        pass
+                    st.session_state["resultados_validacion_facturas"] = restantes_lote
+                    st.session_state["facturas_uploader_nonce"] = nonce_up + 1
+                    st.session_state["factura_guardada_flash"] = (
+                        f"💾 Guardadas **{len(ids_guardados_lote)} facturas VERDES** en `Registro_Facturas_Validadas.csv` y casilla liberada."
+                    )
+                    st.rerun()
+
             for idx_r, r in enumerate(res_list):
                 sem = r["semaforo"]
                 icono = "🟢" if sem == "VERDE" else ("🟡" if sem == "AMARILLO" else "🔴")
                 etiq_est = "OK PARA PAGAR" if sem == "VERDE" else ("REVISAR DIFERENCIA / TACHADO" if sem == "AMARILLO" else "BLOQUEADA / FALTA ALBARÁN")
+                res_albs_txt = r.get("resumen_albaranes") or "Sin albarán emparejado"
                 titulo_exp = (
                     f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
-                    f"({r['fecha_factura'] or '-'}) · Factura: {r['base_imponible_factura']:.2f} € vs App: {r['base_albaranes_app']:.2f} € "
+                    f"({r['fecha_factura'] or '-'}) ➔ {res_albs_txt} · {r['base_imponible_factura']:.2f} € vs {r['base_albaranes_app']:.2f} € "
                     f"(Dif: {r['diferencia_total']:+.2f} €)"
                 )
                 with st.expander(titulo_exp, expanded=(sem != "VERDE" or len(res_list) <= 3)):
@@ -748,7 +807,7 @@ def render_modulo_facturas():
                             else:
                                 st.warning(f"• {mot}")
                     else:
-                        st.success("✅ Todos los albaranes figuran registrados y la suma cuadra dentro de ±0,05 €.")
+                        st.success(f"✅ Correcta para pagar · Emparejada con **{res_albs_txt}** (suma cuadra dentro de ±0,05 €).")
 
                     if r["detalles"] and pd is not None:
                         st.dataframe(pd.DataFrame(r["detalles"]), use_container_width=True, hide_index=True)

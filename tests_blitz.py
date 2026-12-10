@@ -815,6 +815,7 @@ def test_16_modulo_facturas_y_cruce(src):
         "albaranes_incluidos": [{"num_albaran": "MA-39256/26", "fecha": "09/11/2026", "base_imponible": 128.50}],
     }, compras=compras, validadas=[])
     assert res_morales_39256["semaforo"] == "VERDE", f"Morales MA-39256/26 debía dar VERDE: {res_morales_39256}"
+    assert "MA-39256" in res_morales_39256.get("resumen_albaranes", ""), f"Falta albarán emparejado en resumen: {res_morales_39256}"
 
     res_morales_bal = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
