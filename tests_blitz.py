@@ -764,6 +764,17 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras, validadas=[])
     assert res_ok["semaforo"] == "VERDE", f"Se esperaba VERDE, obtenido {res_ok}"
 
+    # 1b. Factura 1 007729 donde la IA pone en línea el nº interno de albarán (1-005658) y en Compras figura 1 007729 (dif 0.03 € <= 0.05 €) -> VERDE
+    res_vaca_sec = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+        "numero_factura": "1 007729",
+        "fecha_factura": "01/12/2026",
+        "base_imponible_total": 333.53,
+        "total_factura": 366.88,
+        "albaranes_incluidos": [{"num_albaran": "1-005658", "fecha": "01/12/2026", "base_imponible": 333.53}],
+    }, compras=compras, validadas=[])
+    assert res_vaca_sec["semaforo"] == "VERDE", f"Factura 1 007729/1-005658 debía dar VERDE, obtenido {res_vaca_sec}"
+
     # 2. Diferencia superior a ±0.05 € -> AMARILLO (principio cero falsos verdes)
     res_diff = mf.cruzar_factura_contra_albaranes({
         "proveedor": "La Vaca Rosa",

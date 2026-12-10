@@ -149,11 +149,43 @@ def _extraer_nums_de_notas(notas):
     return hallados
 
 
+def _indice_auditoria_secundarios():
+    """Indexa números secundarios (y principales) por archivo/proveedor desde auditoria_completa_albaranes.json."""
+    por_archivo = {}
+    por_num_prov = []
+    if not os.path.isfile(ARCHIVO_AUDITORIA_ALBARANES):
+        return por_archivo, por_num_prov
+    try:
+        with open(ARCHIVO_AUDITORIA_ALBARANES, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        for item in (data if isinstance(data, list) else []):
+            nums = []
+            for k in ("numero_albaran", "numero_secundario"):
+                v = str(item.get(k, "") or "").strip()
+                if v:
+                    for tok in re.split(r"[,;]+", v):
+                        ts = tok.strip()
+                        if len(ts) >= 3:
+                            nums.append(ts)
+            if not nums:
+                continue
+            arch = str(item.get("archivo", "") or "").strip()
+            for a_part in arch.split("+"):
+                ap = a_part.strip()
+                if ap:
+                    por_archivo.setdefault(ap, []).extend(nums)
+            por_num_prov.append((str(item.get("proveedor", "") or ""), nums))
+    except Exception:
+        pass
+    return por_archivo, por_num_prov
+
+
 def cargar_albaranes_compras(ruta_csv=None):
     ruta = ruta_csv or ARCHIVO_COMPRAS_ALBARANES
     filas = []
     if not os.path.isfile(ruta):
         return filas
+    aud_por_arch, aud_por_num = _indice_auditoria_secundarios() if ruta == ARCHIVO_COMPRAS_ALBARANES else ({}, [])
     with open(ruta, "r", encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             try:
@@ -164,18 +196,33 @@ def cargar_albaranes_compras(ruta_csv=None):
             num_princ = str(r.get("Num_Albaran", "")).strip()
             if num_princ:
                 nums_extra.insert(0, num_princ)
+            prov_row = str(r.get("Proveedor", "")).strip()
+            arch_row = str(r.get("Archivo", "")).strip()
+            for a_part in arch_row.split("+"):
+                ap = a_part.strip()
+                if ap and ap in aud_por_arch:
+                    nums_extra.extend(aud_por_arch[ap])
+            if num_princ:
+                for p_aud, nums_aud in aud_por_num:
+                    if proveedores_equivalentes(prov_row, p_aud) and any(numeros_equivalentes(num_princ, na) for na in nums_aud):
+                        nums_extra.extend(nums_aud)
+            # Deduplicar preservando orden
+            nums_unicos = []
+            for nx in nums_extra:
+                if nx and nx not in nums_unicos:
+                    nums_unicos.append(nx)
             notas_txt = str(r.get("Notas", ""))
             tiene_tachado = ("tachado" in notas_txt.lower()) or ("modificado albarán" in notas_txt.lower())
             filas.append({
                 "id_albaran": str(r.get("Id_Albaran", "")).strip(),
                 "fecha": str(r.get("Fecha", "")).strip(),
-                "proveedor": str(r.get("Proveedor", "")).strip(),
+                "proveedor": prov_row,
                 "centro": str(r.get("Centro", "")).strip(),
                 "base_imponible": round(bi, 2),
                 "semana": str(r.get("Semana_Operativa", "")).strip(),
-                "archivo": str(r.get("Archivo", "")).strip(),
+                "archivo": arch_row,
                 "num_albaran": num_princ,
-                "numeros_busqueda": nums_extra,
+                "numeros_busqueda": nums_unicos,
                 "notas": notas_txt,
                 "tiene_tachado": tiene_tachado,
             })
@@ -226,16 +273,20 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             ya_validada = True
             break
 
-    albs_in = factura_ia.get("albaranes_incluidos") or []
+    albs_in = [dict(a) for a in (factura_ia.get("albaranes_incluidos") or [])]
+    num_alt_cab = str(factura_ia.get("numero_albaran_vinculado", "") or "").strip()
     # Si es factura directa 1-a-1 sin lista desglosada, construir línea única con nº factura / vinculado
     if not albs_in:
-        num_alt = str(factura_ia.get("numero_albaran_vinculado", "") or "").strip()
         albs_in = [{
-            "num_albaran": num_alt or num_fac,
-            "num_alternativo": num_fac if num_alt else "",
+            "num_albaran": num_alt_cab or num_fac,
+            "num_alternativo": num_fac if num_alt_cab else "",
             "fecha": fecha_fac,
             "base_imponible": bi_fac,
         }]
+    elif len(albs_in) == 1:
+        # En facturas 1-a-1 (ej. La Vaca Rosa: Factura 1 007729 / Albarán 1-005658), aceptar ambos nº en el cruce
+        extras_1 = [x for x in (albs_in[0].get("num_alternativo", ""), num_alt_cab, num_fac) if str(x or "").strip()]
+        albs_in[0]["num_alternativo"] = extras_1
 
     albaranes_conciliados_prev = set()
     for fv in validadas:
@@ -254,7 +305,11 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
 
     for alb in albs_in:
         n_alb = str(alb.get("num_albaran", "") or "").strip()
-        n_alt = str(alb.get("num_alternativo", "") or "").strip()
+        raw_alt = alb.get("num_alternativo", "")
+        if isinstance(raw_alt, (list, tuple, set)):
+            lista_alt = [str(x or "").strip() for x in raw_alt if str(x or "").strip()]
+        else:
+            lista_alt = [str(raw_alt or "").strip()] if str(raw_alt or "").strip() else []
         try:
             bi_linea_fac = round(float(alb.get("base_imponible", 0.0) or 0.0), 2)
         except (ValueError, TypeError):
@@ -265,7 +320,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         for comp in compras:
             if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                 continue
-            cand_nums = [n for n in (n_alb, n_alt) if n]
+            cand_nums = [n for n in ([n_alb] + lista_alt) if n]
             if any(numeros_equivalentes(c_n, comp_n) for c_n in cand_nums for comp_n in comp["numeros_busqueda"]):
                 match = comp
                 break
