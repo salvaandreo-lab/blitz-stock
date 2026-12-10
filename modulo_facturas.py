@@ -563,13 +563,18 @@ def render_modulo_facturas():
     ])
 
     with tab_val:
+        flash_fac = st.session_state.pop("factura_guardada_flash", "")
+        if flash_fac:
+            st.success(flash_fac)
+
+        nonce_up = int(st.session_state.get("facturas_uploader_nonce", 0) or 0)
         col_u1, col_u2 = st.columns([2, 1])
         with col_u1:
             subidos = st.file_uploader(
                 "Arrastra aquí 1 o varios PDFs / fotos de facturas (lotes de Morales, Cielo de Boca, Pedro Díaz, Jasa, La Vaca Rosa, Makro...):",
                 type=["pdf", "png", "jpg", "jpeg", "webp"],
                 accept_multiple_files=True,
-                key="uploader_facturas_piloto",
+                key=f"uploader_facturas_piloto_{nonce_up}",
             )
         with col_u2:
             archivos_cola = sorted(
@@ -638,11 +643,17 @@ def render_modulo_facturas():
             n_verde = sum(1 for r in res_list if r["semaforo"] == "VERDE")
             n_amarillo = sum(1 for r in res_list if r["semaforo"] == "AMARILLO")
             n_rojo = sum(1 for r in res_list if r["semaforo"] == "ROJO")
-            c_m1, c_m2, c_m3, c_m4 = st.columns(4)
+            c_m1, c_m2, c_m3, c_m4, c_m5 = st.columns([1, 1, 1, 1, 0.9])
             c_m1.metric("Total analizadas", len(res_list))
             c_m2.metric("🟢 OK para pagar", n_verde)
             c_m3.metric("🟡 Revisar diferencia", n_amarillo)
             c_m4.metric("🔴 Bloqueadas / Falta", n_rojo)
+            with c_m5:
+                st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+                if st.button("🧹 Limpiar", key="btn_limpiar_facturas_res", use_container_width=True, help="Limpia la caja de subida y los resultados pendientes."):
+                    st.session_state["resultados_validacion_facturas"] = []
+                    st.session_state["facturas_uploader_nonce"] = nonce_up + 1
+                    st.rerun()
 
             for idx_r, r in enumerate(res_list):
                 sem = r["semaforo"]
@@ -685,12 +696,32 @@ def render_modulo_facturas():
                             use_container_width=True,
                         ):
                             id_g = guardar_factura_validada(r, archivo_nombre=r["archivo"])
+                            rutas_del_cola = []
+                            if r.get("es_cola") and r.get("archivo"):
+                                p_cola = os.path.join(CARPETA_ENTRADA_FACTURAS, r["archivo"])
+                                if os.path.isfile(p_cola):
+                                    try:
+                                        os.remove(p_cola)
+                                    except Exception:
+                                        pass
+                                    rutas_del_cola.append(f"Entrada_Facturas/{r['archivo']}")
                             try:
                                 from sync_repo import sync_files_batch
-                                sync_files_batch(["Registro_Facturas_Validadas.csv"], commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})")
+                                sync_files_batch(
+                                    ["Registro_Facturas_Validadas.csv"],
+                                    eliminar_rutas=rutas_del_cola or None,
+                                    commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})",
+                                )
                             except Exception:
                                 pass
-                            st.success(f"💾 Factura guardada como **{id_g}** en `Registro_Facturas_Validadas.csv`.")
+                            restantes = [item for idx_item, item in enumerate(res_list) if idx_item != idx_r]
+                            st.session_state["resultados_validacion_facturas"] = restantes
+                            st.session_state["facturas_uploader_nonce"] = nonce_up + 1
+                            st.session_state["factura_guardada_flash"] = (
+                                f"💾 Factura **{r['proveedor']} ({r['numero_factura'] or r['archivo']})** guardada como **{id_g}** "
+                                f"en `Registro_Facturas_Validadas.csv` y casilla de subida liberada."
+                            )
+                            st.rerun()
                     with col_act2:
                         if sem != "VERDE":
                             if st.button("🔔 Avisar Incidencia por Telegram", key=f"btn_tg_fac_{idx_r}_{r['archivo']}", use_container_width=True):

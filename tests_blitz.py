@@ -797,6 +797,10 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras, validadas=[])
     assert res_miss["semaforo"] == "ROJO", f"Se esperaba ROJO, obtenido {res_miss}"
 
+    with open(os.path.join(BASE_DIR, "modulo_facturas.py"), "r", encoding="utf-8") as f_mf:
+        mf_src = f_mf.read()
+    assert "facturas_uploader_nonce" in mf_src and "uploader_facturas_piloto_{nonce_up}" in mf_src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
