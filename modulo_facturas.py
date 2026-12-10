@@ -1,0 +1,675 @@
+# -*- coding: utf-8 -*-
+"""
+MÓDULO: Validador de Facturas vs Albaranes (Perfil Facturación - Fase Piloto)
+Blitz Burger / Blitz Food S.L.
+"""
+
+import os
+import re
+import csv
+import json
+import datetime
+import unicodedata
+try:
+    import streamlit as st
+except ImportError:
+    st = None
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+from PIL import Image, ImageOps
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+CARPETA_ENTRADA_FACTURAS = os.path.join(BASE_DIR, "Entrada_Facturas")
+ARCHIVO_COMPRAS_ALBARANES = os.path.join(BASE_DIR, "Registro_Albaranes_Compras.csv")
+ARCHIVO_FACTURAS_VALIDADAS = os.path.join(BASE_DIR, "Registro_Facturas_Validadas.csv")
+ARCHIVO_AUDITORIA_ALBARANES = os.path.join(BASE_DIR, "auditoria_completa_albaranes.json")
+EXTENSIONES_FACTURA = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
+TOLERANCIA_EUROS = 0.05
+
+os.makedirs(CARPETA_ENTRADA_FACTURAS, exist_ok=True)
+
+
+def _norm_txt(texto):
+    if not texto:
+        return ""
+    t = str(texto).strip().lower()
+    t = unicodedata.normalize("NFD", t)
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    t = re.sub(r"\b(s\.?a\.?u?\.?|s\.?l\.?u?\.?)\b", "", t)
+    t = re.sub(r"[^\w\s]", "", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+_MAPA_PROV = {
+    "makro": "Makro",
+    "morales": "Morales",
+    "hermanos morales": "Morales",
+    "joaquin ayora": "Joaquín Ayora",
+    "ayora": "Joaquín Ayora",
+    "jasa": "Joaquín Ayora",
+    "lucas caballero": "Lucas Caballero",
+    "pedro diaz": "Pedro Díaz",
+    "pedrodiaz": "Pedro Díaz",
+    "macanao": "Macanao",
+    "angel linares": "Ángel Linares",
+    "la vaca rosa": "La Vaca Rosa",
+    "vaca rosa": "La Vaca Rosa",
+    "paco rosa": "La Vaca Rosa",
+    "aceites manzano": "Aceites Manzano",
+    "manzano": "Aceites Manzano",
+    "cielo de boca": "Cielo de Boca",
+    "coca cola": "Coca-Cola",
+    "coca-cola": "Coca-Cola",
+    "cocacola": "Coca-Cola",
+    "andres marmol": "Andrés Mármol",
+    "nicolas valero": "Nicolás y Valero",
+    "nicolas y valero": "Nicolás y Valero",
+    "riscales": "Riscales",
+}
+
+
+def normalizar_proveedor_factura(nombre_crudo):
+    if not nombre_crudo:
+        return "Varios"
+    n = _norm_txt(nombre_crudo)
+    for k, canon in _MAPA_PROV.items():
+        if k in n or n in k:
+            return canon
+    return str(nombre_crudo).strip()
+
+
+def proveedores_equivalentes(prov_a, prov_b):
+    a_can = _norm_txt(normalizar_proveedor_factura(prov_a))
+    b_can = _norm_txt(normalizar_proveedor_factura(prov_b))
+    if a_can and b_can and (
+        a_can == b_can
+        or (len(a_can) >= 4 and a_can in b_can)
+        or (len(b_can) >= 4 and b_can in a_can)
+    ):
+        return True
+    a_raw = _norm_txt(prov_a)
+    b_raw = _norm_txt(prov_b)
+    return bool(a_raw and b_raw and (a_raw in b_raw or b_raw in a_raw))
+
+
+def _variantes_num(num_str):
+    s = str(num_str or "").strip().lower()
+    if not s:
+        return set(), ""
+    compact = re.sub(r"[^a-z0-9]", "", s)
+    if compact in ("16785321", "16750420", "785321", "750420", "b75760785", "esb75760785"):
+        return set(), ""
+    variantes = set()
+    if len(compact) >= 4:
+        variantes.add(compact)
+    tokens = [re.sub(r"[^a-z0-9]", "", t) for t in re.split(r"[\s\-/]+", s) if t]
+    if len(tokens) >= 2 and len(tokens[-1]) >= 4:
+        variantes.add(tokens[-1])
+        sin_c = tokens[-1].lstrip("0")
+        if len(sin_c) >= 4:
+            variantes.add(sin_c)
+    elif len(compact) >= 5:
+        sin_c = compact.lstrip("0")
+        if len(sin_c) >= 4:
+            variantes.add(sin_c)
+    if len(compact) >= 7 and compact[0] in "123456789" and compact[1:].isdigit() and compact[1:].startswith("00"):
+        variantes.add(compact[1:])
+        sin_c2 = compact[1:].lstrip("0")
+        if len(sin_c2) >= 4:
+            variantes.add(sin_c2)
+    return variantes, compact
+
+
+def numeros_equivalentes(num_a, num_b):
+    a_raw = str(num_a or "").strip().lower()
+    b_raw = str(num_b or "").strip().lower()
+    if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
+        return False
+    vars_a, comp_a = _variantes_num(a_raw)
+    vars_b, comp_b = _variantes_num(b_raw)
+    if not comp_a or not comp_b:
+        return False
+    if a_raw == b_raw or (len(comp_a) >= 4 and comp_a == comp_b):
+        return True
+    return bool(vars_a & vars_b)
+
+
+def _extraer_nums_de_notas(notas):
+    txt = str(notas or "")
+    hallados = []
+    for m in re.finditer(r"(?:n[ºo°]:?\s*|alb\.?\s*|pv|alv|ma-|a26/)([a-z0-9\-/.,]{3,})", txt, re.IGNORECASE):
+        full = m.group(0)
+        part = m.group(1)
+        for tok in (full, part):
+            tok_c = tok.strip(".,;:()[] ")
+            if len(tok_c) >= 4:
+                hallados.append(tok_c)
+    return hallados
+
+
+def cargar_albaranes_compras(ruta_csv=None):
+    ruta = ruta_csv or ARCHIVO_COMPRAS_ALBARANES
+    filas = []
+    if not os.path.isfile(ruta):
+        return filas
+    with open(ruta, "r", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            try:
+                bi = float(str(r.get("Base_Imponible", "0") or "0").replace(",", "."))
+            except ValueError:
+                bi = 0.0
+            nums_extra = _extraer_nums_de_notas(r.get("Notas", ""))
+            num_princ = str(r.get("Num_Albaran", "")).strip()
+            if num_princ:
+                nums_extra.insert(0, num_princ)
+            notas_txt = str(r.get("Notas", ""))
+            tiene_tachado = ("tachado" in notas_txt.lower()) or ("modificado albarán" in notas_txt.lower())
+            filas.append({
+                "id_albaran": str(r.get("Id_Albaran", "")).strip(),
+                "fecha": str(r.get("Fecha", "")).strip(),
+                "proveedor": str(r.get("Proveedor", "")).strip(),
+                "centro": str(r.get("Centro", "")).strip(),
+                "base_imponible": round(bi, 2),
+                "semana": str(r.get("Semana_Operativa", "")).strip(),
+                "archivo": str(r.get("Archivo", "")).strip(),
+                "num_albaran": num_princ,
+                "numeros_busqueda": nums_extra,
+                "notas": notas_txt,
+                "tiene_tachado": tiene_tachado,
+            })
+    return filas
+
+
+def cargar_facturas_validadas(ruta_csv=None):
+    ruta = ruta_csv or ARCHIVO_FACTURAS_VALIDADAS
+    filas = []
+    if not os.path.isfile(ruta):
+        return filas
+    with open(ruta, "r", encoding="utf-8-sig") as f:
+        for r in csv.DictReader(f):
+            filas.append(dict(r))
+    return filas
+
+
+def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, tolerancia=TOLERANCIA_EUROS):
+    """
+    Cruza una factura extraída por IA contra Registro_Albaranes_Compras.csv.
+    Principio 'cero falsos verdes': ante cualquier albarán faltante, diferencia > ±0,05 €
+    o incidencia por tachado/conciliación previa, marca AMARILLO o ROJO.
+    """
+    if compras is None:
+        compras = cargar_albaranes_compras()
+    if validadas is None:
+        validadas = cargar_facturas_validadas()
+
+    prov_fac = normalizar_proveedor_factura(factura_ia.get("proveedor", ""))
+    num_fac = str(factura_ia.get("numero_factura", "") or "").strip()
+    fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
+    centro_fac = str(factura_ia.get("centro", "") or "").strip()
+    es_abono = bool(factura_ia.get("es_abono", False))
+
+    try:
+        bi_fac = round(float(factura_ia.get("base_imponible_total", 0.0) or 0.0), 2)
+    except (ValueError, TypeError):
+        bi_fac = 0.0
+    try:
+        tot_fac = round(float(factura_ia.get("total_factura", 0.0) or 0.0), 2)
+    except (ValueError, TypeError):
+        tot_fac = 0.0
+
+    # Comprobar si la propia factura ya estaba validada previamente
+    ya_validada = False
+    for fv in validadas:
+        if num_fac and proveedores_equivalentes(prov_fac, fv.get("Proveedor", "")) and numeros_equivalentes(num_fac, fv.get("Num_Factura", "")):
+            ya_validada = True
+            break
+
+    albs_in = factura_ia.get("albaranes_incluidos") or []
+    # Si es factura directa 1-a-1 sin lista desglosada, construir línea única con nº factura / vinculado
+    if not albs_in:
+        num_alt = str(factura_ia.get("numero_albaran_vinculado", "") or "").strip()
+        albs_in = [{
+            "num_albaran": num_alt or num_fac,
+            "num_alternativo": num_fac if num_alt else "",
+            "fecha": fecha_fac,
+            "base_imponible": bi_fac,
+        }]
+
+    albaranes_conciliados_prev = set()
+    for fv in validadas:
+        for tok in str(fv.get("Albaranes_Conciliados", "") or "").split(";"):
+            t_clean = tok.strip()
+            if t_clean:
+                albaranes_conciliados_prev.add(t_clean.lower())
+
+    detalles_cruce = []
+    faltantes = 0
+    tachados = 0
+    reconciliados_duplicados = 0
+    suma_bases_app = 0.0
+    suma_bases_factura_lineas = 0.0
+    ids_encontrados = []
+
+    for alb in albs_in:
+        n_alb = str(alb.get("num_albaran", "") or "").strip()
+        n_alt = str(alb.get("num_alternativo", "") or "").strip()
+        try:
+            bi_linea_fac = round(float(alb.get("base_imponible", 0.0) or 0.0), 2)
+        except (ValueError, TypeError):
+            bi_linea_fac = 0.0
+        suma_bases_factura_lineas += bi_linea_fac
+
+        match = None
+        for comp in compras:
+            if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
+                continue
+            cand_nums = [n for n in (n_alb, n_alt) if n]
+            if any(numeros_equivalentes(c_n, comp_n) for c_n in cand_nums for comp_n in comp["numeros_busqueda"]):
+                match = comp
+                break
+
+        if match is None:
+            faltantes += 1
+            detalles_cruce.append({
+                "Albarán Factura": n_alb or "-",
+                "Fecha": str(alb.get("fecha", "") or fecha_fac),
+                "Base Factura (€)": bi_linea_fac,
+                "Base App (€)": 0.0,
+                "Diferencia (€)": round(bi_linea_fac, 2),
+                "Centro App": "-",
+                "Estado": "🔴 No figura en Compras",
+                "Notas / Incidencia": "Falta archivar en Radar de Albaranes",
+            })
+        else:
+            ids_encontrados.append(match["id_albaran"] or match["num_albaran"])
+            suma_bases_app += match["base_imponible"]
+            diff_l = round(bi_linea_fac - match["base_imponible"], 2)
+            incidencias_l = []
+            if match["tiene_tachado"]:
+                tachados += 1
+                incidencias_l.append(f"Tachado/Modificado en entrega: {match['notas']}")
+            if (n_alb and n_alb.lower() in albaranes_conciliados_prev) or (match["id_albaran"].lower() in albaranes_conciliados_prev):
+                reconciliados_duplicados += 1
+                incidencias_l.append("Albarán ya conciliado en otra factura previa")
+
+            if match["tiene_tachado"] and abs(diff_l) > tolerancia:
+                est_l = "🟡 Revisar abono / tachado"
+            elif abs(diff_l) > tolerancia:
+                est_l = "🟡 Diferencia de importe"
+            elif incidencias_l:
+                est_l = "🟡 Revisar incidencia"
+            else:
+                est_l = "🟢 Cuadra"
+
+            detalles_cruce.append({
+                "Albarán Factura": n_alb or match["num_albaran"],
+                "Fecha": match["fecha"] or str(alb.get("fecha", "") or fecha_fac),
+                "Base Factura (€)": bi_linea_fac,
+                "Base App (€)": match["base_imponible"],
+                "Diferencia (€)": diff_l,
+                "Centro App": match["centro"],
+                "Estado": est_l,
+                "Notas / Incidencia": " | ".join(incidencias_l) if incidencias_l else "OK",
+            })
+
+    suma_bases_app = round(suma_bases_app, 2)
+    diff_total = round(bi_fac - suma_bases_app, 2)
+    diff_lineas_vs_cab = round(bi_fac - suma_bases_factura_lineas, 2) if albs_in and bi_fac > 0 else 0.0
+
+    motivos = []
+    if ya_validada:
+        motivos.append(f"La factura Nº {num_fac} ya figuraba validada previamente en Registro_Facturas_Validadas.csv.")
+    if es_abono or bi_fac < 0:
+        motivos.append("Documento de abono / rectificativa (requiere revisión antes de compensar).")
+    if faltantes > 0:
+        motivos.append(f"Faltan {faltantes} albarán(es) por registrar en Registro_Albaranes_Compras.csv.")
+    if abs(diff_total) > tolerancia:
+        motivos.append(f"Descuadre total entre factura ({bi_fac:.2f} €) y albaranes app ({suma_bases_app:.2f} €): {diff_total:+.2f} €.")
+    if abs(diff_lineas_vs_cab) > 0.10 and len(albs_in) > 1:
+        motivos.append(f"La suma de líneas ({suma_bases_factura_lineas:.2f} €) no coincide con la Base Total ({bi_fac:.2f} €).")
+    if tachados > 0:
+        motivos.append(f"Contiene {tachados} albarán(es) con líneas tachadas o no entregadas en la recepción.")
+    if reconciliados_duplicados > 0:
+        motivos.append("Algún albarán ya estaba marcado como conciliado en otra factura anterior.")
+
+    if ya_validada or faltantes > 0 or bi_fac <= 0:
+        semaforo = "ROJO"
+    elif es_abono or abs(diff_total) > tolerancia or tachados > 0 or reconciliados_duplicados > 0 or (abs(diff_lineas_vs_cab) > 0.10 and len(albs_in) > 1):
+        semaforo = "AMARILLO"
+    else:
+        semaforo = "VERDE"
+
+    return {
+        "proveedor": prov_fac,
+        "numero_factura": num_fac,
+        "fecha_factura": fecha_fac,
+        "centro": centro_fac,
+        "es_abono": es_abono,
+        "base_imponible_factura": bi_fac,
+        "total_factura": tot_fac,
+        "base_albaranes_app": suma_bases_app,
+        "diferencia_total": diff_total,
+        "semaforo": semaforo,
+        "motivos": motivos,
+        "detalles": detalles_cruce,
+        "ids_conciliados": ids_encontrados,
+    }
+
+
+def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_csv=None):
+    ruta = ruta_csv or ARCHIVO_FACTURAS_VALIDADAS
+    cabecera = [
+        "Id_Factura", "Fecha_Validacion", "Fecha_Factura", "Proveedor", "Centro",
+        "Num_Factura", "Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App",
+        "Diferencia", "Estado_Semaforo", "Albaranes_Conciliados", "Archivo", "Notas"
+    ]
+    filas = []
+    if os.path.isfile(ruta) and os.path.getsize(ruta) > 0:
+        with open(ruta, "r", newline="", encoding="utf-8-sig") as f:
+            filas = list(csv.reader(f))
+    if not filas:
+        filas = [cabecera]
+
+    ahora = datetime.datetime.now()
+    id_fac = f"FAC-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
+    conciliados_str = "; ".join(res_cruce.get("ids_conciliados") or [])
+    filas.append([
+        id_fac,
+        ahora.strftime("%d/%m/%Y"),
+        res_cruce.get("fecha_factura", ""),
+        res_cruce.get("proveedor", ""),
+        res_cruce.get("centro", ""),
+        res_cruce.get("numero_factura", ""),
+        f"{float(res_cruce.get('base_imponible_factura', 0.0)):.2f}",
+        f"{float(res_cruce.get('total_factura', 0.0)):.2f}",
+        f"{float(res_cruce.get('base_albaranes_app', 0.0)):.2f}",
+        f"{float(res_cruce.get('diferencia_total', 0.0)):.2f}",
+        res_cruce.get("semaforo", "VERDE"),
+        conciliados_str,
+        archivo_nombre,
+        notas_extra or " | ".join(res_cruce.get("motivos") or []) or "Validación OK",
+    ])
+    with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+        csv.writer(f).writerows(filas)
+    return id_fac
+
+
+def _obtener_api_key():
+    try:
+        if st is not None and hasattr(st, "secrets") and "GEMINI_API_KEY" in st.secrets:
+            k = str(st.secrets["GEMINI_API_KEY"]).strip()
+            if k and k != "TU_CLAVE_API_AQUI":
+                return k
+    except Exception:
+        pass
+    sec_file = os.path.join(BASE_DIR, ".streamlit", "secrets.toml")
+    if os.path.isfile(sec_file):
+        try:
+            with open(sec_file, "r", encoding="utf-8") as f:
+                m = re.search(r'GEMINI_API_KEY\s*=\s*"([^"]+)"', f.read())
+                if m:
+                    return m.group(1).strip()
+        except Exception:
+            pass
+    return ""
+
+
+def _analizar_factura_ia(raw_bytes, nombre_archivo, api_key):
+    from google import genai
+    from google.genai import types
+    import io
+
+    client = genai.Client(api_key=api_key)
+    prompt = """Eres un auditor contable de hostelería (Blitz Food S.L.). Analiza esta FACTURA o RELACIÓN DE ALBARANES en PDF/imagen con máxima precisión matemática.
+Puede ser:
+1) Factura directa 1 a 1 (ej. La Vaca Rosa, Makro, Coca-Cola) donde figura 1 número de factura y/o 1 número de albarán vinculado.
+2) Factura quincenal o mensual con varios albaranes desglosados (ej. Cielo de Boca, Pedro Díaz, Riscales, Jasa/Joaquín Ayora, Morales).
+3) Abono o factura rectificativa (importes negativos -> "es_abono": true).
+
+Extrae EXCLUSIVAMENTE un JSON válido con esta estructura exacta (sin texto alrededor):
+{
+  "proveedor": "Nombre oficial del proveedor (no Blitz Food)",
+  "numero_factura": "Número COMPLETO de factura (con serie/prefijo)",
+  "numero_albaran_vinculado": "Si solo hay 1 albarán vinculado en cabecera/cuerpo (ej. 1-005608 o A26/26958), ponlo aquí; si hay varios desglosados en lista, pon ''",
+  "fecha_factura": "DD/MM/AAAA",
+  "centro": "Blitz Juan de Borbón / Blitz Ronda Sur / Eventos / Desconocido",
+  "es_abono": false,
+  "base_imponible_total": 0.00,
+  "cuota_iva": 0.00,
+  "total_factura": 0.00,
+  "albaranes_incluidos": [
+    {"num_albaran": "Ej. A26/52234", "fecha": "DD/MM/AAAA", "base_imponible": 0.00}
+  ]
+}
+REGLAS:
+- Si la factura agrupa varios albaranes/entregas, pon TODOS y cada uno en "albaranes_incluidos" con su Base Imponible neta (sin IVA).
+- Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
+
+    ext = os.path.splitext(nombre_archivo.lower())[1]
+    if ext == ".pdf":
+        parte = types.Part.from_bytes(data=raw_bytes, mime_type="application/pdf")
+    else:
+        img = Image.open(io.BytesIO(raw_bytes))
+        try:
+            img = ImageOps.exif_transpose(img)
+        except Exception:
+            pass
+        if img.mode not in ("RGB", "L"):
+            img = img.convert("RGB")
+        img.thumbnail((2200, 2200), Image.Resampling.LANCZOS)
+        parte = img
+
+    modelos = [
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-3-flash-preview",
+        "gemini-flash-latest",
+    ]
+    ultimo_err = None
+    for mod in modelos:
+        try:
+            resp = client.models.generate_content(model=mod, contents=[prompt, parte])
+            txt = (resp.text or "").strip()
+            m = re.search(r"\{.*\}", txt, re.DOTALL)
+            if m:
+                return json.loads(m.group(0))
+        except Exception as e:
+            ultimo_err = e
+            msg = str(e).lower()
+            if any(x in msg for x in ("404", "not_found", "429", "resourceexhausted", "quota")):
+                continue
+    raise RuntimeError(f"No se pudo analizar '{nombre_archivo}' con Gemini: {ultimo_err}")
+
+
+def render_modulo_facturas():
+    st.title("🧾 Control de Facturación (Validador vs Albaranes)")
+    st.caption("Fase 1 Piloto: valida facturas en PDF o imagen contra tus albaranes archivados antes de abrir el perfil exclusivo para Mayte.")
+
+    try:
+        from sync_repo import descargar_csvs_maestros, sync_files_batch, enviar_telegram_seguro
+        descargar_csvs_maestros(
+            ["Registro_Albaranes_Compras.csv", "Registro_Facturas_Validadas.csv", "auditoria_completa_albaranes.json"],
+            ttl_segundos=10,
+        )
+    except Exception:
+        pass
+
+    st.info(
+        "🧪 **Modo Piloto (Paso 1 activo):** de momento solo tú ves esta pestaña **`🧾 Facturas`**. "
+        "Sube o arrastra aquí los PDFs de facturas que te reenvía Mayte para comprobar que el cruce automático clava el 100 % antes de conectar la bandeja automática de correo."
+    )
+
+    tab_val, tab_buzon, tab_hist = st.tabs([
+        "🔍 Comprobar Facturas",
+        "📬 Bandeja Correo (Piloto)",
+        "📜 Facturas Validadas",
+    ])
+
+    with tab_val:
+        col_u1, col_u2 = st.columns([2, 1])
+        with col_u1:
+            subidos = st.file_uploader(
+                "Arrastra aquí 1 o varios PDFs / fotos de facturas (lotes de Morales, Cielo de Boca, Pedro Díaz, Jasa, La Vaca Rosa, Makro...):",
+                type=["pdf", "png", "jpg", "jpeg", "webp"],
+                accept_multiple_files=True,
+                key="uploader_facturas_piloto",
+            )
+        with col_u2:
+            archivos_cola = sorted(
+                f for f in os.listdir(CARPETA_ENTRADA_FACTURAS)
+                if f.lower().endswith(EXTENSIONES_FACTURA) and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
+            ) if os.path.isdir(CARPETA_ENTRADA_FACTURAS) else []
+            st.metric("📥 En carpeta Entrada_Facturas", len(archivos_cola))
+            usar_cola = st.checkbox(
+                "Incluir archivos de Entrada_Facturas",
+                value=bool(archivos_cola) and not subidos,
+                disabled=not archivos_cola,
+                key="chk_usar_entrada_facturas",
+            )
+
+        items_a_procesar = []
+        if subidos:
+            for uf in subidos:
+                items_a_procesar.append((uf.name, uf.getvalue(), False))
+        if usar_cola and archivos_cola:
+            for fn in archivos_cola:
+                p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fn)
+                with open(p_loc, "rb") as fp:
+                    items_a_procesar.append((fn, fp.read(), True))
+
+        if items_a_procesar:
+            st.write(f"📄 **Documentos preparados para validar:** {len(items_a_procesar)} (`{', '.join(x[0] for x in items_a_procesar[:5])}{'...' if len(items_a_procesar) > 5 else ''}`)")
+
+        if st.button("🔍 Comprobar Facturas contra Albaranes", type="primary", disabled=not items_a_procesar, use_container_width=True, key="btn_validar_facturas_ia"):
+            api_key = _obtener_api_key()
+            if not api_key:
+                st.error("⚠️ Falta `GEMINI_API_KEY` en `.streamlit/secrets.toml`.")
+            else:
+                compras = cargar_albaranes_compras()
+                validadas = cargar_facturas_validadas()
+                resultados = []
+                prog = st.progress(0.0, text="Analizando facturas con IA...")
+                for idx, (nom_f, raw_b, es_cola) in enumerate(items_a_procesar):
+                    try:
+                        datos_ia = _analizar_factura_ia(raw_b, nom_f, api_key)
+                        cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas)
+                        cruce["archivo"] = nom_f
+                        cruce["es_cola"] = es_cola
+                        resultados.append(cruce)
+                    except Exception as e_f:
+                        resultados.append({
+                            "archivo": nom_f,
+                            "proveedor": "Error lectura",
+                            "numero_factura": "",
+                            "fecha_factura": "",
+                            "base_imponible_factura": 0.0,
+                            "total_factura": 0.0,
+                            "base_albaranes_app": 0.0,
+                            "diferencia_total": 0.0,
+                            "semaforo": "ROJO",
+                            "motivos": [str(e_f)],
+                            "detalles": [],
+                            "ids_conciliados": [],
+                        })
+                    prog.progress((idx + 1) / len(items_a_procesar), text=f"Procesado {idx + 1}/{len(items_a_procesar)}: {nom_f}")
+                prog.empty()
+                st.session_state["resultados_validacion_facturas"] = resultados
+
+        res_list = st.session_state.get("resultados_validacion_facturas") or []
+        if res_list:
+            st.divider()
+            n_verde = sum(1 for r in res_list if r["semaforo"] == "VERDE")
+            n_amarillo = sum(1 for r in res_list if r["semaforo"] == "AMARILLO")
+            n_rojo = sum(1 for r in res_list if r["semaforo"] == "ROJO")
+            c_m1, c_m2, c_m3, c_m4 = st.columns(4)
+            c_m1.metric("Total analizadas", len(res_list))
+            c_m2.metric("🟢 OK para pagar", n_verde)
+            c_m3.metric("🟡 Revisar diferencia", n_amarillo)
+            c_m4.metric("🔴 Bloqueadas / Falta", n_rojo)
+
+            for idx_r, r in enumerate(res_list):
+                sem = r["semaforo"]
+                icono = "🟢" if sem == "VERDE" else ("🟡" if sem == "AMARILLO" else "🔴")
+                etiq_est = "OK PARA PAGAR" if sem == "VERDE" else ("REVISAR DIFERENCIA / TACHADO" if sem == "AMARILLO" else "BLOQUEADA / FALTA ALBARÁN")
+                titulo_exp = (
+                    f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
+                    f"({r['fecha_factura'] or '-'}) · Factura: {r['base_imponible_factura']:.2f} € vs App: {r['base_albaranes_app']:.2f} € "
+                    f"(Dif: {r['diferencia_total']:+.2f} €)"
+                )
+                with st.expander(titulo_exp, expanded=(sem != "VERDE" or len(res_list) <= 3)):
+                    if r["motivos"]:
+                        for mot in r["motivos"]:
+                            if sem == "ROJO":
+                                st.error(f"• {mot}")
+                            else:
+                                st.warning(f"• {mot}")
+                    else:
+                        st.success("✅ Todos los albaranes figuran registrados y la suma cuadra dentro de ±0,05 €.")
+
+                    if r["detalles"] and pd is not None:
+                        st.dataframe(pd.DataFrame(r["detalles"]), use_container_width=True, hide_index=True)
+
+                    col_act1, col_act2 = st.columns(2)
+                    with col_act1:
+                        puede_guardar = (sem == "VERDE")
+                        if not puede_guardar:
+                            forzar_v = st.checkbox(
+                                "🔐 Confirmo revisión y validar igualmente esta factura",
+                                value=False,
+                                key=f"chk_val_force_{idx_r}_{r['archivo']}",
+                            )
+                        else:
+                            forzar_v = True
+                        if st.button(
+                            "✅ Guardar Factura Validada",
+                            type="primary" if sem == "VERDE" else "secondary",
+                            disabled=not forzar_v,
+                            key=f"btn_save_fac_{idx_r}_{r['archivo']}",
+                            use_container_width=True,
+                        ):
+                            id_g = guardar_factura_validada(r, archivo_nombre=r["archivo"])
+                            try:
+                                from sync_repo import sync_files_batch
+                                sync_files_batch(["Registro_Facturas_Validadas.csv"], commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})")
+                            except Exception:
+                                pass
+                            st.success(f"💾 Factura guardada como **{id_g}** en `Registro_Facturas_Validadas.csv`.")
+                    with col_act2:
+                        if sem != "VERDE":
+                            if st.button("🔔 Avisar Incidencia por Telegram", key=f"btn_tg_fac_{idx_r}_{r['archivo']}", use_container_width=True):
+                                txt_tg = (
+                                    f"🧾 <b>INCIDENCIA FACTURA ({sem})</b>\n"
+                                    f"🏢 <b>Proveedor:</b> {r['proveedor']}\n"
+                                    f"📄 <b>Factura Nº:</b> {r['numero_factura']} ({r['fecha_factura']})\n"
+                                    f"💶 <b>Base Factura:</b> {r['base_imponible_factura']:.2f} € | <b>Albaranes App:</b> {r['base_albaranes_app']:.2f} € ({r['diferencia_total']:+.2f} €)\n"
+                                    f"⚠️ <b>Motivos:</b> {'; '.join(r['motivos'])}"
+                                )
+                                try:
+                                    from sync_repo import enviar_telegram_seguro
+                                    ok_tg = enviar_telegram_seguro(txt_tg)
+                                    if ok_tg:
+                                        st.success("📲 Aviso enviado por Telegram.")
+                                    else:
+                                        st.error("No se pudo enviar el aviso por Telegram.")
+                                except Exception as e_tg:
+                                    st.error(f"Error Telegram: {e_tg}")
+
+    with tab_buzon:
+        st.subheader("📬 Siguiente paso: automatización de correos (Primero con tu Gmail)")
+        st.markdown(
+            """
+            Plan acordado paso a paso:
+            1. **Paso 1 (✅ Activo ahora):** pestaña **`🧾 Facturas`** lista en tu panel para probar el cruce real con PDFs subidos manualmente (los que te manda Mayte para comprobar).
+            2. **Paso 2 (Siguiente):** conectar la lectura automática de tu propio correo (`salvaandreo@gmail.com`) mediante **Google Apps Script** filtrando los correos de facturas de Mayte/proveedores, para que sus PDFs adjuntos caigan solos en `Entrada_Facturas` cada 5 minutos.
+            3. **Paso 3 (Piloto 15 días):** cuando veamos que tu correo entra 100 % automático y clava los cruces, aplicaremos exactamente el mismo filtro al buzón de Mayte y activaremos su enlace aislado (`?perfil=facturacion` con PIN propio).
+            """
+        )
+
+    with tab_hist:
+        vals = cargar_facturas_validadas()
+        if vals and pd is not None:
+            st.dataframe(pd.DataFrame(vals), use_container_width=True, hide_index=True)
+        else:
+            st.info("Todavía no hay facturas validadas guardadas en `Registro_Facturas_Validadas.csv`.")

@@ -1662,6 +1662,15 @@ with st.sidebar:
         st.rerun()
         
     st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
+
+    # 1.0 Facturas (Validador vs Albaranes)
+    es_facturas = (st.session_state.seccion_activa == "🧾 Facturas")
+    if st.button("🧾 Facturas", use_container_width=True, type="primary" if es_facturas else "secondary", key="btn_nav_facturas"):
+        st.session_state.seccion_activa = "🧾 Facturas"
+        st.session_state.nav_counter += 1
+        st.rerun()
+
+    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
     
     # 1.1 Pedidos Centros
     es_pedidos_centros = (st.session_state.seccion_activa == "📋 Pedidos Centros")
@@ -3495,6 +3504,17 @@ if seccion_activa == "📡 Radar de Albaranes":
                     st.success("✅ Albarán archivado, stock sumado, imputado a compras y aviso enviado por Telegram.")
                     import time; time.sleep(0.8)
                     st.rerun()
+
+elif seccion_activa == "🧾 Facturas":
+    try:
+        import importlib
+        import modulo_facturas
+        importlib.reload(modulo_facturas)
+        modulo_facturas.render_modulo_facturas()
+    except Exception as e_facturas:
+        import traceback
+        st.error(f"⚠️ Incidencia al cargar el módulo de Facturas: {e_facturas}")
+        st.code(traceback.format_exc(), language="python")
 
 elif seccion_activa == "📋 Pedidos Centros":
     import importlib

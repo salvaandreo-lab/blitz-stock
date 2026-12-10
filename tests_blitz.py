@@ -81,7 +81,7 @@ def _cargar_funciones_panel():
 
 
 def test_01_sintaxis_modulos():
-    for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "gestion_pedidos_centros.py", "sync_repo.py"]:
+    for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "modulo_facturas.py", "gestion_pedidos_centros.py", "sync_repo.py"]:
         ruta = os.path.join(BASE_DIR, nombre)
         assert os.path.isfile(ruta), f"Falta archivo crítico: {nombre}"
         py_compile.compile(ruta, doraise=True)
@@ -746,6 +746,47 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
         assert os.path.exists(csv_file), "Archivos CSV nunca deben borrarse"
 
 
+def test_16_modulo_facturas_y_cruce(src):
+    import modulo_facturas as mf
+
+    assert 'btn_nav_facturas' in src and 'seccion_activa == "🧾 Facturas"' in src
+    compras = mf.cargar_albaranes_compras()
+    assert len(compras) > 0
+
+    # 1. Factura real que cuadra con 1 007729 (La Vaca Rosa, 333.50 €) -> VERDE
+    res_ok = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "DISTRIBUCIONES PREMIUM LA VACA ROSA, S.L.U",
+        "numero_factura": "1 007729",
+        "fecha_factura": "01/12/2026",
+        "base_imponible_total": 333.50,
+        "total_factura": 366.85,
+        "albaranes_incluidos": [{"num_albaran": "1 007729", "fecha": "01/12/2026", "base_imponible": 333.50}],
+    }, compras=compras, validadas=[])
+    assert res_ok["semaforo"] == "VERDE", f"Se esperaba VERDE, obtenido {res_ok}"
+
+    # 2. Diferencia superior a ±0.05 € -> AMARILLO (principio cero falsos verdes)
+    res_diff = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "La Vaca Rosa",
+        "numero_factura": "1 007729",
+        "fecha_factura": "01/12/2026",
+        "base_imponible_total": 340.00,
+        "total_factura": 374.00,
+        "albaranes_incluidos": [{"num_albaran": "1 007729", "fecha": "01/12/2026", "base_imponible": 340.00}],
+    }, compras=compras, validadas=[])
+    assert res_diff["semaforo"] == "AMARILLO", f"Se esperaba AMARILLO, obtenido {res_diff}"
+
+    # 3. Albarán inexistente en Compras -> ROJO
+    res_miss = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Cielo de Boca",
+        "numero_factura": "FAC-PRUEBA-999",
+        "fecha_factura": "10/12/2026",
+        "base_imponible_total": 250.00,
+        "total_factura": 260.00,
+        "albaranes_incluidos": [{"num_albaran": "A26/99999", "fecha": "10/12/2026", "base_imponible": 250.00}],
+    }, compras=compras, validadas=[])
+    assert res_miss["semaforo"] == "ROJO", f"Se esperaba ROJO, obtenido {res_miss}"
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -764,6 +805,7 @@ def main():
         ("13 Cobertura Diciembre, Pedidos y respaldo compras", lambda: test_13_diciembre_y_persistencia_compras(src, ns)),
         ("14 Auditoría PDF, Fechas, Traspasos, Cloud Sync y 2027", lambda: test_14_auditoria_y_robustez_dic2026(src, ns)),
         ("15 Vigilante no bloqueante y reconciliación", lambda: test_15_vigilante_no_bloqueante_y_reconciliacion()),
+        ("16 Pestaña Facturas y cruce vs albaranes", lambda: test_16_modulo_facturas_y_cruce(src)),
     ]
     fallos = []
     for nombre, fn in pruebas:
