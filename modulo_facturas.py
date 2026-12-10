@@ -965,7 +965,6 @@ def sincronizar_entrada_facturas_imap(
             except Exception:
                 pass
 
-            msg_id_clean = re.sub(r"[^a-zA-Z0-9]", "", str(msg.get("Message-ID") or ""))[-6:] or uid_str[-4:]
             for part in msg.walk():
                 if part.get_content_maintype() == "multipart":
                     continue
@@ -973,6 +972,11 @@ def sincronizar_entrada_facturas_imap(
                 if not raw_fn:
                     continue
                 fn_dec = _decodificar_header_email(raw_fn)
+                es_img_parte = fn_dec.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))
+                disp = str(part.get_content_disposition() or "").lower()
+                cid = str(part.get("Content-ID") or "").strip()
+                if es_img_parte and (disp == "inline" or (cid and re.match(r"^image0\d+\.", fn_dec, re.I))):
+                    continue
                 payload = part.get_payload(decode=True)
                 if not payload:
                     continue
@@ -995,7 +999,7 @@ def sincronizar_entrada_facturas_imap(
                 for cand_name, cand_bytes in candidatos:
                     clean_name = _limpiar_nombre_archivo_imap(cand_name)
                     attach_key = f"{uid_scope}::{clean_name}"
-                    dest_name = f"{fecha_str}_im{msg_id_clean[-4:]}_{clean_name}"
+                    dest_name = f"{fecha_str}_u{uid_str}_{clean_name}"
                     if (not ignorar_vistos and attach_key in seen_keys) or (dest_name in archivos_ya_validados):
                         seen_keys.add(attach_key)
                         continue
