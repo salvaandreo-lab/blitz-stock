@@ -7,6 +7,7 @@ Blitz Burger / Blitz Food S.L.
 import os
 import re
 import csv
+import time
 import json
 import datetime
 import unicodedata
@@ -662,9 +663,106 @@ REGLAS:
     raise RuntimeError(f"No se pudo analizar '{nombre_archivo}' con Gemini: {ultimo_err}")
 
 
+def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
+    """Descarga adjuntos nuevos desde Entrada_Facturas/ en GitHub (subidos por Apps Script desde Gmail)."""
+    os.makedirs(CARPETA_ENTRADA_FACTURAS, exist_ok=True)
+    meta_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
+    meta = {"last_sync": 0.0, "synced_remote": []}
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f_m:
+                meta_leida = json.load(f_m)
+                if isinstance(meta_leida, dict):
+                    meta.update(meta_leida)
+        except Exception:
+            pass
+
+    ahora = time.time()
+    if not force and (ahora - float(meta.get("last_sync") or 0.0)) < ttl_segundos:
+        return {"ok": True, "cached": True, "descargados": [], "eliminados_local": []}
+
+    try:
+        import requests
+        from sync_repo import REPO, headers
+    except Exception as e_imp:
+        return {"ok": False, "error": str(e_imp), "descargados": [], "eliminados_local": []}
+
+    if not headers or not headers.get("Authorization"):
+        return {"ok": False, "error": "Sin token GitHub", "descargados": [], "eliminados_local": []}
+
+    url_dir = f"https://api.github.com/repos/{REPO}/contents/Entrada_Facturas?ref=main"
+    descargados = []
+    eliminados_local = []
+    try:
+        r = requests.get(url_dir, headers=headers, timeout=10)
+        if r.status_code == 404:
+            meta["last_sync"] = ahora
+            try:
+                with open(meta_path, "w", encoding="utf-8") as f_w:
+                    json.dump(meta, f_w)
+            except Exception:
+                pass
+            return {"ok": True, "cached": False, "descargados": [], "eliminados_local": []}
+        if r.status_code != 200:
+            return {"ok": False, "error": f"HTTP {r.status_code}", "descargados": [], "eliminados_local": []}
+
+        datos = r.json()
+        if not isinstance(datos, list):
+            datos = []
+
+        remotos = {
+            item["name"]: item
+            for item in datos
+            if isinstance(item, dict)
+            and item.get("type") == "file"
+            and str(item.get("name") or "").lower().endswith(EXTENSIONES_FACTURA)
+        }
+
+        for fname, info in remotos.items():
+            p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fname)
+            tam_remoto = int(info.get("size") or -1)
+            necesita = (not os.path.isfile(p_loc)) or (tam_remoto >= 0 and os.path.getsize(p_loc) != tam_remoto)
+            if not necesita:
+                continue
+            raw_headers = dict(headers)
+            raw_headers["Accept"] = "application/vnd.github.raw"
+            r_file = requests.get(info["url"], headers=raw_headers, timeout=20)
+            if r_file.status_code != 200 and info.get("download_url"):
+                r_file = requests.get(info["download_url"], timeout=20)
+            if r_file.status_code == 200:
+                tmp_path = p_loc + ".tmp"
+                with open(tmp_path, "wb") as f_out:
+                    f_out.write(r_file.content)
+                os.replace(tmp_path, p_loc)
+                descargados.append(fname)
+
+        prev_remote = set(meta.get("synced_remote") or [])
+        for fn_prev in prev_remote:
+            if fn_prev not in remotos:
+                p_old = os.path.join(CARPETA_ENTRADA_FACTURAS, fn_prev)
+                if os.path.isfile(p_old):
+                    try:
+                        os.remove(p_old)
+                        eliminados_local.append(fn_prev)
+                    except Exception:
+                        pass
+
+        meta["last_sync"] = ahora
+        meta["synced_remote"] = sorted(remotos.keys())
+        try:
+            with open(meta_path, "w", encoding="utf-8") as f_w:
+                json.dump(meta, f_w)
+        except Exception:
+            pass
+
+        return {"ok": True, "cached": False, "descargados": descargados, "eliminados_local": eliminados_local}
+    except Exception as e_sync:
+        return {"ok": False, "error": str(e_sync), "descargados": descargados, "eliminados_local": eliminados_local}
+
+
 def render_modulo_facturas():
     st.title("🧾 Control de Facturación (Validador vs Albaranes)")
-    st.caption("Fase 1 Piloto: valida facturas en PDF o imagen contra tus albaranes archivados antes de abrir el perfil exclusivo para Mayte.")
+    st.caption("Fase Piloto (Paso 2B): validación de facturas desde subida manual o buzón Gmail automático contra albaranes archivados.")
 
     try:
         from sync_repo import descargar_csvs_maestros, sync_files_batch, enviar_telegram_seguro
@@ -675,9 +773,11 @@ def render_modulo_facturas():
     except Exception:
         pass
 
+    res_sync_ef = sincronizar_entrada_facturas_desde_github(ttl_segundos=8)
+
     st.info(
-        "🧪 **Modo Piloto (Paso 1 activo):** de momento solo tú ves esta pestaña **`🧾 Facturas`**. "
-        "Sube o arrastra aquí los PDFs de facturas que te reenvía Mayte para comprobar que el cruce automático clava el 100 % antes de conectar la bandeja automática de correo."
+        "🧪 **Modo Piloto (Paso 2B activo):** puedes arrastrar PDFs a mano **o etiquetar correos en tu Gmail con `Facturas_Blitz`** "
+        "para que caigan automáticamente en `Entrada_Facturas` y cruzarlos contra los albaranes antes de abrir el perfil exclusivo de Mayte."
     )
 
     tab_val, tab_buzon, tab_hist = st.tabs([
@@ -705,13 +805,37 @@ def render_modulo_facturas():
                 f for f in os.listdir(CARPETA_ENTRADA_FACTURAS)
                 if f.lower().endswith(EXTENSIONES_FACTURA) and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
             ) if os.path.isdir(CARPETA_ENTRADA_FACTURAS) else []
-            st.metric("📥 En carpeta Entrada_Facturas", len(archivos_cola))
+            st.metric("📥 En buzón Entrada_Facturas", len(archivos_cola))
+            if res_sync_ef.get("descargados"):
+                st.caption(f"⬇️ Recién bajadas: {', '.join(res_sync_ef['descargados'][:3])}")
             usar_cola = st.checkbox(
                 "Incluir archivos de Entrada_Facturas",
                 value=bool(archivos_cola) and not subidos,
                 disabled=not archivos_cola,
                 key="chk_usar_entrada_facturas",
             )
+            c_b1, c_b2 = st.columns(2)
+            with c_b1:
+                if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron adjuntos nuevos desde Gmail a GitHub"):
+                    sincronizar_entrada_facturas_desde_github(force=True)
+                    st.rerun()
+            with c_b2:
+                if archivos_cola and st.button("🗑️ Vaciar", key="btn_descartar_buzon_facturas", use_container_width=True, help="Descarta y borra los archivos actualmente en Entrada_Facturas (local y nube)"):
+                    rutas_rm = []
+                    for fn_rm in archivos_cola:
+                        p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, fn_rm)
+                        if os.path.isfile(p_rm):
+                            try:
+                                os.remove(p_rm)
+                            except Exception:
+                                pass
+                        rutas_rm.append(f"Entrada_Facturas/{fn_rm}")
+                    try:
+                        from sync_repo import sync_files_batch
+                        sync_files_batch([], eliminar_rutas=rutas_rm, commit_msg="Descartar adjuntos de Entrada_Facturas")
+                    except Exception:
+                        pass
+                    st.rerun()
 
         items_a_procesar = []
         if subidos:
@@ -925,13 +1049,32 @@ def render_modulo_facturas():
                                     st.error(f"Error Telegram: {e_tg}")
 
     with tab_buzon:
-        st.subheader("📬 Siguiente paso: automatización de correos (Primero con tu Gmail)")
+        st.subheader("📬 Bandeja de Correo Automática — Paso 2B (Piloto con tu Gmail)")
+        col_bz1, col_bz2 = st.columns([2, 1])
+        with col_bz1:
+            st.metric("Adjuntos esperando en `Entrada_Facturas`", len(archivos_cola))
+            if archivos_cola:
+                st.write("**Archivos en cola:**")
+                for fn_q in archivos_cola:
+                    st.markdown(f"- `Entrada_Facturas/{fn_q}`")
+            else:
+                st.info("No hay facturas pendientes en `Entrada_Facturas` ahora mismo.")
+        with col_bz2:
+            if st.button("🔄 Comprobar buzón ahora", key="btn_sync_buzon_tab", type="primary", use_container_width=True):
+                res_manual = sincronizar_entrada_facturas_desde_github(force=True)
+                if res_manual.get("ok"):
+                    st.success(f"Sincronizado ({len(res_manual.get('descargados') or [])} nuevas descargadas).")
+                else:
+                    st.warning(f"Aviso sync: {res_manual.get('error', 'sin detalle')}")
+                st.rerun()
+
         st.markdown(
             """
-            Plan acordado paso a paso:
-            1. **Paso 1 (✅ Activo ahora):** pestaña **`🧾 Facturas`** lista en tu panel para probar el cruce real con PDFs subidos manualmente (los que te manda Mayte para comprobar).
-            2. **Paso 2 (Siguiente):** conectar la lectura automática de tu propio correo (`salvaandreo@gmail.com`) mediante **Google Apps Script** filtrando los correos de facturas de Mayte/proveedores, para que sus PDFs adjuntos caigan solos en `Entrada_Facturas` cada 5 minutos.
-            3. **Paso 3 (Piloto 15 días):** cuando veamos que tu correo entra 100 % automático y clava los cruces, aplicaremos exactamente el mismo filtro al buzón de Mayte y activaremos su enlace aislado (`?perfil=facturacion` con PIN propio).
+            ### ¿Cómo funciona el Paso 2B con tu Gmail (`salvaandreo@gmail.com`)?
+            1. **Código en la nube (`Vigilante_Google_Apps_Script.js`):** incluye `vigilarCorreosFacturas()`, que busca cada **5 minutos** correos en tu Gmail que cumplan `label:Facturas_Blitz has:attachment newer_than:14d`.
+            2. **Etiqueta segura `Facturas_Blitz`:** solo lee los correos a los que pongas la etiqueta **`Facturas_Blitz`** (manualmente o con un filtro automático para los correos de Mayte). Nunca toca el resto de tu bandeja.
+            3. **ZIPs, PDFs e Imágenes:** extrae PDFs/fotos directos o dentro de `.zip`, descarta logos diminutos (< 10 KB de imagen), los sube a GitHub (`Entrada_Facturas/`) y te avisa por Telegram.
+            4. **Paso 3 (Final cuando esté al 100 %):** haremos exactamente el mismo filtro/script en el correo de Mayte y abriremos su perfil aislado `?perfil=facturacion` con PIN propio.
             """
         )
 

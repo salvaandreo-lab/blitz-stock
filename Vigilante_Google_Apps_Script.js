@@ -6,9 +6,10 @@
  * No requiere que ningún ordenador o portátil esté encendido.
  * 
  * Funciones:
- * 1. Monitorea las carpetas de Entrada en Google Drive cada 1 minuto.
- * 2. Si entra un albarán nuevo, envía notificación instantánea a Telegram.
- * 3. Lo sube automáticamente a GitHub para que aparezca en blitzstock.streamlit.app
+ * 1. vigilarAlbaranes(): Monitorea las carpetas de Entrada en Google Drive cada 1 minuto.
+ * 2. vigilarCorreosFacturas(): Monitorea Gmail con la etiqueta Facturas_Blitz cada 5 minutos
+ *    y sube PDFs/imágenes/ZIPs adjuntos a Entrada_Facturas/ en GitHub (Paso 2B Piloto).
+ * 3. Notifica al instante por Telegram sin depender de tener ningún PC encendido.
  * =========================================================================
  */
 
@@ -18,6 +19,7 @@
  *   - TELEGRAM_BOT_TOKEN
  *   - TELEGRAM_CHAT_ID
  *   - GITHUB_TOKEN
+ *   - (Opcional) FACTURAS_GMAIL_QUERY (por defecto: "label:Facturas_Blitz has:attachment newer_than:14d")
  * Nunca guardes tokens en texto plano dentro del código fuente.
  */
 function obtenerConfig() {
@@ -27,7 +29,8 @@ function obtenerConfig() {
     TELEGRAM_CHAT_ID: props.getProperty("TELEGRAM_CHAT_ID") || "",
     GITHUB_TOKEN: props.getProperty("GITHUB_TOKEN") || "",
     GITHUB_REPO: props.getProperty("GITHUB_REPO") || "salvaandreo-lab/blitz-stock",
-    BRANCH: props.getProperty("BRANCH") || "main"
+    BRANCH: props.getProperty("BRANCH") || "main",
+    FACTURAS_GMAIL_QUERY: props.getProperty("FACTURAS_GMAIL_QUERY") || "label:Facturas_Blitz has:attachment newer_than:14d"
   };
 }
 
@@ -139,11 +142,11 @@ function comprobarExisteEnGithub(path, CONFIG) {
   }
 }
 
-function subirAGithub(file, path, commitMessage, CONFIG) {
+function subirAGithub(fileOrBlob, path, commitMessage, CONFIG) {
   const cleanPath = path.split("/").map(encodeURIComponent).join("/");
   const url = `https://api.github.com/repos/${CONFIG.GITHUB_REPO}/contents/${cleanPath}`;
   
-  const blob = file.getBlob();
+  const blob = (fileOrBlob && typeof fileOrBlob.getBlob === "function") ? fileOrBlob.getBlob() : fileOrBlob;
   const base64Content = Utilities.base64Encode(blob.getBytes());
   
   const payload = {
@@ -210,6 +213,159 @@ function enviarTelegram(centro, nombreArchivo, CONFIG) {
     return resp.getResponseCode() === 200;
   } catch (e) {
     Logger.log(`Error Telegram: ${e}`);
+    return false;
+  }
+}
+
+/**
+ * =========================================================================
+ * PASO 2B: VIGILANTE DE FACTURAS EN GMAIL -> Entrada_Facturas/ (GITHUB)
+ * =========================================================================
+ * Busca hilos que cumplan FACTURAS_GMAIL_QUERY (por defecto label:Facturas_Blitz
+ * has:attachment newer_than:14d), extrae PDFs/imágenes (incluso dentro de .zip),
+ * los sube a Entrada_Facturas/ en GitHub y avisa por Telegram.
+ */
+function _limpiarNombreArchivo(nombre) {
+  return String(nombre || "factura.pdf")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .replace(/_+/g, "_");
+}
+
+function _esArchivoFacturaValido(nombre, sizeBytes) {
+  const low = String(nombre || "").toLowerCase();
+  if (!low || low.indexOf("__macosx") !== -1 || low.indexOf("._") === 0) {
+    return false;
+  }
+  const esPdf = low.endsWith(".pdf");
+  const esImg = low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") || low.endsWith(".webp");
+  if (!esPdf && !esImg) {
+    return false;
+  }
+  // Filtrar iconos/firmas diminutas en imágenes (< 10 KB), permitiendo PDFs compactos
+  if (esImg && Number(sizeBytes || 0) < 10240) {
+    return false;
+  }
+  return true;
+}
+
+function _extraerAdjuntosFactura(att) {
+  const out = [];
+  const rawName = String(att.getName() || "adjunto");
+  const low = rawName.toLowerCase();
+  if (low.endsWith(".zip")) {
+    try {
+      const blobs = Utilities.unzip(att.copyBlob());
+      for (const b of blobs) {
+        const bName = String(b.getName() || "factura.pdf").split("/").pop();
+        const bytes = b.getBytes();
+        if (_esArchivoFacturaValido(bName, bytes ? bytes.length : 0)) {
+          out.push({ nombre: bName, blob: b });
+        }
+      }
+    } catch (eZip) {
+      Logger.log(`No se pudo descomprimir ZIP '${rawName}': ${eZip}`);
+    }
+    return out;
+  }
+  if (_esArchivoFacturaValido(rawName, att.getSize())) {
+    out.push({ nombre: rawName, blob: att.copyBlob() });
+  }
+  return out;
+}
+
+function vigilarCorreosFacturas() {
+  const CONFIG = obtenerConfig();
+  if (!CONFIG.GITHUB_TOKEN) {
+    Logger.log("Falta GITHUB_TOKEN en Propiedades del Script de Apps Script.");
+    return;
+  }
+  const props = PropertiesService.getScriptProperties();
+  let processedIds = (props.getProperty("PROCESSED_GMAIL_ATTACH_IDS") || "").split(",").filter(Boolean);
+  const tz = Session.getScriptTimeZone() || "Europe/Madrid";
+
+  const threads = GmailApp.search(CONFIG.FACTURAS_GMAIL_QUERY, 0, 20);
+  if (!threads || threads.length === 0) {
+    return;
+  }
+
+  for (const thread of threads) {
+    const messages = thread.getMessages();
+    for (const msg of messages) {
+      const msgId = msg.getId();
+      const fechaStr = Utilities.formatDate(msg.getDate(), tz, "yyyyMMdd");
+      const remitente = msg.getFrom() || "Desconocido";
+      const asunto = msg.getSubject() || "(Sin asunto)";
+      const attachments = msg.getAttachments({ includeInlineImages: false, includeAttachments: true }) || [];
+
+      for (const att of attachments) {
+        const candidatos = _extraerAdjuntosFactura(att);
+        for (const item of candidatos) {
+          const cleanName = _limpiarNombreArchivo(item.nombre);
+          const attachKey = `${msgId}::${cleanName}`;
+          if (processedIds.includes(attachKey)) {
+            continue;
+          }
+
+          const shortMsgId = String(msgId || "").slice(-4);
+          const repoFileName = `${fechaStr}_${shortMsgId}_${cleanName}`;
+          const repoPath = `Entrada_Facturas/${repoFileName}`;
+          const yaEnGithub = comprobarExisteEnGithub(repoPath, CONFIG);
+          let ok = true;
+          if (!yaEnGithub) {
+            ok = subirAGithub(
+              item.blob,
+              repoPath,
+              `Auto-sync Gmail factura (${repoFileName})`,
+              CONFIG
+            );
+          }
+
+          if (ok) {
+            processedIds.push(attachKey);
+            if (!yaEnGithub) {
+              enviarTelegramFactura(remitente, asunto, repoFileName, CONFIG);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (processedIds.length > 400) {
+    processedIds = processedIds.slice(-400);
+  }
+  props.setProperty("PROCESSED_GMAIL_ATTACH_IDS", processedIds.join(","));
+}
+
+function enviarTelegramFactura(remitente, asunto, nombreArchivo, CONFIG) {
+  if (!CONFIG || !CONFIG.TELEGRAM_BOT_TOKEN || !CONFIG.TELEGRAM_CHAT_ID) {
+    return false;
+  }
+  const url = `https://api.telegram.org/bot${CONFIG.TELEGRAM_BOT_TOKEN}/sendMessage`;
+  const texto =
+    `🧾 <b>¡FACTURA RECIBIDA DESDE GMAIL!</b>\n\n` +
+    `👤 <b>De:</b> ${escapeHtml(remitente)}\n` +
+    `✉️ <b>Asunto:</b> ${escapeHtml(asunto)}\n` +
+    `📄 <b>Archivo:</b> <code>${escapeHtml(nombreArchivo)}</code>\n\n` +
+    `👀 <i>Ya en Entrada_Facturas. Abre la pestaña 🧾 Facturas en Blitz Stock para cruzarla.</i>`;
+
+  const options = {
+    method: "post",
+    contentType: "application/json; charset=utf-8",
+    payload: JSON.stringify({
+      chat_id: CONFIG.TELEGRAM_CHAT_ID,
+      text: texto,
+      parse_mode: "HTML"
+    }),
+    muteHttpExceptions: true
+  };
+
+  try {
+    const resp = UrlFetchApp.fetch(url, options);
+    return resp.getResponseCode() === 200;
+  } catch (e) {
+    Logger.log(`Error Telegram Factura: ${e}`);
     return false;
   }
 }

@@ -858,6 +858,16 @@ def test_16_modulo_facturas_y_cruce(src):
         f"Lucas Caballero 26/430005427 debía dar VERDE 347.11: {res_lucas}"
     )
 
+    # 6. Paso 2B: Sincronización Entrada_Facturas (GitHub) y Vigilante Gmail en Apps Script sin tokens en claro
+    assert hasattr(mf, "sincronizar_entrada_facturas_desde_github"), "Falta sincronizar_entrada_facturas_desde_github"
+    assert "sincronizar_entrada_facturas_desde_github(" in mf_src and "btn_sync_buzon_tab" in mf_src
+    with open(os.path.join(BASE_DIR, "Vigilante_Google_Apps_Script.js"), "r", encoding="utf-8") as f_js:
+        js_src = f_js.read()
+    assert "function vigilarCorreosFacturas()" in js_src, "Falta vigilarCorreosFacturas() en Apps Script"
+    assert "PROCESSED_GMAIL_ATTACH_IDS" in js_src and "FACTURAS_GMAIL_QUERY" in js_src
+    assert "Entrada_Facturas/" in js_src and "Utilities.unzip" in js_src
+    assert "ghp_" not in js_src and "github_pat_" not in js_src, "Token GitHub hardcodeado en JS"
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
