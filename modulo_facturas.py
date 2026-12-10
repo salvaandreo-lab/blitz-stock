@@ -501,6 +501,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         "detalles": detalles_cruce,
         "ids_conciliados": ids_encontrados,
         "resumen_albaranes": resumen_albs,
+        "ya_validada": ya_validada,
     }
 
 
@@ -851,6 +852,86 @@ def _es_adjunto_factura_valido(nombre, size_bytes):
     return True
 
 
+def _nombre_base_sin_prefijo(arch):
+    s = str(arch or "").split(" [Doc ")[0].strip()
+    s = re.sub(r"^\d{8}_(?:u\d+|im[a-zA-Z0-9]+|[a-zA-Z0-9]{4})_", "", s)
+    return _limpiar_nombre_archivo_imap(s).lower()
+
+
+def _indice_validadas_cola(validadas=None):
+    val_rows = validadas if validadas is not None else cargar_facturas_validadas()
+    exact_direct = set()
+    bases_direct = set()
+    docs_por_base = {}
+    for rv in val_rows:
+        raw_a = str(rv.get("Archivo") or "").strip()
+        if not raw_a:
+            continue
+        base_limpia = _nombre_base_sin_prefijo(raw_a)
+        if " [Doc " in raw_a:
+            if base_limpia:
+                docs_por_base.setdefault(base_limpia, []).append(rv)
+        else:
+            exact_direct.add(raw_a)
+            if base_limpia:
+                bases_direct.add(base_limpia)
+    return exact_direct, bases_direct, docs_por_base
+
+
+def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
+    exact_direct, bases_direct, docs_por_base = indice_val
+    arch_sin_doc = str(nombre_archivo or "").split(" [Doc ")[0].strip()
+    if arch_sin_doc in exact_direct:
+        return True
+    base = _nombre_base_sin_prefijo(arch_sin_doc)
+    if base and base in bases_direct:
+        return True
+    if base and base in docs_por_base and arch_sin_doc.lower().endswith(".pdf"):
+        nums_val = [str(r.get("Num_Factura") or "").strip() for r in docs_por_base[base] if str(r.get("Num_Factura") or "").strip()]
+        if nums_val:
+            try:
+                import pymupdf
+                doc = pymupdf.open(stream=fuente_bytes_o_ruta, filetype="pdf") if isinstance(fuente_bytes_o_ruta, (bytes, bytearray)) else pymupdf.open(fuente_bytes_o_ruta)
+                try:
+                    n_pags = len(doc)
+                    if n_pags > 0:
+                        nums_alnum = [re.sub(r"[^A-Z0-9]", "", nv.upper()) for nv in nums_val]
+                        pags_cubiertas = 0
+                        for page in doc:
+                            txt_p = (page.get_text("text") or "").upper()
+                            txt_alnum = re.sub(r"[^A-Z0-9]", "", txt_p)
+                            if any((nv.upper() in txt_p) or (na and na in txt_alnum) for nv, na in zip(nums_val, nums_alnum)):
+                                pags_cubiertas += 1
+                        if pags_cubiertas >= n_pags:
+                            return True
+                finally:
+                    doc.close()
+            except Exception:
+                pass
+    return False
+
+
+def _purgar_cola_ya_validada():
+    """Elimina de Entrada_Facturas archivos ya validados en Registro_Facturas_Validadas.csv."""
+    if not os.path.isdir(CARPETA_ENTRADA_FACTURAS):
+        return []
+    indice_val = _indice_validadas_cola()
+    eliminados = []
+    for fn in sorted(os.listdir(CARPETA_ENTRADA_FACTURAS)):
+        if not fn.lower().endswith(EXTENSIONES_FACTURA):
+            continue
+        p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fn)
+        if not os.path.isfile(p_loc):
+            continue
+        try:
+            if _archivo_cola_ya_validado(p_loc, fn, indice_val):
+                os.remove(p_loc)
+                eliminados.append(fn)
+        except Exception:
+            pass
+    return eliminados
+
+
 def sincronizar_entrada_facturas_imap(
     ttl_segundos=20,
     force=False,
@@ -894,14 +975,11 @@ def sincronizar_entrada_facturas_imap(
     )
     filtros_rem = [x.strip().lower() for x in re.split(r"[,;]+", filtro_from) if x.strip()]
 
-    archivos_ya_validados = set()
+    indice_val = ([], [], {})
     try:
-        for rv in cargar_facturas_validadas():
-            arch_v = str(rv.get("Archivo") or "").split(" [Doc ")[0].strip()
-            if arch_v:
-                archivos_ya_validados.add(arch_v)
+        indice_val = _indice_validadas_cola()
     except Exception:
-        pass
+        indice_val = (set(), set(), {})
 
     seen_uids = set(meta.get("imap_seen_uids") or [])
     seen_keys = set(meta.get("imap_seen_keys") or [])
@@ -1000,7 +1078,8 @@ def sincronizar_entrada_facturas_imap(
                     clean_name = _limpiar_nombre_archivo_imap(cand_name)
                     attach_key = f"{uid_scope}::{clean_name}"
                     dest_name = f"{fecha_str}_u{uid_str}_{clean_name}"
-                    if (not ignorar_vistos and attach_key in seen_keys) or (dest_name in archivos_ya_validados):
+                    ya_val_archivo = _archivo_cola_ya_validado(cand_bytes, dest_name, indice_val)
+                    if (not ignorar_vistos and attach_key in seen_keys) or ya_val_archivo:
                         seen_keys.add(attach_key)
                         continue
                     dest_path = os.path.join(CARPETA_ENTRADA_FACTURAS, dest_name)
@@ -1060,6 +1139,7 @@ def render_modulo_facturas():
         ttl_segundos=20,
         remitente_override=st.session_state.get("imap_from_override"),
     )
+    _purgar_cola_ya_validada()
     nuevas_totales = list(dict.fromkeys((res_sync_ef.get("descargados") or []) + (res_sync_imap.get("descargados") or [])))
 
     if cfg_imap["configured"]:
@@ -1170,16 +1250,23 @@ def render_modulo_facturas():
                 validadas = cargar_facturas_validadas()
                 validadas_lote = list(validadas)
                 resultados = []
+                omitidas_validadas = []
                 prog = st.progress(0.0, text="Analizando facturas con IA...")
                 for idx, (nom_f, raw_b, es_cola) in enumerate(items_a_procesar):
                     try:
                         lista_ia = _analizar_factura_ia(raw_b, nom_f, api_key)
                         if isinstance(lista_ia, dict):
                             lista_ia = [lista_ia]
+                        pendientes_de_este_archivo = 0
                         for sub_idx, datos_ia in enumerate(lista_ia):
                             cruce = cruzar_factura_contra_albaranes(datos_ia, compras=compras, validadas=validadas_lote)
                             cruce["archivo"] = nom_f if len(lista_ia) == 1 else f"{nom_f} [Doc {sub_idx + 1}]"
-                            cruce["es_cola"] = es_cola and (sub_idx == len(lista_ia) - 1)
+                            cruce["archivo_origen"] = nom_f
+                            cruce["es_cola"] = es_cola
+                            if cruce.get("ya_validada"):
+                                omitidas_validadas.append(f"{cruce.get('proveedor') or '-'} · {cruce.get('numero_factura') or cruce['archivo']}")
+                                continue
+                            pendientes_de_este_archivo += 1
                             resultados.append(cruce)
                             if cruce.get("ids_conciliados") or cruce.get("numero_factura"):
                                 validadas_lote.append({
@@ -1187,9 +1274,18 @@ def render_modulo_facturas():
                                     "Num_Factura": cruce.get("numero_factura", ""),
                                     "Albaranes_Conciliados": "; ".join(cruce.get("ids_conciliados") or []),
                                 })
+                        if es_cola and pendientes_de_este_archivo == 0 and lista_ia:
+                            p_done = os.path.join(CARPETA_ENTRADA_FACTURAS, nom_f)
+                            if os.path.isfile(p_done):
+                                try:
+                                    os.remove(p_done)
+                                except Exception:
+                                    pass
                     except Exception as e_f:
                         resultados.append({
                             "archivo": nom_f,
+                            "archivo_origen": nom_f,
+                            "es_cola": es_cola,
                             "proveedor": "Error lectura",
                             "numero_factura": "",
                             "fecha_factura": "",
@@ -1205,6 +1301,11 @@ def render_modulo_facturas():
                     prog.progress((idx + 1) / len(items_a_procesar), text=f"Procesado {idx + 1}/{len(items_a_procesar)}: {nom_f}")
                 prog.empty()
                 st.session_state["resultados_validacion_facturas"] = resultados
+                st.session_state["facturas_omitidas_validadas"] = omitidas_validadas
+
+        omit_prev = st.session_state.get("facturas_omitidas_validadas") or []
+        if omit_prev:
+            st.info(f"ℹ️ Omitida(s) {len(omit_prev)} factura(s) porque ya estaban validadas en `Registro_Facturas_Validadas.csv`: {', '.join(omit_prev[:5])}{'...' if len(omit_prev) > 5 else ''}")
 
         res_list = st.session_state.get("resultados_validacion_facturas") or []
         if res_list:
@@ -1228,22 +1329,25 @@ def render_modulo_facturas():
                 if st.button(f"✅ Validar TODAS las Verdes del tirón ({n_verde})", type="primary", use_container_width=True, key="btn_save_todas_verdes"):
                     ids_guardados_lote = []
                     rutas_del_lote = []
-                    restantes_lote = []
+                    restantes_lote = [item_l for item_l in res_list if item_l.get("semaforo") != "VERDE"]
+                    origenes_restantes = {
+                        item_l.get("archivo_origen") or str(item_l.get("archivo") or "").split(" [Doc ")[0]
+                        for item_l in restantes_lote
+                    }
                     for item_l in res_list:
                         if item_l.get("semaforo") == "VERDE":
                             id_gl = guardar_factura_validada(item_l, archivo_nombre=item_l.get("archivo", ""))
                             ids_guardados_lote.append(id_gl)
                             if item_l.get("es_cola") and item_l.get("archivo"):
-                                base_arch = item_l["archivo"].split(" [Doc ")[0]
-                                p_cl = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch)
-                                if os.path.isfile(p_cl):
-                                    try:
-                                        os.remove(p_cl)
-                                    except Exception:
-                                        pass
-                                    rutas_del_lote.append(f"Entrada_Facturas/{base_arch}")
-                        else:
-                            restantes_lote.append(item_l)
+                                base_arch = item_l.get("archivo_origen") or item_l["archivo"].split(" [Doc ")[0]
+                                if base_arch not in origenes_restantes:
+                                    p_cl = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch)
+                                    if os.path.isfile(p_cl):
+                                        try:
+                                            os.remove(p_cl)
+                                        except Exception:
+                                            pass
+                                        rutas_del_lote.append(f"Entrada_Facturas/{base_arch}")
                     try:
                         from sync_repo import sync_files_batch
                         sync_files_batch(
@@ -1312,17 +1416,23 @@ def render_modulo_facturas():
                             key=f"btn_save_fac_{idx_r}_{r['archivo']}",
                             use_container_width=True,
                         ):
+                            restantes = [item for idx_item, item in enumerate(res_list) if idx_item != idx_r]
                             id_g = guardar_factura_validada(r, archivo_nombre=r["archivo"])
                             rutas_del_cola = []
                             if r.get("es_cola") and r.get("archivo"):
-                                base_arch_s = r["archivo"].split(" [Doc ")[0]
-                                p_cola = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch_s)
-                                if os.path.isfile(p_cola):
-                                    try:
-                                        os.remove(p_cola)
-                                    except Exception:
-                                        pass
-                                    rutas_del_cola.append(f"Entrada_Facturas/{base_arch_s}")
+                                base_arch_s = r.get("archivo_origen") or r["archivo"].split(" [Doc ")[0]
+                                todavia_en_lote = any(
+                                    (rem.get("archivo_origen") or str(rem.get("archivo") or "").split(" [Doc ")[0]) == base_arch_s
+                                    for rem in restantes
+                                )
+                                if not todavia_en_lote:
+                                    p_cola = os.path.join(CARPETA_ENTRADA_FACTURAS, base_arch_s)
+                                    if os.path.isfile(p_cola):
+                                        try:
+                                            os.remove(p_cola)
+                                        except Exception:
+                                            pass
+                                        rutas_del_cola.append(f"Entrada_Facturas/{base_arch_s}")
                             try:
                                 from sync_repo import sync_files_batch
                                 sync_files_batch(
@@ -1332,7 +1442,6 @@ def render_modulo_facturas():
                                 )
                             except Exception:
                                 pass
-                            restantes = [item for idx_item, item in enumerate(res_list) if idx_item != idx_r]
                             st.session_state["resultados_validacion_facturas"] = restantes
                             st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                             st.session_state["factura_guardada_flash"] = (

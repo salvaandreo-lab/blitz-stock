@@ -876,6 +876,18 @@ def test_16_modulo_facturas_y_cruce(src):
     assert mf._es_adjunto_factura_valido("firma.png", 2048) is False
     assert mf._es_adjunto_factura_valido("__MACOSX/._lucas.pdf", 50000) is False
 
+    # 8. Facturas ya validadas no vuelven a aparecer para procesar
+    assert mf._nombre_base_sin_prefijo("20261202_u2101_Factura_1-007729.pdf") == "factura_1-007729.pdf"
+    assert mf._nombre_base_sin_prefijo("document.pdf [Doc 3]") == "document.pdf"
+    idx_val_test = mf._indice_validadas_cola([
+        {"Archivo": "FA8377.pdf", "Num_Factura": "26/8377"},
+        {"Archivo": "Factura 1-007729.pdf", "Num_Factura": "1 007729"},
+    ])
+    assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_FA8377.pdf", idx_val_test) is True
+    assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_Factura_1-007729.pdf", idx_val_test) is True
+    assert mf._archivo_cola_ya_validado(b"", "20261202_u2101_FA8378.pdf", idx_val_test) is False
+    assert "_purgar_cola_ya_validada()" in mf_src and "ya_validada" in mf_src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
