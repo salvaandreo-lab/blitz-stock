@@ -42,11 +42,35 @@ const CENTROS = {
   "Albaranes_Pendientes": "Albaranes Pendientes"
 };
 
+function notificarFalloCritico(mensaje, CONFIG) {
+  const props = PropertiesService.getScriptProperties();
+  const ahora = Date.now();
+  const ultimoAviso = Number(props.getProperty("LAST_ERROR_ALERT_TS") || "0");
+  if ((ahora - ultimoAviso) >= (6 * 60 * 60 * 1000) && CONFIG && CONFIG.TELEGRAM_BOT_TOKEN && CONFIG.TELEGRAM_CHAT_ID) {
+    try {
+      const url = `https://api.telegram.org/bot${CONFIG.TELEGRAM_BOT_TOKEN}/sendMessage`;
+      UrlFetchApp.fetch(url, {
+        method: "post",
+        contentType: "application/json; charset=utf-8",
+        payload: JSON.stringify({
+          chat_id: CONFIG.TELEGRAM_CHAT_ID,
+          text: `⚠️ <b>ERROR EN VIGILANTE APPS SCRIPT</b>\n\n${escapeHtml(mensaje)}`,
+          parse_mode: "HTML"
+        }),
+        muteHttpExceptions: true
+      });
+      props.setProperty("LAST_ERROR_ALERT_TS", String(ahora));
+    } catch (eTg) {
+      Logger.log(`Error enviando alerta Telegram: ${eTg}`);
+    }
+  }
+  throw new Error(mensaje);
+}
+
 function vigilarAlbaranes() {
   const CONFIG = obtenerConfig();
   if (!CONFIG.GITHUB_TOKEN) {
-    Logger.log("Falta GITHUB_TOKEN en Propiedades del Script de Apps Script.");
-    return;
+    notificarFalloCritico("Falta GITHUB_TOKEN en Propiedades de secuencia de comandos de Apps Script.", CONFIG);
   }
   const props = PropertiesService.getScriptProperties();
   let processedIds = (props.getProperty("PROCESSED_FILE_IDS") || "").split(",").filter(Boolean);
@@ -136,8 +160,15 @@ function comprobarExisteEnGithub(path, CONFIG) {
   };
   try {
     const resp = UrlFetchApp.fetch(url, options);
-    return resp.getResponseCode() === 200;
+    const code = resp.getResponseCode();
+    if (code === 401 || code === 403) {
+      notificarFalloCritico(`GitHub rechazó GITHUB_TOKEN (HTTP ${code}) en comprobarExisteEnGithub.`, CONFIG);
+    }
+    return code === 200;
   } catch (e) {
+    if (e && String(e.message || e).indexOf("GITHUB_TOKEN") !== -1) {
+      throw e;
+    }
     return false;
   }
 }
@@ -170,8 +201,14 @@ function subirAGithub(fileOrBlob, path, commitMessage, CONFIG) {
   try {
     const resp = UrlFetchApp.fetch(url, options);
     const code = resp.getResponseCode();
+    if (code === 401 || code === 403) {
+      notificarFalloCritico(`GitHub rechazó GITHUB_TOKEN (HTTP ${code}) al subir ${path}.`, CONFIG);
+    }
     return code === 200 || code === 201;
   } catch (e) {
+    if (e && String(e.message || e).indexOf("GITHUB_TOKEN") !== -1) {
+      throw e;
+    }
     Logger.log(`Error al subir a GitHub: ${e}`);
     return false;
   }
@@ -277,8 +314,7 @@ function _extraerAdjuntosFactura(att) {
 function vigilarCorreosFacturas() {
   const CONFIG = obtenerConfig();
   if (!CONFIG.GITHUB_TOKEN) {
-    Logger.log("Falta GITHUB_TOKEN en Propiedades del Script de Apps Script.");
-    return;
+    notificarFalloCritico("Falta GITHUB_TOKEN en Propiedades de secuencia de comandos de Apps Script.", CONFIG);
   }
   const props = PropertiesService.getScriptProperties();
   let processedIds = (props.getProperty("PROCESSED_GMAIL_ATTACH_IDS") || "").split(",").filter(Boolean);

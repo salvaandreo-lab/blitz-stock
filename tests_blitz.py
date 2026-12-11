@@ -867,6 +867,8 @@ def test_16_modulo_facturas_y_cruce(src):
     assert "PROCESSED_GMAIL_ATTACH_IDS" in js_src and "FACTURAS_GMAIL_QUERY" in js_src
     assert "Entrada_Facturas/" in js_src and "Utilities.unzip" in js_src
     assert "ghp_" not in js_src and "github_pat_" not in js_src, "Token GitHub hardcodeado en JS"
+    assert "function notificarFalloCritico(" in js_src and "throw new Error(mensaje)" in js_src
+    assert "LAST_ERROR_ALERT_TS" in js_src and "code === 401 || code === 403" in js_src
 
     # 7. Opción B: Conector IMAP directo en modo solo lectura para encargado@blitzfood.es
     assert hasattr(mf, "sincronizar_entrada_facturas_imap") and hasattr(mf, "_leer_config_imap_facturas")

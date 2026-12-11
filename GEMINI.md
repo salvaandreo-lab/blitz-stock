@@ -57,6 +57,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Nunca omitir futuras facturas con nombre genérico (`factura.pdf` / `document.pdf`) sin verificar el texto del PDF o código numérico único en `_archivo_cola_ya_validado()`.
    - Mantener confirmación obligatoria en `🗑️ Descartar` (`chk_confirmar_descarte_cola_`) para impedir borrados accidentales de toda la cola, aviso IMAP visible en `tab_val`, y respaldo periódico 24/7 desde `notificaciones.py` (`sincronizar_buzon_facturas_con_github()` en hilo `daemon=True` con `_lock_facturas`).
 
+13. **Vigilante Apps Script 24/7 Sin Fallos Silenciosos (`Vigilante_Google_Apps_Script.js`):**
+   - Mantener `notificarFalloCritico()` con lanzamiento explícito `throw new Error(mensaje)` y aviso Telegram anti-spam (`LAST_ERROR_ALERT_TS`, enfriamiento 6 h) si falta `GITHUB_TOKEN` o GitHub responde `401`/`403`, impidiendo que Apps Script marque `Completada` en silencio cuando no puede subir albaranes.
+   - Mantener la desaparición inmediata de facturas ya validadas en ambos almacenamientos (`_purgar_cola_ya_validada(eliminar_nube=True)` y `_factura_en_texto_pdf()`).
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
