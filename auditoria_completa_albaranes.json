@@ -3160,5 +3160,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Joaquín Ayora",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "10/12/2026",
+    "numero_albaran": "ALV261213031",
+    "numero_secundario": "PV261216437",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 33.51,
+    "archivo": "Escaneado_20261211-1303 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
