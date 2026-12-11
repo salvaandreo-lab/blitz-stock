@@ -3202,5 +3202,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Coca-Cola",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "11/12/2026",
+    "numero_albaran": "4539487800",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 162.99,
+    "archivo": "Escaneado_ 20261211-1501-01.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
