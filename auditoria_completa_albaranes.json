@@ -3146,5 +3146,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "11/12/2026",
+    "numero_albaran": "1 007961",
+    "numero_secundario": "1-006038",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 780.85,
+    "archivo": "Escaneado_ 20261211-1424.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
