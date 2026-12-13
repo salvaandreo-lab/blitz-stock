@@ -330,12 +330,20 @@ def vigilar_carpetas():
                 _log_vigilante(f"Facturas arranque sync: desc={res_f.get('descargados')} gh={res_f.get('subidos_github')}")
         except Exception as e_fac0:
             _log_vigilante(f"Error facturas arranque: {e_fac0}")
+        try:
+            import modulo_eventos
+            cant_ev0, msg_ev0 = modulo_eventos.sincronizar_carpeta_eventos()
+            if cant_ev0 > 0:
+                _log_vigilante(f"Eventos arranque sync: {msg_ev0}")
+        except Exception as e_ev0:
+            _log_vigilante(f"Error eventos arranque: {e_ev0}")
     threading.Thread(target=_backup_inicial, daemon=True).start()
         
     ciclo_backup = 0
     pendientes_reintento = set()
     _lock_horarias = threading.Lock()
     _lock_facturas = threading.Lock()
+    _lock_eventos = threading.Lock()
     while True:
         time.sleep(3) # Comprobar cada 3 segundos
         try:
@@ -419,6 +427,25 @@ def vigilar_carpetas():
                     threading.Thread(target=_reconciliar_facturas_bg, daemon=True).start()
                 except Exception as e_thf:
                     _log_vigilante(f"Error lanzando hilo facturas: {e_thf}")
+
+            # Carpeta local de Eventos Food Truck -> Registro_Eventos_FoodTruck.csv + GitHub cada ~10 min (no bloqueante)
+            if ciclo_backup > 0 and ciclo_backup % 200 == 0:
+                def _reconciliar_eventos_bg():
+                    if not _lock_eventos.acquire(blocking=False):
+                        return
+                    try:
+                        import modulo_eventos
+                        cant_ev, msg_ev = modulo_eventos.sincronizar_carpeta_eventos()
+                        if cant_ev > 0:
+                            _log_vigilante(f"Eventos auto-sync: {msg_ev}")
+                    except Exception as e_ev:
+                        _log_vigilante(f"Error eventos background: {e_ev}")
+                    finally:
+                        _lock_eventos.release()
+                try:
+                    threading.Thread(target=_reconciliar_eventos_bg, daemon=True).start()
+                except Exception as e_thev:
+                    _log_vigilante(f"Error lanzando hilo eventos: {e_thev}")
             
             ciclo_backup += 1
             if ciclo_backup >= 1200: # ~1 hora

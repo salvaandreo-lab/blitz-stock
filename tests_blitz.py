@@ -590,6 +590,10 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     with open(os.path.join(BASE_DIR, "modulo_eventos.py"), "r", encoding="utf-8") as f:
         ev_txt = f.read()
     assert 'sync_file("Registro_Eventos_FoodTruck.csv"' in ev_txt
+    assert me._formatear_horas_timedelta("2 days, 7:30:00") == "55:30"
+    assert "PLANTILLA" in ev_txt and "_parsear_hoja_datos" in ev_txt
+    with open(os.path.join(BASE_DIR, "notificaciones.py"), "r", encoding="utf-8") as f:
+        assert "sincronizar_carpeta_eventos" in f.read()
 
     # 4. Fechas con puntos (20.11.2026) y transicion 2026->2027 (Sem 1 de 2027)
     assert mc.parsear_fecha_str("20.11.2026") == datetime.date(2026, 11, 20)

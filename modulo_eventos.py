@@ -79,6 +79,125 @@ def extraer_fecha_y_promotora(texto):
     promotora = re.sub(r'\s+', ' ', promotora).strip()
     return fecha, promotora
 
+def _formatear_horas_timedelta(texto):
+    """Convierte cadenas tipo '2 days, 7:30:00' o '14:00:00' a 'HH:MM' legible."""
+    s = str(texto or "").strip()
+    if not s:
+        return "12:00"
+    m_days = re.match(r'^(\d+)\s+days?,\s*(\d{1,2}):(\d{2})(?::\d{2})?$', s, re.IGNORECASE)
+    if m_days:
+        total_h = int(m_days.group(1)) * 24 + int(m_days.group(2))
+        return f"{total_h:02d}:{m_days.group(3)}"
+    m_hms = re.match(r'^(\d{1,2}):(\d{2}):\d{2}$', s)
+    if m_hms:
+        return f"{int(m_hms.group(1)):02d}:{m_hms.group(2)}"
+    return s
+
+
+def _parsear_hoja_datos(df):
+    """Extrae desglose de género, regaladas, horas de personal y gastos extras de la hoja DATOS."""
+    info = {
+        "detalle_genero": [],
+        "regaladas_q": None,
+        "personal_horas": None,
+        "detalle_personal": [],
+        "gastos_extras": 0.0,
+    }
+    if df is None or df.empty:
+        return info
+
+    # 1. Desglose de género / mercancías
+    fila_gen_hdr = -1
+    col_g, col_p, col_m, col_t = 1, 2, 3, 4
+    for r_i in range(len(df)):
+        row_cells = [str(df.iat[r_i, c]).strip() for c in range(df.shape[1])]
+        row_up = [x.upper() for x in row_cells]
+        idx_g = next((c for c, v in enumerate(row_up) if "GÉNERO" in v or "GENERO" in v), -1)
+        if idx_g != -1:
+            fila_gen_hdr = r_i
+            col_g = idx_g
+            col_p = next((c for c, v in enumerate(row_up) if "PRECIO" in v), col_g + 1)
+            col_m = next((c for c, v in enumerate(row_up) if "MERCANCIA" in v or "MERCANCÍA" in v or "CANTIDAD" in v or "LLEVADA" in v), col_p + 1)
+            col_t = next((c for c, v in enumerate(row_up) if "GASTO" in v or "TOTAL" in v), col_m + 1)
+            break
+
+    if fila_gen_hdr != -1:
+        for r_i in range(fila_gen_hdr + 1, len(df)):
+            nom_raw = str(df.iat[r_i, col_g]).strip() if col_g < df.shape[1] else ""
+            nom_g = re.sub(r'\s+', ' ', nom_raw).strip()
+            nom_up = nom_g.upper()
+            if not nom_g:
+                continue
+            if "TOTAL" in nom_up or "REGALADAS" in nom_up or "PERSONAL" in nom_up:
+                break
+            p_ud = limpiar_numero(df.iat[r_i, col_p]) if col_p < df.shape[1] else 0.0
+            m_llev = limpiar_numero(df.iat[r_i, col_m]) if col_m < df.shape[1] else 0.0
+            g_tot = limpiar_numero(df.iat[r_i, col_t]) if col_t < df.shape[1] else round(p_ud * m_llev, 2)
+            if m_llev > 0 or g_tot > 0 or p_ud > 0:
+                info["detalle_genero"].append({
+                    "genero": nom_g,
+                    "precio_ud": round(p_ud, 2),
+                    "mercancia_llevada": round(m_llev, 2),
+                    "gasto": round(g_tot, 2),
+                })
+
+    # 2. Regaladas y Personal (Q), Total Horas y Gasolina / Gastos Extras
+    for r_i in range(len(df)):
+        row_cells = [str(df.iat[r_i, c]).strip() for c in range(df.shape[1])]
+        row_up = [x.upper() for x in row_cells]
+        row_txt = " ".join(x for x in row_up if x)
+        if not row_txt:
+            continue
+
+        if "REGALADAS Y PERSONAL" in row_txt or re.search(r'\bREGALADAS\s*\(Q\)', row_txt):
+            idx_lbl = next((c for c, v in enumerate(row_up) if "REGALADAS" in v), 0)
+            for c in range(idx_lbl + 1, len(row_cells)):
+                if row_cells[c]:
+                    info["regaladas_q"] = int(round(limpiar_numero(row_cells[c])))
+                    break
+
+        if "TOTAL HORAS EMPLEADOS" in row_txt:
+            idx_lbl = next((c for c, v in enumerate(row_up) if "TOTAL HORAS EMPLEADOS" in v), 0)
+            for c in range(idx_lbl + 1, len(row_cells)):
+                if row_cells[c]:
+                    info["personal_horas"] = _formatear_horas_timedelta(row_cells[c])
+                    break
+
+        if "TOTAL HORAS" in row_txt and "EMPLEADOS" not in row_txt and r_i >= 2:
+            # Intentar leer nombres de empleados de cabecera superior (donde aparece JUEVES/VIERNES/SABADO/DOMINGO o fila encima)
+            emp_names = {}
+            for back in range(1, min(8, r_i + 1)):
+                cand = [str(df.iat[r_i - back, c]).strip() for c in range(df.shape[1])]
+                if any(x for x in cand) and not any(d in " ".join(cand).upper() for d in ("JUEVES", "VIERNES", "SABADO", "SÁBADO", "DOMINGO", "REGALADAS")):
+                    for c, val in enumerate(cand):
+                        if val and c >= 2:
+                            emp_names[c] = val
+                    if emp_names:
+                        break
+            for c, emp in emp_names.items():
+                h_val = str(df.iat[r_i, c]).strip() if c < df.shape[1] else ""
+                if h_val and h_val not in ("0:00:00", "00:00:00", "0"):
+                    info["detalle_personal"].append({"empleado": emp, "horas": _formatear_horas_timedelta(h_val)})
+
+        if "GASTOS EXTRAS" in row_txt:
+            col_ge = next((c for c, v in enumerate(row_up) if "GASTOS EXTRAS" in v), -1)
+            if col_ge != -1:
+                c_min = max(0, col_ge - 2)
+                for sub_r in range(r_i + 1, min(r_i + 8, len(df))):
+                    for c_lbl in range(c_min, df.shape[1]):
+                        if "TOTAL" in str(df.iat[sub_r, c_lbl]).strip().upper():
+                            for c2 in range(c_lbl + 1, df.shape[1]):
+                                val2 = str(df.iat[sub_r, c2]).strip()
+                                if val2:
+                                    info["gastos_extras"] = round(limpiar_numero(val2), 2)
+                                    break
+                            break
+                    if info["gastos_extras"] > 0:
+                        break
+
+    return info
+
+
 def parsear_archivo_evento(ruta_archivo):
     """
     Parsea una hoja o libro de evento de Blitz Food Truck siguiendo la estructura oficial.
@@ -86,6 +205,8 @@ def parsear_archivo_evento(ruta_archivo):
     """
     eventos_encontrados = []
     nombre_archivo = os.path.basename(ruta_archivo)
+    if "PLANTILLA" in nombre_archivo.upper():
+        return []
     
     try:
         # Si es CSV
@@ -101,6 +222,12 @@ def parsear_archivo_evento(ruta_archivo):
             hojas = [(sheet, xls.parse(sheet, header=None, dtype=str).fillna("")) for sheet in xls.sheet_names]
         else:
             return []
+
+        datos_extra_libro = {"detalle_genero": [], "regaladas_q": None, "personal_horas": None, "detalle_personal": [], "gastos_extras": 0.0}
+        for nombre_hoja, df_h in hojas:
+            if nombre_hoja.strip().upper() == "DATOS":
+                datos_extra_libro = _parsear_hoja_datos(df_h)
+                break
 
         for nombre_hoja, df in hojas:
             if df.empty or len(df) < 2:
@@ -139,10 +266,10 @@ def parsear_archivo_evento(ruta_archivo):
                     mapa_datos[col_nom] = val
 
             # Extraer campos clave con búsquedas flexibles
-            def get_campo(posibles_nombres, default=""):
+            def get_campo(posibles_nombres, default="", excluir=()):
                 for p in posibles_nombres:
                     for k, v in mapa_datos.items():
-                        if p.upper() in k.upper():
+                        if p.upper() in k.upper() and not any(ex.upper() in k.upper() for ex in excluir):
                             return v
                 return default
 
@@ -155,9 +282,12 @@ def parsear_archivo_evento(ruta_archivo):
             fecha_ext, promotora_ext = extraer_fecha_y_promotora(promotora_fecha_raw)
             
             if not fecha_ext:
-                fecha_ext = get_campo(["FECHA"])
-                if not fecha_ext:
-                    fecha_ext = datetime.date.today().strftime("%d/%m/%Y")
+                fecha_col = get_campo(["FECHA"], excluir=["PROMOTORA"])
+                fecha_ext, _ = extraer_fecha_y_promotora(fecha_col)
+            if not fecha_ext:
+                fecha_ext, _ = extraer_fecha_y_promotora(nombre_archivo)
+            if not fecha_ext:
+                fecha_ext = datetime.date.today().strftime("%d/%m/%Y")
 
             if not promotora_ext:
                 promotora_ext = get_campo(["PROMOTORA", "PRODUCTORA"], default="PRODUCCIÓN BLITZ")
@@ -220,15 +350,19 @@ def parsear_archivo_evento(ruta_archivo):
             # ==========================================
             # PARSEAR DESGLOSE DE PERSONAL Y HORAS
             # ==========================================
-            detalle_personal = []
-            horas_empleados_str = "12:00"
+            detalle_personal = list(datos_extra_libro.get("detalle_personal") or [])
+            horas_empleados_str = datos_extra_libro.get("personal_horas") or "12:00"
             for r_i in range(len(df)):
                 row_str = " ".join([str(x).upper() for x in df.iloc[r_i].tolist()])
                 if "TOTAL HORAS EMPLEADOS" in row_str:
                     r_vals = [str(x).strip() for x in df.iloc[r_i].tolist() if str(x).strip()]
                     if len(r_vals) >= 2:
-                        horas_empleados_str = r_vals[1]
+                        horas_empleados_str = _formatear_horas_timedelta(r_vals[1])
                     break
+
+            if not detalle_genero and datos_extra_libro.get("detalle_genero"):
+                detalle_genero = list(datos_extra_libro["detalle_genero"])
+            gastos_extras = float(datos_extra_libro.get("gastos_extras") or 0.0)
 
             # ==========================================
             # RECALCULAR / VALIDAR CONSISTENCIA ECONÓMICA
@@ -238,17 +372,20 @@ def parsear_archivo_evento(ruta_archivo):
 
             if beneficio == 0.0 and ventas_total > 0:
                 com_eur = ventas_total * (comision_pct / 100.0)
-                beneficio = ventas_total - com_eur - gasto_genero - coste_personal
+                beneficio = ventas_total - com_eur - gasto_genero - coste_personal - gastos_extras
                 
             if margen_pct == 0.0 and ventas_total > 0:
                 margen_pct = (beneficio / ventas_total) * 100.0
 
-            raw_reg = get_campo(["REGALADAS Y PERSONAL (Q)", "REGALADAS", "HAMBURGUESAS REGALADAS"], default="0")
-            try:
-                regaladas_q = int(float(limpiar_numero(raw_reg)))
-            except Exception:
-                m_dig = re.search(r'\d+', str(raw_reg))
-                regaladas_q = int(m_dig.group(0)) if m_dig else 0
+            if datos_extra_libro.get("regaladas_q") is not None:
+                regaladas_q = int(datos_extra_libro["regaladas_q"])
+            else:
+                raw_reg = get_campo(["REGALADAS Y PERSONAL (Q)", "HAMBURGUESAS REGALADAS", "REGALADAS"], default="0", excluir=["COSTE", "€"])
+                try:
+                    regaladas_q = int(float(limpiar_numero(raw_reg)))
+                except Exception:
+                    m_dig = re.search(r'\d+', str(raw_reg))
+                    regaladas_q = int(m_dig.group(0)) if m_dig else 0
 
             if coste_regaladas == 0.0 and regaladas_q > 0 and coste_burger > 0:
                 coste_regaladas = round(regaladas_q * coste_burger, 2)
@@ -271,9 +408,9 @@ def parsear_archivo_evento(ruta_archivo):
                 "Entradas_Aforo": int(entradas_aforo) if entradas_aforo else 0,
                 "Ventas_Q": int(ventas_q) if ventas_q else 0,
                 "Ventas_Total": round(ventas_total, 2),
-                "Gastos_Extras": 0.0,
+                "Gastos_Extras": round(gastos_extras, 2),
                 "Comision_Pct": round(comision_pct, 1),
-                "Coste_Total": round(coste_total, 2) if coste_total > 0 else round(gasto_genero + coste_personal, 2),
+                "Coste_Total": round(coste_total, 2) if coste_total > 0 else round(gasto_genero + coste_personal + gastos_extras, 2),
                 "Beneficio_Neto": round(beneficio, 2),
                 "Margen_Pct": round(margen_pct, 2),
                 "Detalle_Genero_Json": json.dumps(detalle_genero, ensure_ascii=False),
@@ -306,12 +443,12 @@ def sincronizar_carpeta_eventos():
             break
             
     if not carpeta_valida:
-        return 0, "No se encontró la carpeta en la ruta especificada."
+        return 0, "En la nube no hay acceso directo a la carpeta local G:\\Mi unidad\\FOOD TRUCK\\DATOS EVENTOS. Usa '📤 Subir Excel de Evento' o ejecuta el Vigilante en el PC."
 
     archivos_validos = []
     for root, dirs, files in os.walk(carpeta_valida):
         for f in files:
-            if f.lower().endswith(('.xlsx', '.xls', '.xlsm', '.csv')) and not f.startswith('~$'):
+            if f.lower().endswith(('.xlsx', '.xls', '.xlsm', '.csv')) and not f.startswith('~$') and "PLANTILLA" not in f.upper():
                 archivos_validos.append(os.path.join(root, f))
 
     if not archivos_validos:
@@ -319,16 +456,21 @@ def sincronizar_carpeta_eventos():
 
     # Cargar eventos existentes para actualizar o agregar
     df_existente = cargar_eventos()
-    nombres_existentes = set(df_existente["Nombre_Evento"].str.upper().tolist()) if not df_existente.empty else set()
+    nombres_existentes = set(df_existente["Nombre_Evento"].astype(str).str.upper().tolist()) if not df_existente.empty else set()
+    origenes_existentes = set(df_existente["Archivo_Origen"].astype(str).str.strip().tolist()) if not df_existente.empty and "Archivo_Origen" in df_existente.columns else set()
 
     nuevos_eventos = []
     for ruta_f in archivos_validos:
+        nom_f = os.path.basename(ruta_f).strip()
+        if nom_f and nom_f in origenes_existentes:
+            continue
         evts = parsear_archivo_evento(ruta_f)
         for ev in evts:
             # Si el evento no está en la base de datos o queremos refrescarlo
             if ev["Nombre_Evento"] not in nombres_existentes:
                 nuevos_eventos.append(ev)
                 nombres_existentes.add(ev["Nombre_Evento"])
+                origenes_existentes.add(nom_f)
 
     if nuevos_eventos:
         df_nuevos = pd.DataFrame(nuevos_eventos, columns=COLUMNAS_EVENTOS)
@@ -344,7 +486,12 @@ def sincronizar_carpeta_eventos():
         return 0, f"Se analizaron {len(archivos_validos)} archivos. Todos los eventos ya estaban al día."
 
 def cargar_eventos():
-    """Carga el CSV maestro de eventos con tipado numérico correcto."""
+    """Carga el CSV maestro de eventos con refresco desde GitHub y tipado numérico correcto."""
+    try:
+        from sync_repo import refrescar_csv_desde_github
+        refrescar_csv_desde_github("Registro_Eventos_FoodTruck.csv", ttl_segundos=20)
+    except Exception:
+        pass
     if not os.path.isfile(ARCHIVO_EVENTOS):
         # Crear inicial
         df_vacio = pd.DataFrame(columns=COLUMNAS_EVENTOS)
@@ -416,14 +563,52 @@ def render_modulo_eventos():
         """, unsafe_allow_html=True)
     with col_inf2:
         if st.button("🔄 Sincronizar Carpeta", use_container_width=True, type="secondary"):
-            with st.spinner("Escaneando archivos de eventos en Google Drive..."):
+            with st.spinner("Escaneando archivos de eventos..."):
                 cant, msg = sincronizar_carpeta_eventos()
                 if cant > 0:
                     st.success(msg)
+                    import time; time.sleep(0.8)
+                    st.rerun()
                 else:
                     st.info(msg)
-                import time; time.sleep(0.8)
-                st.rerun()
+
+    with st.expander("📤 Subir Excel de Evento (.xlsx/.csv) desde este dispositivo (útil en la nube)", expanded=False):
+        arch_ev_up = st.file_uploader(
+            "Arrastra aquí el Excel del evento (ej: 13-11 AL 15-11-2026 VINOTEANDO PZ CIRCULAR.xlsx):",
+            type=["xlsx", "xls", "xlsm", "csv"],
+            key="uploader_excel_evento"
+        )
+        if arch_ev_up is not None and st.button("📥 Importar Evento Subido", type="primary", key="btn_importar_evento_up"):
+            import tempfile
+            suf = os.path.splitext(arch_ev_up.name)[1]
+            tmp_dir = tempfile.mkdtemp()
+            tmp_p = os.path.join(tmp_dir, arch_ev_up.name)
+            try:
+                with open(tmp_p, "wb") as f_tmp:
+                    f_tmp.write(arch_ev_up.getbuffer())
+                evts_up = parsear_archivo_evento(tmp_p)
+                df_ex_up = cargar_eventos()
+                noms_ex_up = set(df_ex_up["Nombre_Evento"].astype(str).str.upper().tolist()) if not df_ex_up.empty else set()
+                nuevos_up = [ev for ev in evts_up if ev["Nombre_Evento"] not in noms_ex_up]
+                if nuevos_up:
+                    df_nu = pd.DataFrame(nuevos_up, columns=COLUMNAS_EVENTOS)
+                    df_fn = pd.concat([df_ex_up, df_nu], ignore_index=True) if not df_ex_up.empty else df_nu
+                    df_fn.to_csv(ARCHIVO_EVENTOS, index=False, encoding='utf-8-sig')
+                    try:
+                        from sync_repo import sync_file
+                        sync_file("Registro_Eventos_FoodTruck.csv", f"Sync: Subida evento {nuevos_up[0]['Nombre_Evento']}")
+                    except Exception:
+                        pass
+                    st.success(f"✅ Importado '{nuevos_up[0]['Nombre_Evento']}' correctamente.")
+                    import time; time.sleep(0.8)
+                    st.rerun()
+                elif evts_up:
+                    st.info(f"El evento '{evts_up[0]['Nombre_Evento']}' ya figuraba registrado.")
+                else:
+                    st.warning("No se pudo extraer ningún evento con formato válido de este archivo.")
+            finally:
+                import shutil
+                shutil.rmtree(tmp_dir, ignore_errors=True)
 
     st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
 
