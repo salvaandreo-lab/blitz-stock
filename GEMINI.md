@@ -61,6 +61,18 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener `notificarFalloCritico()` con lanzamiento explícito `throw new Error(mensaje)` y aviso Telegram anti-spam (`LAST_ERROR_ALERT_TS`, enfriamiento 6 h) si falta `GITHUB_TOKEN` o GitHub responde `401`/`403`, impidiendo que Apps Script marque `Completada` en silencio cuando no puede subir albaranes.
    - Mantener la desaparición inmediata de facturas ya validadas en ambos almacenamientos (`_purgar_cola_ya_validada(eliminar_nube=True)` y `_factura_en_texto_pdf()`).
 
+14. **Pestaña Facturas (`modulo_facturas.py` — Reglas por Proveedor y Validaciones):**
+   - Mantener en `PROVEEDORES_SIN_ALBARAN` (`🔵 AZUL`) los proveedores recurrentes sin albarán (`Iris Energía`, `Iberdrola`, `Gálvez Abogados`, `Aguas de Murcia`, `Avanta Prevención`, `Camarero 10`, `Supra Seguridad`, `Argot Mediterráneo`, `Clínica Veterinaria El Carmen`, `Ingeniatic`, `Telefónica`, `eifaro (Fernando Méndez)`), impidiendo que `Macanao` entre en `AZUL`.
+   - Mantener tolerancia `0.07 €` en `La Vaca Rosa`, detección por códigos `C05335`/`C05341`/`25L.FAMOSOL` en `Aceites Manzano`, y herencia del centro real desde `Registro_Albaranes_Compras.csv`.
+
+15. **Módulo Beneficios (`modulo_beneficios.py` — Nóminas, Delivery, Fijos Auto-Recurrentes y Cero Duplicidades):**
+   - En `Eventos`, mantener el bloqueo `ym not in meses_con_nominas` para nunca duplicar salarios cuando existen nóminas reales del mes en `Registro_Nominas.csv`.
+   - Mantener las comisiones delivery en `Config_Comisiones_Delivery.json` (`Uber Eats 30.0%`, `Glovo 30.25%` [25%+IVA sin marketing], `Just Eat 26.75%`, `incluye_iva_21=true`) y su respaldo en `copia_seguridad.py` y `descargar_csvs_maestros`.
+   - Mantener la auto-proyección mensual hacia delante de gastos con `Recurrente = Si` (`Registro_Gastos_Fijos.csv`) y el filtro `_gf_cubierto_por_azul()` para que si llega factura `🔵 AZUL` del mismo proveedor en ese centro/mes nunca se duplique el gasto.
+
+16. **Fechas en Informes Mensuales Sin Fallback al Día de Hoy (`_mes_de_fecha`):**
+   - Prohibido usar `parsear_fecha_str()` (que devuelve `date.today()` al fallar) para agrupar ventas o eventos por mes en `modulo_beneficios.py`. `_mes_de_fecha()` debe basarse en `_parsear_fecha_o_none()` + lector de rangos/meses en español y devolver `""` si no hay fecha válida, garantizando que ningún registro histórico mal formateado caiga en el mes en curso.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

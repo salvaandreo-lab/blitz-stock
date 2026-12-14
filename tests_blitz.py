@@ -1234,6 +1234,33 @@ Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
         leido = mb.cargar_config_comisiones(ruta=cfg_tmp)
         assert leido["incluye_iva_21"] is False and leido["plataformas"]["Glovo"]["Blitz Ronda Sur"] == 25.0
 
+        # 4. Blindaje anti-duplicidad factura AZUL vs gasto fijo recurrente (ej. Gálvez Abogados)
+        fac_tmp = os.path.join(tmpd, "fac_val_tmp.csv")
+        with open(fac_tmp, "w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.writer(fh)
+            w.writerow(["Id_Factura", "Fecha_Validacion", "Fecha_Factura", "Proveedor", "Centro", "Num_Factura", "Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App", "Diferencia", "Estado_Semaforo", "Albaranes_Conciliados", "Archivo", "Notas"])
+            w.writerow(["FAC-TMP-1", "14/12/2026", "01/12/2026", "Gálvez Abogados", "General", "A9999", "75.00", "90.75", "0.00", "0.00", "AZUL", "", "tmp.pdf", "Iguala laboral"])
+        orig_fac_path = mb.ARCHIVO_FACTURAS_VALIDADAS
+        try:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = fac_tmp
+            res_anti_dup = mb.calcular_beneficios_periodo("2026-12")
+            assert abs(res_anti_dup["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_anti_dup["centros"]["General"]
+        finally:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = orig_fac_path
+
+    # 5. Cobertura en copia_seguridad.py + 0 duplicados ni descuadres en Registro_Ventas_Diarias.csv
+    import copia_seguridad as cs
+    for req_b in ("modulo_beneficios.py", "Registro_Nominas.csv", "Registro_Gastos_Fijos.csv", "Plantilla_Personal.json", "Config_Comisiones_Delivery.json"):
+        assert req_b in cs.FILES_TO_BACKUP, f"Falta {req_b} en copia_seguridad.py"
+    with open(os.path.join(os.path.dirname(__file__), "Registro_Ventas_Diarias.csv"), "r", encoding="utf-8-sig") as f:
+        vistas_vd = set()
+        for row in csv.DictReader(f):
+            k_vd = (row["Fecha"], row["Centro"])
+            assert k_vd not in vistas_vd, f"Duplicado en Registro_Ventas_Diarias.csv: {k_vd}"
+            vistas_vd.add(k_vd)
+            s_can = sum(float(row[c] or 0) for c in ("Glovo", "Uber_Eats", "Just_Eat", "Tarjeta", "Efectivo"))
+            assert abs(s_can - float(row["Total_Con_IVA"] or 0)) <= 0.05, f"Descuadre canales en {k_vd}"
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
