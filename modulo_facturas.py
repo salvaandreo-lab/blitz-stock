@@ -77,11 +77,16 @@ _MAPA_PROV = {
     "riscales": "Riscales",
     "iris energia": "Iris Energía Eficiente",
     "iris energia eficiente": "Iris Energía Eficiente",
+    "avanta prevencion": "Avanta Prevención",
+    "avanta prevencion integral": "Avanta Prevención",
+    "avanta": "Avanta Prevención",
 }
 
 PROVEEDORES_SIN_ALBARAN = {
     "iris energia eficiente",
     "iris energia",
+    "avanta prevencion",
+    "avanta",
 }
 
 
@@ -647,7 +652,7 @@ Estructura exacta de cada factura (sin texto alrededor):
   "numero_factura": "Número COMPLETO de factura (con serie/prefijo)",
   "numero_albaran_vinculado": "Si solo hay 1 albarán vinculado en cabecera/cuerpo (ej. 1-005608, A26/26958 o MA-41150), ponlo aquí; si hay varios desglosados en lista, pon ''",
   "fecha_factura": "DD/MM/AAAA",
-  "centro": "Blitz Juan de Borbón / Blitz Ronda Sur / Eventos / Desconocido",
+  "centro": "Blitz Juan de Borbón / Blitz Ronda Sur / Eventos / General / Desconocido",
   "es_abono": false,
   "sin_albaran": false,
   "tipo_gasto": "Mercancía",
@@ -663,7 +668,7 @@ REGLAS:
 - REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
-- REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, gas, luz, agua, teléfono) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, y "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR".
+- REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]

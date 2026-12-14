@@ -975,6 +975,17 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras_act, validadas=[])
     assert res_iris["semaforo"] == "AZUL", f"Suministro sin albarán debía dar AZUL: {res_iris}"
     assert abs(res_iris["diferencia_total"]) <= 0.01 and res_iris["base_albaranes_app"] == 0.0
+    res_avanta = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "AVANTA PREVENCIÓN INTEGRAL S.L.U.",
+        "numero_factura": "FT0999999",
+        "fecha_factura": "30/11/2026",
+        "centro": "General",
+        "tipo_gasto": "Personal / Prevención",
+        "base_imponible_total": 294.60,
+        "total_factura": 294.60,
+        "albaranes_incluidos": [],
+    }, compras=compras_act, validadas=[])
+    assert res_avanta["semaforo"] == "AZUL" and res_avanta["proveedor"] == "Avanta Prevención", res_avanta
     assert "PROVEEDORES_SIN_ALBARAN" in mf_src and "SUMINISTRO / GASTO FIJO SIN ALBARÁN" in mf_src
 
 
