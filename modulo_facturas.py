@@ -313,6 +313,11 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     num_fac = str(factura_ia.get("numero_factura", "") or "").strip()
     fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
     centro_fac = str(factura_ia.get("centro", "") or "").strip()
+    _cf_low = _norm_txt(centro_fac)
+    if "florencia" in _cf_low or "ronda sur" in _cf_low:
+        centro_fac = "Blitz Ronda Sur"
+    elif "borbon" in _cf_low or "ortiz de zara" in _cf_low:
+        centro_fac = "Blitz Juan de Borbón"
     tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
     es_abono = bool(factura_ia.get("es_abono", False))
     tipo_gasto = str(factura_ia.get("tipo_gasto", "") or "").strip()
@@ -436,6 +441,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
 
         match = None
         match_por_balance = False
+        match_por_macanao = False
         for comp in compras:
             if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                 continue
@@ -476,6 +482,35 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                     match = sub_c[0]
                     match_por_balance = True
 
+        # Fallback controlado 1-a-1 para Macanao: su factura no cita el Nº de albarán previo (ej. 2026/A/3340 <-> Alb. 2026/3398)
+        if match is None and prov_fac == "Macanao" and len(albs_in) == 1 and bi_linea_fac > 0:
+            dt_ref = _parse_fecha_fac(alb.get("fecha") or fecha_fac)
+            cands_mac = []
+            for comp in compras:
+                if not comp["id_albaran"] or comp["id_albaran"] in ids_encontrados:
+                    continue
+                if comp["id_albaran"].lower() in albaranes_conciliados_prev:
+                    continue
+                if not proveedores_equivalentes("Macanao", comp["proveedor"]):
+                    continue
+                if round(abs(comp["base_imponible"] - bi_linea_fac), 2) > tol_eff:
+                    continue
+                dt_c = _parse_fecha_fac(comp["fecha"])
+                if dt_ref and dt_c:
+                    dias_post = (dt_ref - dt_c).days
+                    if not (-2 <= dias_post <= 30):
+                        continue
+                cands_mac.append(comp)
+            if centro_fac and centro_fac.lower() != "desconocido":
+                c_norm_m = _norm_txt(centro_fac)
+                cands_mac = [
+                    x for x in cands_mac
+                    if _norm_txt(x["centro"]) in c_norm_m or c_norm_m in _norm_txt(x["centro"])
+                ]
+            if len(cands_mac) == 1:
+                match = cands_mac[0]
+                match_por_macanao = True
+
         if match is None:
             faltantes += 1
             detalles_cruce.append({
@@ -503,6 +538,8 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 incidencias_l.append(f"Tachado/Modificado en entrega: {match['notas']}")
             if match_por_balance:
                 incidencias_l.append(f"Cruce por Balance histórico sin Nº ({match['semana']}: {match['notas']})")
+            if match_por_macanao:
+                incidencias_l.append("Cruce 1-a-1 Macanao por Centro + Base exacta (factura sin Nº de albarán)")
             if (n_alb and n_alb.lower() in albaranes_conciliados_prev) or (match["id_albaran"].lower() in albaranes_conciliados_prev):
                 reconciliados_duplicados += 1
                 incidencias_l.append("Albarán ya conciliado en otra factura previa")
@@ -513,7 +550,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 est_l = "🟡 Diferencia de importe"
                 if match.get("notas") and not incidencias_l:
                     incidencias_l.append(match["notas"])
-            elif incidencias_l and not (match_por_balance and len(incidencias_l) == 1):
+            elif incidencias_l and not ((match_por_balance or match_por_macanao) and len(incidencias_l) == 1):
                 est_l = "🟡 Revisar incidencia"
             else:
                 est_l = "🟢 Cuadra"
@@ -683,6 +720,7 @@ REGLAS:
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre).
+- REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") emite facturas (ej. 2026/A/3340, 2026/A/3341) que NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
 - REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 

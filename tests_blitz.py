@@ -1003,6 +1003,42 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras_act, validadas=[])
     assert res_vr_07["semaforo"] == "VERDE" and res_vr_07["centro"] == "Blitz Ronda Sur", res_vr_07
 
+    # 15. Macanao (1-a-1 sin Nº de albarán impreso: 2026/A/3340 <-> 2026/3398 y 2026/A/3341 <-> 2026/3399)
+    res_mac_rs = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+        "numero_factura": "2026/A/3340",
+        "fecha_factura": "03/12/2026",
+        "centro": "FLORENCIA",
+        "base_imponible_total": 459.00,
+        "total_factura": 504.90,
+        "albaranes_incluidos": [],
+    }, compras=compras_act, validadas=[])
+    assert res_mac_rs["semaforo"] == "VERDE" and res_mac_rs["centro"] == "Blitz Ronda Sur", res_mac_rs
+    assert "2026/3398" in res_mac_rs["resumen_albaranes"], res_mac_rs
+
+    res_mac_jb = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+        "numero_factura": "2026/A/3341",
+        "fecha_factura": "03/12/2026",
+        "centro": "BORBON",
+        "base_imponible_total": 306.00,
+        "total_factura": 336.60,
+        "albaranes_incluidos": [],
+    }, compras=compras_act, validadas=[])
+    assert res_mac_jb["semaforo"] == "VERDE" and res_mac_jb["centro"] == "Blitz Juan de Borbón", res_mac_jb
+    assert "2026/3399" in res_mac_jb["resumen_albaranes"], res_mac_jb
+
+    res_mac_miss = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "COMERCIALIZADORA MACANAO S. L.",
+        "numero_factura": "2026/A/9999",
+        "fecha_factura": "03/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 999.00,
+        "total_factura": 1098.90,
+        "albaranes_incluidos": [],
+    }, compras=compras_act, validadas=[])
+    assert res_mac_miss["semaforo"] == "ROJO", res_mac_miss
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
