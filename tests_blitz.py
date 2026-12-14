@@ -1159,6 +1159,12 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert abs(res_dic["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_dic["centros"]["Blitz Ronda Sur"]
     assert abs(res_dic["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_dic["centros"]["Blitz Juan de Borbón"]
     assert abs(res_dic["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_dic["centros"]["General"]
+    assert res_dic["centros"]["Eventos"]["ventas"] == 0.0, res_dic["centros"]["Eventos"]
+    assert abs(res_dic["global"]["ventas"] - res_dic["consolidado_locales"]["ventas"]) <= 0.01
+    assert mb._mes_de_fecha("24 Y 25 -07-2026") == "2026-07"
+    assert mb._mes_de_fecha("11/06 AL 14/06 YECLA", "11-6-26 ACHO.xlsx") == "2026-06"
+    assert mb._mes_de_fecha("24 y 25 OCTUBRE 2026. PARQUE FOFÓ") == "2026-10"
+    assert mb._mes_de_fecha("texto sin fecha") == ""
     res_ene27 = mb.calcular_beneficios_periodo("2027-01")
     assert abs(res_ene27["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_ene27["centros"]["Blitz Ronda Sur"]
     assert abs(res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]

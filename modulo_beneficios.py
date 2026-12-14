@@ -22,7 +22,7 @@ except ImportError:
     pd = None
 
 from modulo_consumos import (
-    parsear_fecha_str,
+    _parsear_fecha_o_none,
     normalizar_nombre_centro,
     render_html_seguro,
     ARCHIVO_COMPRAS_ALBARANES,
@@ -575,9 +575,30 @@ def parsear_nominas_pdf(raw_bytes, nombre_archivo=""):
     return resultados, paginas_sin_leer
 
 
-def _mes_de_fecha(fecha_str):
-    f = parsear_fecha_str(fecha_str)
-    return f"{f.year:04d}-{f.month:02d}" if f else ""
+def _mes_de_fecha(fecha_str, fallback_texto=""):
+    """Extrae YYYY-MM sin recurrir jamás a la fecha de hoy si el texto no es una fecha válida."""
+    f = _parsear_fecha_o_none(fecha_str)
+    if f is not None:
+        return f"{f.year:04d}-{f.month:02d}"
+    for cand in (fecha_str, fallback_texto):
+        txt = str(cand or "").strip()
+        if not txt:
+            continue
+        m_full = re.search(r"(\d{1,2}[-/\.]\d{1,2}[-/\.]\d{2,4})", txt)
+        if m_full:
+            f2 = _parsear_fecha_o_none(m_full.group(1))
+            if f2 is not None:
+                return f"{f2.year:04d}-{f2.month:02d}"
+        m_my = re.search(r"[-/]\s*(0?[1-9]|1[0-2])\s*[-/]\s*(20\d{2})", txt)
+        if m_my:
+            return f"{int(m_my.group(2)):04d}-{int(m_my.group(1)):02d}"
+        low = txt.lower()
+        for nom_mes, num_mes in MESES_ES_INV.items():
+            if nom_mes in low:
+                m_yr = re.search(r"(20\d{2})", txt) or re.search(r"(20\d{2})", str(fallback_texto or ""))
+                if m_yr:
+                    return f"{int(m_yr.group(1)):04d}-{num_mes:02d}"
+    return ""
 
 
 def _es_factura_fijo_o_suministro(row_fv):
@@ -605,7 +626,7 @@ def cargar_eventos_foodtruck():
     with open(ARCHIVO_EVENTOS, "r", encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             f_str = str(r.get("Fecha", "")).strip()
-            ym = _mes_de_fecha(f_str)
+            ym = _mes_de_fecha(f_str, r.get("Archivo_Origen", ""))
             if not ym:
                 continue
             ventas = _num_es(r.get("Ventas_Total"))
