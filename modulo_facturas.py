@@ -90,6 +90,11 @@ _MAPA_PROV = {
     "avanta prevencion": "Avanta Prevención",
     "avanta prevencion integral": "Avanta Prevención",
     "avanta": "Avanta Prevención",
+    "camarero 10": "Camarero 10",
+    "camarero10": "Camarero 10",
+    "digital restaurant": "Camarero 10",
+    "b87965752": "Camarero 10",
+    "b-87965752": "Camarero 10",
 }
 
 TOLERANCIAS_PROVEEDOR = {
@@ -105,6 +110,10 @@ PROVEEDORES_SIN_ALBARAN = {
     "emuasa",
     "avanta prevencion",
     "avanta",
+    "camarero 10",
+    "camarero10",
+    "digital restaurant",
+    "b87965752",
 }
 
 _TIPO_GASTO_POR_PROVEEDOR = {
@@ -113,6 +122,7 @@ _TIPO_GASTO_POR_PROVEEDOR = {
     "Aguas de Murcia": "Suministros",
     "Gálvez Abogados": "Gasto fijo / Asesoría",
     "Avanta Prevención": "Personal / Prevención",
+    "Camarero 10": "Suministros / Software TPV",
 }
 
 PROVEEDORES_MERCANCIA = {
@@ -728,9 +738,13 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
         elif "MACANAO" in up:
             it["proveedor"] = "Macanao"
             it["sin_albaran"] = False
+        elif any(k in up for k in ("CAMARERO 10", "CAMARERO10", "DIGITAL RESTAURANT", "B-87965752", "B87965752")):
+            it["proveedor"] = "Camarero 10"
+            it["sin_albaran"] = True
+            it["tipo_gasto"] = "Suministros / Software TPV"
         c_act = str(it.get("centro") or "").strip()
         if not c_act or c_act.lower() == "desconocido":
-            has_rs = any(k in up for k in ("FLORENCIA", "(R.S)", "C05335"))
+            has_rs = any(k in up for k in ("FLORENCIA", "RONDA SUR", "(R.S)", "C05335"))
             has_jb = any(k in up for k in ("BORBON", "BORBÓN", "ORTIZ DE ZARA", "(J-B)", "C05341"))
             if has_rs and not has_jb:
                 it["centro"] = "Blitz Ronda Sur"

@@ -1087,6 +1087,23 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras_act, validadas=[])
     assert res_man_jb["semaforo"] == "VERDE" and res_man_jb["centro"] == "Blitz Juan de Borbón" and abs(res_man_jb["diferencia_total"]) <= 0.01, res_man_jb
 
+    # 17. Camarero 10 (Digital Restaurant S.L.): gasto fijo / software TPV sin albarán -> AZUL por centro
+    assert mf.normalizar_proveedor_factura("Digital Restaurant S.L.") == "Camarero 10"
+    enr_c10 = mf._enriquecer_con_texto_pdf(
+        [{"proveedor": "Digital Restaurant S.L.", "centro": "Desconocido", "sin_albaran": False}],
+        "Digital Restaurant S.L. (Camarero 10) CIF: B-87965752 Referencia: Diciembre - Blitz 2 (Ronda Sur) Pº Florencia, 4",
+    )[0]
+    assert enr_c10["proveedor"] == "Camarero 10" and enr_c10["sin_albaran"] is True and enr_c10["centro"] == "Blitz Ronda Sur", enr_c10
+    res_c10 = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Digital Restaurant S.L.",
+        "numero_factura": "F26-99999",
+        "fecha_factura": "07/12/2026",
+        "centro": "Blitz Juan de Borbón",
+        "base_imponible_total": 279.40,
+        "total_factura": 338.08,
+    }, compras=[], validadas=[])
+    assert res_c10["semaforo"] == "AZUL" and res_c10["centro"] == "Blitz Juan de Borbón", res_c10
+
 
 def test_17_modulo_beneficios_y_nominas(src):
     import tempfile
@@ -1129,6 +1146,12 @@ def test_17_modulo_beneficios_y_nominas(src):
         - c_nov["Blitz Ronda Sur"]["personal"]
         - c_nov["Blitz Ronda Sur"]["comisiones_delivery"]
     )) <= 0.01
+
+    # 1c. Diciembre 2026 incluye facturas AZUL de Camarero 10 (F26-13722 Ronda Sur y F26-13721 Juan de Borbón)
+    res_dic = mb.calcular_beneficios_periodo("2026-12")
+    assert abs(res_dic["centros"]["Blitz Ronda Sur"]["suministros_facturas"] - 279.40) <= 0.01, res_dic["centros"]["Blitz Ronda Sur"]
+    assert abs(res_dic["centros"]["Blitz Juan de Borbón"]["suministros_facturas"] - 279.40) <= 0.01, res_dic["centros"]["Blitz Juan de Borbón"]
+    assert abs(res_dic["global"]["suministros_facturas"] - 558.80) <= 0.01, res_dic["global"]
 
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
     ocr_day = """BLITZ FOOD,S.L
