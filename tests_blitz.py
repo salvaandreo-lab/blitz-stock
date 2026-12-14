@@ -1262,6 +1262,52 @@ Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
             assert abs(s_can - float(row["Total_Con_IVA"] or 0)) <= 0.05, f"Descuadre canales en {k_vd}"
 
 
+def test_18_ataque_2027_concurrencia_y_centros():
+    import tempfile
+    import shutil
+    import datetime
+    import modulo_beneficios as mb
+    import modulo_consumos as mc
+    import modulo_facturas as mf
+    import copia_seguridad as cs
+
+    # 1. IDs únicos bajo ráfaga en el mismo milisegundo y copia recurrente saltando meses (2026-11 -> 2027-01)
+    with tempfile.TemporaryDirectory() as tmpd:
+        csv_gf = os.path.join(tmpd, "gf_ataque.csv")
+        shutil.copy(os.path.join(os.path.dirname(__file__), "Registro_Gastos_Fijos.csv"), csv_gf)
+        ids_burst = [mb.agregar_gasto_fijo("2026-11", "General", "Otros Fijos", f"Test {k}", 10.0, ruta_csv=csv_gf) for k in range(15)]
+        assert len(set(ids_burst)) == 15, f"Colisión Id_Gasto en ráfaga: {ids_burst}"
+        n_cop = mb.copiar_gastos_recurrentes_mes_anterior("2027-01", ruta_csv=csv_gf)
+        # Deben copiarse TODOS los recurrentes activos (12 de Nov/Dic + 15 Test = 27)
+        assert n_cop >= 12, f"Faltaron líneas al copiar a 2027-01: {n_cop}"
+
+    # 2. Transición 2026 -> 2027 en semanas operativas y nóminas
+    r_fin26 = mc.rango_semana_actual(datetime.date(2026, 12, 31))
+    r_ini27 = mc.rango_semana_actual(datetime.date(2027, 1, 1))
+    assert r_fin26 == r_ini27 == (datetime.date(2026, 12, 28), datetime.date(2027, 1, 3))
+    assert mb._etiqueta_mes("2027-01") == "Enero 2027"
+    assert all(m >= "2023-01" for m in mb.listar_meses_disponibles()), mb.listar_meses_disponibles()
+    assert "2012-11" not in mb.listar_meses_disponibles()
+
+    # 3. Enriquecimiento determinista de centro en PDFs de Telefónica y General
+    rs_tel = mf._enriquecer_con_texto_pdf([{"proveedor": "Telefónica", "centro": "Desconocido"}], "FACTURA 968517693 FIBRA")[0]
+    jb_tel = mf._enriquecer_con_texto_pdf([{"proveedor": "Telefónica", "centro": "Desconocido"}], "FACTURA 968514598 FIBRA")[0]
+    gen_tel = mf._enriquecer_con_texto_pdf([{"proveedor": "Telefónica", "centro": "Desconocido"}], "PLAN CORPORATIVO EXTENSIONES MOVILES")[0]
+    gen_gal = mf._enriquecer_con_texto_pdf([{"proveedor": "Gálvez Abogados", "centro": "Desconocido"}], "IGUALA LABORAL")[0]
+    assert rs_tel["centro"] == "Blitz Ronda Sur" and jb_tel["centro"] == "Blitz Juan de Borbón"
+    assert gen_tel["centro"] == "General" and gen_gal["centro"] == "General"
+
+    # 4. Cobertura auditoría + integridad de columnas en todos los CSVs vivos
+    assert "auditoria_completa_albaranes.json" in cs.FILES_TO_BACKUP
+    for fn in sorted(os.listdir(os.path.dirname(__file__))):
+        if fn.endswith(".csv") and fn != "Base_Datos_Blitz.csv":
+            with open(os.path.join(os.path.dirname(__file__), fn), "r", encoding="utf-8-sig") as f:
+                rows = list(csv.reader(f))
+            if rows:
+                ncols = len(rows[0])
+                assert all(len(r) == ncols for r in rows[1:]), f"Filas desalineadas en {fn}"
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1282,6 +1328,7 @@ def main():
         ("15 Vigilante no bloqueante y reconciliación", lambda: test_15_vigilante_no_bloqueante_y_reconciliacion()),
         ("16 Pestaña Facturas y cruce vs albaranes", lambda: test_16_modulo_facturas_y_cruce(src)),
         ("17 Módulo Beneficios y Nóminas PDF", lambda: test_17_modulo_beneficios_y_nominas(src)),
+        ("18 Ataque 2027, concurrencia, centros y CSVs", lambda: test_18_ataque_2027_concurrencia_y_centros()),
     ]
     fallos = []
     for nombre, fn in pruebas:

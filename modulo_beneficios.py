@@ -319,7 +319,13 @@ def agregar_gasto_fijo(mes_ym, centro, categoria, concepto, base_imponible, iva_
     _asegurar_csv_con_cabecera(ruta, CABECERA_GASTOS_FIJOS)
     filas = cargar_gastos_fijos(ruta)
     ahora = datetime.datetime.now()
-    id_g = f"GF-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
+    base_id = f"GF-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
+    ids_ex = {r.get("Id_Gasto", "") for r in filas}
+    id_g = base_id
+    suf = 1
+    while id_g in ids_ex:
+        id_g = f"{base_id}-{suf}"
+        suf += 1
     bi = round(float(base_imponible or 0.0), 2)
     iva_p = round(float(iva_pct or 0.0), 2)
     tot = round(bi * (1.0 + iva_p / 100.0), 2)
@@ -352,30 +358,34 @@ def eliminar_gasto_fijo(id_gasto, ruta_csv=None):
 def copiar_gastos_recurrentes_mes_anterior(mes_destino, ruta_csv=None):
     ruta = ruta_csv or ARCHIVO_GASTOS_FIJOS
     filas = cargar_gastos_fijos(ruta)
-    try:
-        y, m = map(int, mes_destino.split("-"))
-        mes_prev = f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
-    except Exception:
+    if not re.match(r"^\d{4}-\d{2}$", str(mes_destino or "")):
         return 0
-    ya_en_destino = {(r["Centro"], r["Categoria"], r["Concepto"].lower()) for r in filas if r["Mes"] == mes_destino}
-    copiados = 0
+    ya_en_destino = {(r["Centro"], r["Categoria"], _norm_txt(r["Concepto"])) for r in filas if r["Mes"] == mes_destino}
+    grupos_prev = {}
     for r in filas:
-        if r["Mes"] == mes_prev and str(r.get("Recurrente", "Si")).lower().startswith("s"):
-            clave = (r["Centro"], r["Categoria"], r["Concepto"].lower())
-            if clave not in ya_en_destino:
-                agregar_gasto_fijo(
-                    mes_destino,
-                    r["Centro"],
-                    r["Categoria"],
-                    r["Concepto"],
-                    r["Base_Imponible"],
-                    r["IVA_Pct"],
-                    recurrente="Si",
-                    notas=r.get("Notas", ""),
-                    ruta_csv=ruta,
-                )
-                ya_en_destino.add(clave)
-                copiados += 1
+        if r["Mes"] and r["Mes"] < mes_destino:
+            clave = (r["Centro"], r["Categoria"], _norm_txt(r["Concepto"]))
+            grupos_prev.setdefault(clave, []).append(r)
+    copiados = 0
+    for clave, lista in grupos_prev.items():
+        if clave in ya_en_destino:
+            continue
+        ultimo = sorted(lista, key=lambda x: x["Mes"])[-1]
+        if not str(ultimo.get("Recurrente", "Si")).lower().startswith("s"):
+            continue
+        agregar_gasto_fijo(
+            mes_destino,
+            ultimo["Centro"],
+            ultimo["Categoria"],
+            ultimo["Concepto"],
+            ultimo["Base_Imponible"],
+            ultimo["IVA_Pct"],
+            recurrente="Si",
+            notas=ultimo.get("Notas", ""),
+            ruta_csv=ruta,
+        )
+        ya_en_destino.add(clave)
+        copiados += 1
     return copiados
 
 
@@ -666,6 +676,9 @@ def listar_meses_disponibles():
     for r in cargar_gastos_fijos():
         if r["Mes"]:
             meses.add(r["Mes"])
+    for ev in cargar_eventos_foodtruck():
+        if ev["Mes"] and ev["Mes"] >= "2026-01":
+            meses.add(ev["Mes"])
     return sorted(meses, reverse=True)
 
 
@@ -1007,11 +1020,22 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
 
 
 def _sync_cambios_beneficios(archivos, msg):
+    ok = False
+    err_txt = ""
     try:
         from sync_repo import sync_files_batch
-        sync_files_batch(archivos, commit_msg=msg)
-    except Exception:
-        pass
+        ok = bool(sync_files_batch(archivos, commit_msg=msg))
+    except Exception as e:
+        err_txt = str(e)
+    if st is not None:
+        if ok:
+            st.session_state["beneficios_sync_warning"] = ""
+        else:
+            st.session_state["beneficios_sync_warning"] = (
+                f"⚠️ Guardado en local, pero falló la subida automática a GitHub ({', '.join(archivos)}). "
+                f"{err_txt or 'Revisa conexión o tokens para evitar perder cambios en la nube.'}"
+            )
+    return ok
 
 
 def _render_comisiones_delivery(centro_nombre, m_src, cfg_com=None):
@@ -1274,6 +1298,8 @@ def render_modulo_beneficios():
     </div>
     """
     render_html_seguro(header_html)
+    if st.session_state.get("beneficios_sync_warning"):
+        st.warning(st.session_state["beneficios_sync_warning"])
 
     try:
         from sync_repo import descargar_csvs_maestros

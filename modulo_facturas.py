@@ -770,12 +770,18 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
             it["tipo_gasto"] = "Suministros / Software TPV"
         c_act = str(it.get("centro") or "").strip()
         if not c_act or c_act.lower() == "desconocido":
-            has_rs = any(k in up for k in ("FLORENCIA", "RONDA SUR", "(R.S)", "C05335"))
-            has_jb = any(k in up for k in ("BORBON", "BORBÓN", "ORTIZ DE ZARA", "(J-B)", "C05341"))
+            has_rs = any(k in up for k in ("FLORENCIA", "RONDA SUR", "(R.S)", "C05335", "968517693"))
+            has_jb = any(k in up for k in ("BORBON", "BORBÓN", "ORTIZ DE ZARA", "(J-B)", "C05341", "968514598"))
             if has_rs and not has_jb:
                 it["centro"] = "Blitz Ronda Sur"
             elif has_jb and not has_rs:
                 it["centro"] = "Blitz Juan de Borbón"
+            else:
+                p_canon = normalizar_proveedor_factura(it.get("proveedor", ""))
+                if p_canon in ("Gálvez Abogados", "Avanta Prevención", "Ingeniatic", "eifaro (Fernando Méndez)") or (
+                    p_canon == "Telefónica" and ("PLAN CORPORATIVO" in up or "EXTENSIONES MOVILES" in up or "EXTENSIONES MÓVILES" in up)
+                ):
+                    it["centro"] = "General"
     return items
 
 

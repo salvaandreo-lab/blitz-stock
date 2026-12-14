@@ -269,6 +269,7 @@ def refrescar_csv_desde_github(file_name, ttl_segundos=20, force=False):
                 raw_bytes = r_dl.read()
         if raw_bytes:
             local_path = os.path.join(BASE_DIR, clean_path)
+            os.makedirs(os.path.dirname(local_path), exist_ok=True)
             with open(local_path, "wb") as f_out:
                 f_out.write(raw_bytes)
             _ULTIMA_DESCARGA_CSV[clean_path] = time.time()
@@ -351,6 +352,7 @@ def sync_file(file_name, commit_msg=None, content_bytes=None):
             with urllib.request.urlopen(req_put, timeout=15) as response:
                 res = json.loads(response.read().decode("utf-8"))
                 c_sha = res.get("commit", {}).get("sha", "")[:7]
+                _ULTIMA_DESCARGA_CSV[clean_path] = time.time()
                 print(f"✅ {clean_path} sincronizado con GitHub (Commit: {c_sha})")
                 return True
         except urllib.error.HTTPError as e:
@@ -477,6 +479,7 @@ def sync_files_batch(archivos, eliminar_rutas=None, commit_msg=None):
                                 os.makedirs(os.path.dirname(p_loc), exist_ok=True)
                                 with open(p_loc, "wb") as fw:
                                     fw.write(raw)
+                                _ULTIMA_DESCARGA_CSV[clean] = time.time()
                             except Exception:
                                 pass
                         return True

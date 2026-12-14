@@ -39,7 +39,8 @@ FILES_TO_BACKUP = [
     "blitz_logo.jpg",
     "blitz_icon.ico",
     "Catalogo_Pedidos.csv",
-    "Pedidos_Centros.json"
+    "Pedidos_Centros.json",
+    "auditoria_completa_albaranes.json"
 ]
 
 def realizar_copia_seguridad(motivo="Programada"):
