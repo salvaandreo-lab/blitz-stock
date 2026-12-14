@@ -1679,6 +1679,15 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
+
+    # 1.0.1 Beneficios (Cuenta de Resultados)
+    es_beneficios = (st.session_state.seccion_activa == "💰 Beneficios")
+    if st.button("💰 Beneficios", use_container_width=True, type="primary" if es_beneficios else "secondary", key="btn_nav_beneficios"):
+        st.session_state.seccion_activa = "💰 Beneficios"
+        st.session_state.nav_counter += 1
+        st.rerun()
+
+    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
     
     # 1.1 Pedidos Centros
     es_pedidos_centros = (st.session_state.seccion_activa == "📋 Pedidos Centros")
@@ -3522,6 +3531,17 @@ elif seccion_activa == "🧾 Facturas":
     except Exception as e_facturas:
         import traceback
         st.error(f"⚠️ Incidencia al cargar el módulo de Facturas: {e_facturas}")
+        st.code(traceback.format_exc(), language="python")
+
+elif seccion_activa == "💰 Beneficios":
+    try:
+        import importlib
+        import modulo_beneficios
+        importlib.reload(modulo_beneficios)
+        modulo_beneficios.render_modulo_beneficios()
+    except Exception as e_beneficios:
+        import traceback
+        st.error(f"⚠️ Incidencia al cargar el módulo de Beneficios: {e_beneficios}")
         st.code(traceback.format_exc(), language="python")
 
 elif seccion_activa == "📋 Pedidos Centros":

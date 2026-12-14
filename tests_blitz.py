@@ -1088,6 +1088,82 @@ def test_16_modulo_facturas_y_cruce(src):
     assert res_man_jb["semaforo"] == "VERDE" and res_man_jb["centro"] == "Blitz Juan de Borbón" and abs(res_man_jb["diferencia_total"]) <= 0.01, res_man_jb
 
 
+def test_17_modulo_beneficios_y_nominas(src):
+    import tempfile
+    import modulo_beneficios as mb
+
+    assert 'btn_nav_beneficios' in src and 'seccion_activa == "💰 Beneficios"' in src
+    idx_f = src.index('btn_nav_facturas')
+    idx_b = src.index('btn_nav_beneficios')
+    idx_p = src.index('btn_nav_pedidos_centros')
+    assert idx_f < idx_b < idx_p, "Botón Beneficios debe ir justo debajo de Facturas"
+
+    # 1. Noviembre 2026: nóminas reales (Ronda Sur 7334.21, Juan de Borbón 6530.23, General 3782.72, Eventos 1720.29)
+    res_nov = mb.calcular_beneficios_periodo("2026-11")
+    c_nov = res_nov["centros"]
+    assert abs(c_nov["Blitz Ronda Sur"]["personal"] - 7334.21) <= 0.01, c_nov["Blitz Ronda Sur"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["personal"] - 6530.23) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(c_nov["General"]["personal"] - 3782.72) <= 0.01, c_nov["General"]
+    assert abs(c_nov["Eventos"]["personal"] - 1720.29) <= 0.01, c_nov["Eventos"]
+    assert abs(res_nov["global"]["personal"] - 19367.45) <= 0.01, res_nov["global"]
+    assert abs(res_nov["global"]["beneficio"] - (res_nov["global"]["ventas"] - res_nov["global"]["total_gastos"])) <= 0.01
+
+    # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
+    ocr_day = """BLITZ FOOD,S.L
+000001
+006
+ 11 / 2.026 
+ESCALANTE MONASTERIO, DAYANA ROSARIO
+ENCARGADO/A COCINA
+Total días 30
+Del 01 al 30 de Noviembre de 2.026
+B75760785 000001 / 006 N.I.F. 48749340N
+Descuento Seg. Social 94,78
+Aportación Empresa AT 1,00 1,8900 1,89
+Total Devengado Total Deducciones
+Total Líquido
+ 1.458,01 96,67
+ 1.361,34
+ 468,76
+Cotización Adicional MEI 1.458,01 0,15 2,19 1.458,01 0,75 10,94"""
+    p_day = mb.parsear_pagina_nomina_texto(ocr_day, archivo_origen="test.pdf")
+    assert p_day and p_day["Mes"] == "2026-11" and p_day["Centro"] == "Blitz Juan de Borbón", p_day
+    assert p_day["SS_Empresa"] == 468.76 and p_day["Coste_Total"] == 1926.77, p_day
+
+    ocr_sal = """BLITZ FOOD,S.L
+000032
+002
+ 11 / 2.026 
+ANDREO GIMENEZ, SALVADOR
+ENCARGADO/A COCINA
+Total días 30
+Del 01 al 30 de Noviembre de 2.026
+B75760785 000032 / 002 N.I.F. 48428651N
+Descuento Seg. Social 186,03
+Descuento IRPF 17,63 2.860,3000 504,27
+Aportación Empresa AT 1,00 2,2200 2,22
+Total Devengado Total Deducciones
+Total Líquido
+ 2.862,52 692,52
+ 2.170,00
+ 920,20
+Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
+    p_sal = mb.parsear_pagina_nomina_texto(ocr_sal, archivo_origen="test.pdf")
+    assert p_sal and p_sal["Centro"] == "General" and p_sal["Coste_Total"] == 3782.72, p_sal
+
+    # 3. Gastos fijos manuales aislados y copia recurrente al mes siguiente
+    with tempfile.TemporaryDirectory() as tmpd:
+        csv_gf = os.path.join(tmpd, "gf.csv")
+        id_1 = mb.agregar_gasto_fijo("2026-11", "Blitz Ronda Sur", "Alquiler", "Alquiler Local", 1200.0, 21.0, recurrente=True, ruta_csv=csv_gf)
+        assert id_1.startswith("GF-")
+        n_cop = mb.copiar_gastos_recurrentes_mes_anterior("2026-12", ruta_csv=csv_gf)
+        assert n_cop == 1
+        filas_tmp = mb.cargar_gastos_fijos(csv_gf)
+        assert len(filas_tmp) == 2 and filas_tmp[1]["Mes"] == "2026-12" and filas_tmp[1]["Base_Imponible"] == 1200.0
+        assert mb.eliminar_gasto_fijo(id_1, ruta_csv=csv_gf) is True
+        assert len(mb.cargar_gastos_fijos(csv_gf)) == 1
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1107,6 +1183,7 @@ def main():
         ("14 Auditoría PDF, Fechas, Traspasos, Cloud Sync y 2027", lambda: test_14_auditoria_y_robustez_dic2026(src, ns)),
         ("15 Vigilante no bloqueante y reconciliación", lambda: test_15_vigilante_no_bloqueante_y_reconciliacion()),
         ("16 Pestaña Facturas y cruce vs albaranes", lambda: test_16_modulo_facturas_y_cruce(src)),
+        ("17 Módulo Beneficios y Nóminas PDF", lambda: test_17_modulo_beneficios_y_nominas(src)),
     ]
     fallos = []
     for nombre, fn in pruebas:
