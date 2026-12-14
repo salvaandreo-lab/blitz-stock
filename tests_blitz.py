@@ -963,6 +963,20 @@ def test_16_modulo_facturas_y_cruce(src):
     assert mf._archivo_cola_ya_validado(pdf_lc_bytes, "20261202_u2101_FA8378.pdf", idx_lc) is True
     assert "_purgar_cola_ya_validada(eliminar_nube=True)" in mf_src
 
+    # 13. Suministros / gastos fijos sin albarán (Iris Energía Eficiente -> semáforo AZUL sin marcar ROJO)
+    res_iris = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Iris Energía Eficiente, S.A.",
+        "numero_factura": "26/999999",
+        "fecha_factura": "04/12/2026",
+        "centro": "Blitz Juan de Borbón",
+        "base_imponible_total": 496.43,
+        "total_factura": 600.68,
+        "albaranes_incluidos": [],
+    }, compras=compras_act, validadas=[])
+    assert res_iris["semaforo"] == "AZUL", f"Suministro sin albarán debía dar AZUL: {res_iris}"
+    assert abs(res_iris["diferencia_total"]) <= 0.01 and res_iris["base_albaranes_app"] == 0.0
+    assert "PROVEEDORES_SIN_ALBARAN" in mf_src and "SUMINISTRO / GASTO FIJO SIN ALBARÁN" in mf_src
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

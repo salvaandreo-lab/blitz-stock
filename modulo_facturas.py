@@ -75,6 +75,13 @@ _MAPA_PROV = {
     "nicolas valero": "Nicolás y Valero",
     "nicolas y valero": "Nicolás y Valero",
     "riscales": "Riscales",
+    "iris energia": "Iris Energía Eficiente",
+    "iris energia eficiente": "Iris Energía Eficiente",
+}
+
+PROVEEDORES_SIN_ALBARAN = {
+    "iris energia eficiente",
+    "iris energia",
 }
 
 
@@ -295,6 +302,11 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
     centro_fac = str(factura_ia.get("centro", "") or "").strip()
     es_abono = bool(factura_ia.get("es_abono", False))
+    tipo_gasto = str(factura_ia.get("tipo_gasto", "") or "").strip()
+    es_sin_albaran = bool(factura_ia.get("sin_albaran", False)) or (
+        _norm_txt(prov_fac) in PROVEEDORES_SIN_ALBARAN
+        or any(p in _norm_txt(prov_fac) for p in PROVEEDORES_SIN_ALBARAN)
+    )
 
     try:
         bi_fac = round(float(factura_ia.get("base_imponible_total", 0.0) or 0.0), 2)
@@ -311,6 +323,59 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         if num_fac and proveedores_equivalentes(prov_fac, fv.get("Proveedor", "")) and numeros_equivalentes(num_fac, fv.get("Num_Factura", "")):
             ya_validada = True
             break
+
+    # Caso especial: suministros / gastos fijos sin albarán asociado (ej. Iris Energía Eficiente)
+    if es_sin_albaran and not es_abono and bi_fac > 0:
+        if ya_validada:
+            return {
+                "proveedor": prov_fac,
+                "numero_factura": num_fac,
+                "fecha_factura": fecha_fac,
+                "centro": centro_fac,
+                "es_abono": False,
+                "sin_albaran": True,
+                "tipo_gasto": tipo_gasto or "Suministros / Gasto fijo",
+                "base_imponible_factura": bi_fac,
+                "total_factura": tot_fac,
+                "base_albaranes_app": 0.0,
+                "diferencia_total": 0.0,
+                "semaforo": "ROJO",
+                "motivos": [f"La factura Nº {num_fac} ya figuraba validada previamente en Registro_Facturas_Validadas.csv."],
+                "detalles": [],
+                "ids_conciliados": [],
+                "resumen_albaranes": "Suministro / Gasto fijo sin albarán",
+                "ya_validada": True,
+            }
+        etq_tipo = tipo_gasto or "Suministro / Gasto fijo"
+        return {
+            "proveedor": prov_fac,
+            "numero_factura": num_fac,
+            "fecha_factura": fecha_fac,
+            "centro": centro_fac or "Desconocido",
+            "es_abono": False,
+            "sin_albaran": True,
+            "tipo_gasto": etq_tipo,
+            "base_imponible_factura": bi_fac,
+            "total_factura": tot_fac,
+            "base_albaranes_app": 0.0,
+            "diferencia_total": 0.0,
+            "semaforo": "AZUL",
+            "motivos": [f"{etq_tipo} sin albarán asociado (no requiere cruce en Radar de Albaranes)."],
+            "detalles": [{
+                "Albarán Factura": "-",
+                "Albarán App": "N/A (Sin albarán)",
+                "Fecha": fecha_fac,
+                "Base Factura (€)": bi_fac,
+                "Base App (€)": 0.0,
+                "Diferencia (€)": 0.0,
+                "Centro App": centro_fac or "Desconocido",
+                "Estado": "🔵 Suministro / Gasto fijo sin albarán",
+                "Notas / Incidencia": etq_tipo,
+            }],
+            "ids_conciliados": [],
+            "resumen_albaranes": "Suministro / Gasto fijo sin albarán",
+            "ya_validada": False,
+        }
 
     albs_in = [dict(a) for a in (factura_ia.get("albaranes_incluidos") or [])]
     num_alt_cab = str(factura_ia.get("numero_albaran_vinculado", "") or "").strip()
@@ -584,6 +649,8 @@ Estructura exacta de cada factura (sin texto alrededor):
   "fecha_factura": "DD/MM/AAAA",
   "centro": "Blitz Juan de Borbón / Blitz Ronda Sur / Eventos / Desconocido",
   "es_abono": false,
+  "sin_albaran": false,
+  "tipo_gasto": "Mercancía",
   "base_imponible_total": 0.00,
   "cuota_iva": 0.00,
   "total_factura": 0.00,
@@ -596,6 +663,7 @@ REGLAS:
 - REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
+- REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, gas, luz, agua, teléfono) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, y "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR".
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]
@@ -1529,14 +1597,16 @@ def render_modulo_facturas():
         if res_list:
             st.divider()
             n_verde = sum(1 for r in res_list if r["semaforo"] == "VERDE")
+            n_azul = sum(1 for r in res_list if r["semaforo"] == "AZUL")
             n_amarillo = sum(1 for r in res_list if r["semaforo"] == "AMARILLO")
             n_rojo = sum(1 for r in res_list if r["semaforo"] == "ROJO")
-            c_m1, c_m2, c_m3, c_m4, c_m5 = st.columns([1, 1, 1, 1, 0.9])
+            c_m1, c_m2, c_m3, c_m4, c_m5, c_m6 = st.columns([1, 1, 1, 1, 1, 0.9])
             c_m1.metric("Total analizadas", len(res_list))
             c_m2.metric("🟢 OK para pagar", n_verde)
-            c_m3.metric("🟡 Revisar diferencia", n_amarillo)
-            c_m4.metric("🔴 Bloqueadas / Falta", n_rojo)
-            with c_m5:
+            c_m3.metric("🔵 Suministro / Fijo", n_azul)
+            c_m4.metric("🟡 Revisar diferencia", n_amarillo)
+            c_m5.metric("🔴 Bloqueadas / Falta", n_rojo)
+            with c_m6:
                 st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
                 if st.button("🧹 Limpiar", key="btn_limpiar_facturas_res", use_container_width=True, help="Limpia la caja de subida y los resultados pendientes."):
                     st.session_state["resultados_validacion_facturas"] = []
@@ -1587,9 +1657,11 @@ def render_modulo_facturas():
 
             for idx_r, r in enumerate(res_list):
                 sem = r["semaforo"]
-                icono = "🟢" if sem == "VERDE" else ("🟡" if sem == "AMARILLO" else "🔴")
+                icono = "🟢" if sem == "VERDE" else ("🔵" if sem == "AZUL" else ("🟡" if sem == "AMARILLO" else "🔴"))
                 if sem == "VERDE":
                     etiq_est = "OK PARA PAGAR"
+                elif sem == "AZUL":
+                    etiq_est = "SUMINISTRO / GASTO FIJO SIN ALBARÁN"
                 elif sem == "AMARILLO":
                     m_join = " ".join(r.get("motivos") or []).lower()
                     if "tachad" in m_join:
@@ -1606,8 +1678,10 @@ def render_modulo_facturas():
                     f"({r['fecha_factura'] or '-'}) ➔ {res_albs_txt} · {r['base_imponible_factura']:.2f} € vs {r['base_albaranes_app']:.2f} € "
                     f"(Dif: {r['diferencia_total']:+.2f} €)"
                 )
-                with st.expander(titulo_exp, expanded=(sem != "VERDE" or len(res_list) <= 3)):
-                    if r["motivos"]:
+                with st.expander(titulo_exp, expanded=(sem not in ("VERDE", "AZUL") or len(res_list) <= 3)):
+                    if sem == "AZUL":
+                        st.info(f"🔵 {' | '.join(r.get('motivos') or ['Suministro / gasto fijo sin albarán asociado.'])}")
+                    elif r["motivos"]:
                         for mot in r["motivos"]:
                             if sem == "ROJO":
                                 st.error(f"• {mot}")
@@ -1621,7 +1695,7 @@ def render_modulo_facturas():
 
                     col_act1, col_act2 = st.columns(2)
                     with col_act1:
-                        puede_guardar = (sem == "VERDE")
+                        puede_guardar = sem in ("VERDE", "AZUL")
                         if not puede_guardar:
                             forzar_v = st.checkbox(
                                 "🔐 Confirmo revisión y validar igualmente esta factura",
@@ -1632,7 +1706,7 @@ def render_modulo_facturas():
                             forzar_v = True
                         if st.button(
                             "✅ Guardar Factura Validada",
-                            type="primary" if sem == "VERDE" else "secondary",
+                            type="primary" if sem in ("VERDE", "AZUL") else "secondary",
                             disabled=not forzar_v,
                             key=f"btn_save_fac_{idx_r}_{r['archivo']}",
                             use_container_width=True,
@@ -1673,7 +1747,7 @@ def render_modulo_facturas():
                             )
                             st.rerun()
                     with col_act2:
-                        if sem != "VERDE":
+                        if sem not in ("VERDE", "AZUL"):
                             if st.button("🔔 Avisar Incidencia por Telegram", key=f"btn_tg_fac_{idx_r}_{r['archivo']}", use_container_width=True):
                                 txt_tg = (
                                     f"🧾 <b>INCIDENCIA FACTURA ({sem})</b>\n"
