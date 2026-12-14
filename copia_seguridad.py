@@ -35,6 +35,7 @@ FILES_TO_BACKUP = [
     "Registro_Gastos_Fijos.csv",
     "Plantilla_Personal.json",
     "Config_Consumos.json",
+    "Config_Comisiones_Delivery.json",
     "blitz_logo.jpg",
     "blitz_icon.ico",
     "Catalogo_Pedidos.csv",

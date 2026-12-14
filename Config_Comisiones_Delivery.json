@@ -1,0 +1,17 @@
+{
+  "incluye_iva_21": true,
+  "plataformas": {
+    "Uber Eats": {
+      "Blitz Ronda Sur": 30.0,
+      "Blitz Juan de Borbón": 30.0
+    },
+    "Glovo": {
+      "Blitz Ronda Sur": 0.0,
+      "Blitz Juan de Borbón": 0.0
+    },
+    "Just Eat": {
+      "Blitz Ronda Sur": 0.0,
+      "Blitz Juan de Borbón": 0.0
+    }
+  }
+}

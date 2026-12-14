@@ -1111,6 +1111,25 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert abs(cons_loc["ventas"] - (c_nov["Blitz Ronda Sur"]["ventas"] + c_nov["Blitz Juan de Borbón"]["ventas"])) <= 0.01
     assert abs(cons_loc["personal"] - (7334.21 + 6530.23 + 3782.72)) <= 0.01
 
+    # 1b. Comisiones delivery (Uber Eats 30% sobre Total con IVA en ambos centros)
+    cfg_deliv = mb.cargar_config_comisiones()
+    assert cfg_deliv["incluye_iva_21"] is True
+    assert cfg_deliv["plataformas"]["Uber Eats"]["Blitz Ronda Sur"] == 30.0
+    assert cfg_deliv["plataformas"]["Uber Eats"]["Blitz Juan de Borbón"] == 30.0
+    assert abs(c_nov["Blitz Ronda Sur"]["comisiones_delivery_bruto"] - 1054.61) <= 0.01, c_nov["Blitz Ronda Sur"]
+    assert abs(c_nov["Blitz Ronda Sur"]["comisiones_delivery"] - 871.58) <= 0.01, c_nov["Blitz Ronda Sur"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery_bruto"] - 1903.71) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery"] - 1573.31) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(cons_loc["comisiones_delivery"] - 2444.89) <= 0.01, cons_loc
+    assert abs(res_nov["global"]["comisiones_delivery"] - 2444.89) <= 0.01, res_nov["global"]
+    assert abs(c_nov["Blitz Ronda Sur"]["beneficio"] - (
+        c_nov["Blitz Ronda Sur"]["ventas"]
+        - c_nov["Blitz Ronda Sur"]["compras"]
+        - c_nov["Blitz Ronda Sur"]["suministros_y_fijos"]
+        - c_nov["Blitz Ronda Sur"]["personal"]
+        - c_nov["Blitz Ronda Sur"]["comisiones_delivery"]
+    )) <= 0.01
+
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
     ocr_day = """BLITZ FOOD,S.L
 000001
@@ -1165,6 +1184,14 @@ Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
         assert len(filas_tmp) == 2 and filas_tmp[1]["Mes"] == "2026-12" and filas_tmp[1]["Base_Imponible"] == 1200.0
         assert mb.eliminar_gasto_fijo(id_1, ruta_csv=csv_gf) is True
         assert len(mb.cargar_gastos_fijos(csv_gf)) == 1
+
+        cfg_tmp = os.path.join(tmpd, "deliv.json")
+        mb.guardar_config_comisiones({
+            "incluye_iva_21": False,
+            "plataformas": {"Uber Eats": {"Blitz Ronda Sur": 30.0, "Blitz Juan de Borbón": 30.0}, "Glovo": {"Blitz Ronda Sur": 25.0, "Blitz Juan de Borbón": 25.0}},
+        }, ruta=cfg_tmp)
+        leido = mb.cargar_config_comisiones(ruta=cfg_tmp)
+        assert leido["incluye_iva_21"] is False and leido["plataformas"]["Glovo"]["Blitz Ronda Sur"] == 25.0
 
 
 def main():

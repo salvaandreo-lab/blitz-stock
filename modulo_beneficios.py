@@ -42,8 +42,59 @@ ARCHIVO_NOMINAS = os.path.join(BASE_DIR, "Registro_Nominas.csv")
 ARCHIVO_GASTOS_FIJOS = os.path.join(BASE_DIR, "Registro_Gastos_Fijos.csv")
 ARCHIVO_PLANTILLA = os.path.join(BASE_DIR, "Plantilla_Personal.json")
 ARCHIVO_EVENTOS = os.path.join(BASE_DIR, "Registro_Eventos_FoodTruck.csv")
+ARCHIVO_COMISIONES_DELIVERY = os.path.join(BASE_DIR, "Config_Comisiones_Delivery.json")
 
 CENTROS_BENEFICIOS = ["Blitz Ronda Sur", "Blitz Juan de Borbón", "General", "Eventos"]
+CENTROS_DELIVERY = ("Blitz Ronda Sur", "Blitz Juan de Borbón")
+PLATAFORMAS_DELIVERY = [
+    ("Uber Eats", "Uber_Eats"),
+    ("Glovo", "Glovo"),
+    ("Just Eat", "Just_Eat"),
+]
+
+
+def _default_config_comisiones():
+    return {
+        "incluye_iva_21": True,
+        "plataformas": {
+            nombre: {c: 0.0 for c in CENTROS_DELIVERY}
+            for nombre, _ in PLATAFORMAS_DELIVERY
+        },
+    }
+
+
+def cargar_config_comisiones(ruta=None):
+    """Carga porcentajes de comisión delivery por plataforma y centro desde JSON."""
+    cfg = _default_config_comisiones()
+    src = ruta or ARCHIVO_COMISIONES_DELIVERY
+    if os.path.isfile(src):
+        try:
+            with open(src, "r", encoding="utf-8") as f:
+                raw = json.load(f) or {}
+            cfg["incluye_iva_21"] = bool(raw.get("incluye_iva_21", True))
+            plats = raw.get("plataformas") or {}
+            for nombre, _ in PLATAFORMAS_DELIVERY:
+                p_in = plats.get(nombre) or {}
+                for c in CENTROS_DELIVERY:
+                    cfg["plataformas"][nombre][c] = round(max(0.0, float(p_in.get(c, 0.0) or 0.0)), 2)
+        except Exception:
+            pass
+    return cfg
+
+
+def guardar_config_comisiones(cfg, ruta=None):
+    """Guarda Config_Comisiones_Delivery.json normalizando estructura y decimales."""
+    dst = ruta or ARCHIVO_COMISIONES_DELIVERY
+    clean = _default_config_comisiones()
+    clean["incluye_iva_21"] = bool((cfg or {}).get("incluye_iva_21", True))
+    plats = (cfg or {}).get("plataformas") or {}
+    for nombre, _ in PLATAFORMAS_DELIVERY:
+        p_in = plats.get(nombre) or {}
+        for c in CENTROS_DELIVERY:
+            clean["plataformas"][nombre][c] = round(max(0.0, float(p_in.get(c, 0.0) or 0.0)), 2)
+    with open(dst, "w", encoding="utf-8") as f:
+        json.dump(clean, f, ensure_ascii=False, indent=2)
+    return clean
 CATEGORIAS_GASTOS_FIJOS = [
     "Alquiler",
     "Suministros",
@@ -614,9 +665,13 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             "alquileres": 0.0,
             "otros_fijos": 0.0,
             "personal": 0.0,
+            "comisiones_delivery": 0.0,
+            "comisiones_delivery_bruto": 0.0,
             "suministros_y_fijos": 0.0,
             "total_gastos": 0.0,
             "beneficio": 0.0,
+            "delivery_ventas": {nombre: 0.0 for nombre, _ in PLATAFORMAS_DELIVERY},
+            "delivery_detalle": [],
             "facturas_detalle": [],
             "fijos_detalle": [],
             "nominas_detalle": [],
@@ -645,6 +700,13 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                 v = round(_num_es(r.get("Total_Sin_IVA")), 2)
                 bloques[c]["ventas"] += v
                 _get_mes_dict(ym)[c]["ventas"] += v
+                if c in CENTROS_DELIVERY:
+                    m_dic = _get_mes_dict(ym)[c]
+                    for nombre_p, col_p in PLATAFORMAS_DELIVERY:
+                        vp = round(_num_es(r.get(col_p)), 2)
+                        if vp:
+                            bloques[c]["delivery_ventas"][nombre_p] += vp
+                            m_dic["delivery_ventas"][nombre_p] += vp
 
     if os.path.isfile(ARCHIVO_VENTAS):
         with open(ARCHIVO_VENTAS, "r", encoding="utf-8-sig") as f:
@@ -758,6 +820,57 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             bloques["Eventos"]["personal"] += ev["Personal_Excel"]
             _get_mes_dict(ym)["Eventos"]["personal"] += ev["Personal_Excel"]
 
+    cfg_delivery = cargar_config_comisiones()
+    div_iva_deliv = 1.21 if cfg_delivery.get("incluye_iva_21", True) else 1.0
+
+    def _aplicar_delivery_centro(b, centro):
+        if centro not in CENTROS_DELIVERY:
+            return
+        detalle = []
+        tot_ret = 0.0
+        tot_net = 0.0
+        plats = cfg_delivery.get("plataformas") or {}
+        for nombre_p, _ in PLATAFORMAS_DELIVERY:
+            v_bruta = round(b["delivery_ventas"].get(nombre_p, 0.0), 2)
+            pct = float((plats.get(nombre_p) or {}).get(centro, 0.0) or 0.0)
+            ret = round(v_bruta * pct / 100.0, 2)
+            net = round(ret / div_iva_deliv, 2) if ret > 0 else 0.0
+            tot_ret += ret
+            tot_net += net
+            detalle.append({
+                "Plataforma": nombre_p,
+                "Ventas_Con_IVA": v_bruta,
+                "Pct_Comision": pct,
+                "Retenido_Con_IVA": ret,
+                "Gasto_Neto": net,
+            })
+        b["delivery_detalle"] = detalle
+        b["comisiones_delivery_bruto"] = round(tot_ret, 2)
+        b["comisiones_delivery"] = round(tot_net, 2)
+
+    def _fusionar_delivery_agregado(dest, fuentes):
+        detalle = []
+        for nombre_p, _ in PLATAFORMAS_DELIVERY:
+            v_bruta = round(sum(f["delivery_ventas"].get(nombre_p, 0.0) for f in fuentes), 2)
+            ret = round(
+                sum(d["Retenido_Con_IVA"] for f in fuentes for d in f.get("delivery_detalle", []) if d["Plataforma"] == nombre_p),
+                2,
+            )
+            net = round(
+                sum(d["Gasto_Neto"] for f in fuentes for d in f.get("delivery_detalle", []) if d["Plataforma"] == nombre_p),
+                2,
+            )
+            pct_ef = round((ret / v_bruta * 100.0), 2) if v_bruta > 0 else 0.0
+            dest["delivery_ventas"][nombre_p] = v_bruta
+            detalle.append({
+                "Plataforma": nombre_p,
+                "Ventas_Con_IVA": v_bruta,
+                "Pct_Comision": pct_ef,
+                "Retenido_Con_IVA": ret,
+                "Gasto_Neto": net,
+            })
+        dest["delivery_detalle"] = detalle
+
     def _cerrar(b):
         b["ventas"] = round(b["ventas"], 2)
         b["compras"] = round(b["compras"], 2)
@@ -765,22 +878,32 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         b["alquileres"] = round(b["alquileres"], 2)
         b["otros_fijos"] = round(b["otros_fijos"], 2)
         b["personal"] = round(b["personal"], 2)
+        b["comisiones_delivery"] = round(b["comisiones_delivery"], 2)
+        b["comisiones_delivery_bruto"] = round(b["comisiones_delivery_bruto"], 2)
         b["suministros_y_fijos"] = round(b["suministros_facturas"] + b["alquileres"] + b["otros_fijos"], 2)
-        b["total_gastos"] = round(b["compras"] + b["suministros_y_fijos"] + b["personal"], 2)
+        b["total_gastos"] = round(b["compras"] + b["suministros_y_fijos"] + b["personal"] + b["comisiones_delivery"], 2)
         b["beneficio"] = round(b["ventas"] - b["total_gastos"], 2)
         return b
 
+    campos_suma = (
+        "ventas", "compras", "suministros_facturas", "alquileres",
+        "otros_fijos", "personal", "comisiones_delivery", "comisiones_delivery_bruto",
+    )
+
     for c in CENTROS_BENEFICIOS:
+        _aplicar_delivery_centro(bloques[c], c)
         _cerrar(bloques[c])
 
     glob = _init_bloque()
-    for campo in ("ventas", "compras", "suministros_facturas", "alquileres", "otros_fijos", "personal"):
+    for campo in campos_suma:
         glob[campo] = sum(bloques[c][campo] for c in CENTROS_BENEFICIOS)
+    _fusionar_delivery_agregado(glob, [bloques[c] for c in CENTROS_DELIVERY])
     _cerrar(glob)
 
     consolidado_locales = _init_bloque()
-    for campo in ("ventas", "compras", "suministros_facturas", "alquileres", "otros_fijos", "personal"):
+    for campo in campos_suma:
         consolidado_locales[campo] = sum(bloques[c][campo] for c in ("Blitz Ronda Sur", "Blitz Juan de Borbón", "General"))
+    _fusionar_delivery_agregado(consolidado_locales, [bloques[c] for c in CENTROS_DELIVERY])
     _cerrar(consolidado_locales)
 
     serie_mensual = []
@@ -788,8 +911,9 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         d_m = por_mes[ym]
         m_glob = _init_bloque()
         for c in CENTROS_BENEFICIOS:
+            _aplicar_delivery_centro(d_m[c], c)
             _cerrar(d_m[c])
-            for campo in ("ventas", "compras", "suministros_facturas", "alquileres", "otros_fijos", "personal"):
+            for campo in campos_suma:
                 m_glob[campo] += d_m[c][campo]
         _cerrar(m_glob)
         serie_mensual.append({
@@ -797,6 +921,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             "Etiqueta": _etiqueta_mes(ym),
             "Ventas": m_glob["ventas"],
             "Compras": m_glob["compras"],
+            "Comisiones_Delivery": m_glob["comisiones_delivery"],
             "Suministros_Fijos": m_glob["suministros_y_fijos"],
             "Personal": m_glob["personal"],
             "Total_Gastos": m_glob["total_gastos"],
@@ -809,6 +934,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         "consolidado_locales": consolidado_locales,
         "centros": bloques,
         "serie_mensual": serie_mensual,
+        "config_delivery": cfg_delivery,
     }
 
 
@@ -820,25 +946,113 @@ def _sync_cambios_beneficios(archivos, msg):
         pass
 
 
-def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=None, consolidado_locales=None):
+def _render_comisiones_delivery(centro_nombre, m_src, cfg_com=None):
+    if centro_nombre not in CENTROS_DELIVERY and centro_nombre != "General":
+        return
+    cfg = cfg_com or cargar_config_comisiones()
+    es_general = (centro_nombre == "General")
+    titulo = (
+        "#### 🛵 Comisiones Plataformas Delivery (Consolidado 2 Locales)"
+        if es_general
+        else f"#### 🛵 Comisiones Plataformas Delivery ({centro_nombre})"
+    )
+    st.markdown(titulo)
+    det = m_src.get("delivery_detalle") or []
+    if det and pd is not None:
+        st.dataframe(
+            pd.DataFrame([
+                {
+                    "Plataforma": d["Plataforma"],
+                    "Ventas Brutas c/IVA (€)": d["Ventas_Con_IVA"],
+                    "% Comisión": d["Pct_Comision"],
+                    "Retenido Plataforma c/IVA (€)": d["Retenido_Con_IVA"],
+                    "Gasto Neto P&L s/IVA (€)": d["Gasto_Neto"],
+                }
+                for d in det
+            ]),
+            use_container_width=True,
+            hide_index=True,
+        )
+        modo_iva = "dividido entre 1,21 (21% IVA deducible)" if cfg.get("incluye_iva_21", True) else "sin dividir IVA"
+        st.caption(
+            f"📌 Total retenido por plataformas: **{m_src.get('comisiones_delivery_bruto', 0.0):,.2f} € c/IVA** "
+            f"→ gasto neto en Beneficios: **{m_src.get('comisiones_delivery', 0.0):,.2f} €** ({modo_iva})."
+        )
+
+    with st.expander(f"⚙️ Configurar % Comisiones Delivery ({'Ambos Locales' if es_general else centro_nombre})", expanded=False):
+        with st.form(key=f"form_deliv_{centro_nombre}"):
+            iva_chk = st.checkbox(
+                "El % incluye 21% IVA de comisión (dividir entre 1,21 para gasto neto s/IVA)",
+                value=bool(cfg.get("incluye_iva_21", True)),
+                key=f"chk_iva_deliv_{centro_nombre}",
+            )
+            centros_edit = list(CENTROS_DELIVERY) if es_general else [centro_nombre]
+            nuevos_vals = {}
+            for c_ed in centros_edit:
+                if es_general:
+                    st.markdown(f"**📍 {c_ed}**")
+                cols = st.columns(len(PLATAFORMAS_DELIVERY))
+                nuevos_vals[c_ed] = {}
+                for idx, (nombre_p, _) in enumerate(PLATAFORMAS_DELIVERY):
+                    val_act = float((cfg.get("plataformas", {}).get(nombre_p) or {}).get(c_ed, 0.0) or 0.0)
+                    nuevos_vals[c_ed][nombre_p] = cols[idx].number_input(
+                        f"{nombre_p} (%)",
+                        min_value=0.0,
+                        max_value=60.0,
+                        value=val_act,
+                        step=0.5,
+                        format="%.2f",
+                        key=f"pct_{nombre_p}_{c_ed}_{centro_nombre}",
+                    )
+            if st.form_submit_button("💾 Guardar % Comisiones Delivery", type="primary", use_container_width=True):
+                cfg_save = cargar_config_comisiones()
+                cfg_save["incluye_iva_21"] = bool(iva_chk)
+                for c_ed, mapa_p in nuevos_vals.items():
+                    for nombre_p, val_p in mapa_p.items():
+                        cfg_save["plataformas"][nombre_p][c_ed] = round(float(val_p), 2)
+                guardar_config_comisiones(cfg_save)
+                _sync_cambios_beneficios(["Config_Comisiones_Delivery.json"], f"Actualizar comisiones delivery ({centro_nombre})")
+                st.success("✅ Porcentajes de comisiones delivery guardados y sincronizados.")
+                st.rerun()
+
+
+def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=None, consolidado_locales=None, cfg_delivery=None):
     es_general = (centro_nombre == "General")
     m_src = consolidado_locales if (es_general and consolidado_locales) else datos_b
     v = m_src["ventas"]
     comp = m_src["compras"]
+    deliv = m_src.get("comisiones_delivery", 0.0)
+    deliv_bruto = m_src.get("comisiones_delivery_bruto", 0.0)
     sf = m_src["suministros_y_fijos"]
     pers = m_src["personal"]
     ben = m_src["beneficio"]
 
-    col1, col2, col3, col4, col5 = st.columns(5)
+    mostrar_deliv = es_general or (centro_nombre in CENTROS_DELIVERY)
+    if mostrar_deliv:
+        col1, col2, col3, col4, col5, col6 = st.columns(6)
+    else:
+        col1, col2, col3, col4, col5 = st.columns(5)
+        col6 = None
+
     col1.metric("💰 Ventas (2 Locales)" if es_general else "💰 Ventas", f"{v:,.2f} €")
     col2.metric("📦 Compras Mercancía", f"{comp:,.2f} €", f"{(comp / v * 100):.1f}% s/v" if v > 0 else None)
-    col3.metric("💡 Suministros y Fijos", f"{sf:,.2f} €", f"{(sf / v * 100):.1f}% s/v" if v > 0 else None)
-    col4.metric("👥 Personal (Coste Emp.)", f"{pers:,.2f} €", f"{(pers / v * 100):.1f}% s/v" if v > 0 else None)
-    col5.metric(
-        "🏆 Beneficio (2 Locales + Sede)" if es_general else "🏆 Resultado Neto",
-        f"{ben:,.2f} €",
-        f"{(ben / v * 100):.1f}% margen" if v > 0 else None,
-    )
+    if mostrar_deliv:
+        col3.metric("🛵 Comisiones Delivery", f"{deliv:,.2f} €", f"{deliv_bruto:,.2f} € ret. c/IVA" if deliv_bruto > 0 else "0.00 € ret.")
+        col4.metric("💡 Suministros y Fijos", f"{sf:,.2f} €", f"{(sf / v * 100):.1f}% s/v" if v > 0 else None)
+        col5.metric("👥 Personal (Coste Emp.)", f"{pers:,.2f} €", f"{(pers / v * 100):.1f}% s/v" if v > 0 else None)
+        col6.metric(
+            "🏆 Beneficio (2 Locales + Sede)" if es_general else "🏆 Resultado Neto",
+            f"{ben:,.2f} €",
+            f"{(ben / v * 100):.1f}% margen" if v > 0 else None,
+        )
+    else:
+        col3.metric("💡 Suministros y Fijos", f"{sf:,.2f} €", f"{(sf / v * 100):.1f}% s/v" if v > 0 else None)
+        col4.metric("👥 Personal (Coste Emp.)", f"{pers:,.2f} €", f"{(pers / v * 100):.1f}% s/v" if v > 0 else None)
+        col5.metric(
+            "🏆 Resultado Neto",
+            f"{ben:,.2f} €",
+            f"{(ben / v * 100):.1f}% margen" if v > 0 else None,
+        )
 
     if es_general and resumen_centros and pd is not None:
         st.markdown("#### 📊 Resumen Consolidado (`Ronda Sur + Juan de Borbón + Mi Sueldo y Gastos Generales`)")
@@ -850,6 +1064,7 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=N
                 "Bloque": "📍 Blitz Ronda Sur",
                 "Ventas (€)": rs_b.get("ventas", 0.0),
                 "Compras (€)": rs_b.get("compras", 0.0),
+                "Delivery (€)": rs_b.get("comisiones_delivery", 0.0),
                 "Suministros/Fijos (€)": rs_b.get("suministros_y_fijos", 0.0),
                 "Personal (€)": rs_b.get("personal", 0.0),
                 "Resultado (€)": rs_b.get("beneficio", 0.0),
@@ -858,6 +1073,7 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=N
                 "Bloque": "📍 Blitz Juan de Borbón",
                 "Ventas (€)": jb_b.get("ventas", 0.0),
                 "Compras (€)": jb_b.get("compras", 0.0),
+                "Delivery (€)": jb_b.get("comisiones_delivery", 0.0),
                 "Suministros/Fijos (€)": jb_b.get("suministros_y_fijos", 0.0),
                 "Personal (€)": jb_b.get("personal", 0.0),
                 "Resultado (€)": jb_b.get("beneficio", 0.0),
@@ -866,6 +1082,7 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=N
                 "Bloque": "🏛️ Dirección (Salvador) + Abogados/Generales",
                 "Ventas (€)": 0.0,
                 "Compras (€)": gen_b.get("compras", 0.0),
+                "Delivery (€)": 0.0,
                 "Suministros/Fijos (€)": gen_b.get("suministros_y_fijos", 0.0),
                 "Personal (€)": gen_b.get("personal", 0.0),
                 "Resultado (€)": gen_b.get("beneficio", 0.0),
@@ -874,11 +1091,14 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=N
                 "Bloque": "✅ TOTAL GENERAL (2 Locales + Dirección/Sede)",
                 "Ventas (€)": v,
                 "Compras (€)": comp,
+                "Delivery (€)": deliv,
                 "Suministros/Fijos (€)": sf,
                 "Personal (€)": pers,
                 "Resultado (€)": ben,
             },
         ]), use_container_width=True, hide_index=True)
+
+    _render_comisiones_delivery(centro_nombre, m_src, cfg_delivery)
 
     # Desglose de Nóminas del bloque
     st.markdown(f"#### 👥 Nóminas imputadas a **{'Dirección / Sede (General)' if es_general else centro_nombre}**")
@@ -995,6 +1215,7 @@ def render_modulo_beneficios():
                 "Registro_Nominas.csv",
                 "Registro_Gastos_Fijos.csv",
                 "Plantilla_Personal.json",
+                "Config_Comisiones_Delivery.json",
             ],
             ttl_segundos=15,
         )
@@ -1035,6 +1256,8 @@ def render_modulo_beneficios():
     centros = res["centros"]
     v_g = glob["ventas"]
     comp_g = glob["compras"]
+    deliv_g = glob.get("comisiones_delivery", 0.0)
+    deliv_bruto_g = glob.get("comisiones_delivery_bruto", 0.0)
     sf_g = glob["suministros_y_fijos"]
     pers_g = glob["personal"]
     ben_g = glob["beneficio"]
@@ -1042,30 +1265,35 @@ def render_modulo_beneficios():
     col_ben = "#10b981" if ben_g >= 0 else "#ef4444"
 
     kpis_html = f"""
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 14px; margin: 12px 0 22px 0;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 12px 0 22px 0;">
         <div style="background: #1e293b; border-left: 5px solid #3b82f6; padding: 14px 16px; border-radius: 10px;">
             <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">💰 Ventas Totales</div>
-            <div style="color: #f8fafc; font-size: 1.45rem; font-weight: 800; margin-top: 4px;">{v_g:,.2f} €</div>
+            <div style="color: #f8fafc; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{v_g:,.2f} €</div>
             <div style="color: #64748b; font-size: 0.74rem; margin-top: 2px;">Locales + Eventos</div>
         </div>
         <div style="background: #1e293b; border-left: 5px solid #f97316; padding: 14px 16px; border-radius: 10px;">
             <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">📦 Compras Mercancía</div>
-            <div style="color: #f8fafc; font-size: 1.45rem; font-weight: 800; margin-top: 4px;">{comp_g:,.2f} €</div>
+            <div style="color: #f8fafc; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{comp_g:,.2f} €</div>
             <div style="color: #fdba74; font-size: 0.74rem; font-weight: 700; margin-top: 2px;">{(comp_g / v_g * 100) if v_g > 0 else 0.0:.1f}% sobre ventas</div>
+        </div>
+        <div style="background: #1e293b; border-left: 5px solid #ec4899; padding: 14px 16px; border-radius: 10px;">
+            <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">🛵 Comisiones Delivery</div>
+            <div style="color: #f8fafc; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{deliv_g:,.2f} €</div>
+            <div style="color: #f9a8d4; font-size: 0.74rem; font-weight: 700; margin-top: 2px;">{deliv_bruto_g:,.2f} € retenido c/IVA</div>
         </div>
         <div style="background: #1e293b; border-left: 5px solid #38bdf8; padding: 14px 16px; border-radius: 10px;">
             <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">💡 Suministros y Fijos</div>
-            <div style="color: #f8fafc; font-size: 1.45rem; font-weight: 800; margin-top: 4px;">{sf_g:,.2f} €</div>
+            <div style="color: #f8fafc; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{sf_g:,.2f} €</div>
             <div style="color: #7dd3fc; font-size: 0.74rem; font-weight: 700; margin-top: 2px;">{(sf_g / v_g * 100) if v_g > 0 else 0.0:.1f}% sobre ventas</div>
         </div>
         <div style="background: #1e293b; border-left: 5px solid #a855f7; padding: 14px 16px; border-radius: 10px;">
             <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">👥 Gasto en Personal</div>
-            <div style="color: #f8fafc; font-size: 1.45rem; font-weight: 800; margin-top: 4px;">{pers_g:,.2f} €</div>
+            <div style="color: #f8fafc; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{pers_g:,.2f} €</div>
             <div style="color: #d8b4fe; font-size: 0.74rem; font-weight: 700; margin-top: 2px;">{(pers_g / v_g * 100) if v_g > 0 else 0.0:.1f}% sobre ventas</div>
         </div>
         <div style="background: #1e293b; border-left: 5px solid {col_ben}; padding: 14px 16px; border-radius: 10px;">
             <div style="color: #94a3b8; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">🏆 Beneficio Neto</div>
-            <div style="color: {col_ben}; font-size: 1.45rem; font-weight: 800; margin-top: 4px;">{ben_g:,.2f} €</div>
+            <div style="color: {col_ben}; font-size: 1.40rem; font-weight: 800; margin-top: 4px;">{ben_g:,.2f} €</div>
             <div style="color: {col_ben}; font-size: 0.74rem; font-weight: 700; margin-top: 2px;">{margen_g:.1f}% margen neto</div>
         </div>
     </div>
@@ -1085,10 +1313,10 @@ def render_modulo_beneficios():
         with cg1:
             st.markdown("**📊 Ventas vs Estructura de Gastos y Beneficio**")
             fig_bar = go.Figure(data=[go.Bar(
-                x=["Ventas", "Compras", "Personal", "Suministros/Fijos", "Beneficio Neto"],
-                y=[v_g, comp_g, pers_g, sf_g, ben_g],
-                marker_color=["#3b82f6", "#f97316", "#a855f7", "#38bdf8", col_ben],
-                text=[f"{val:,.0f} €" for val in (v_g, comp_g, pers_g, sf_g, ben_g)],
+                x=["Ventas", "Compras", "Personal", "Delivery", "Suministros/Fijos", "Beneficio Neto"],
+                y=[v_g, comp_g, pers_g, deliv_g, sf_g, ben_g],
+                marker_color=["#3b82f6", "#f97316", "#a855f7", "#ec4899", "#38bdf8", col_ben],
+                text=[f"{val:,.0f} €" for val in (v_g, comp_g, pers_g, deliv_g, sf_g, ben_g)],
                 textposition="outside",
             )])
             fig_bar.update_layout(
@@ -1101,9 +1329,9 @@ def render_modulo_beneficios():
 
         with cg2:
             st.markdown("**🍩 Reparto del Gasto Total**")
-            g_vals = [comp_g, pers_g, glob["suministros_facturas"], glob["alquileres"] + glob["otros_fijos"]]
-            g_lbls = ["Compras Mercancía", "Personal (Nóminas + SS)", "Suministros / Facturas", "Alquileres / Comisiones / Fijos"]
-            pares = [(l, x, col) for l, x, col in zip(g_lbls, g_vals, ["#f97316", "#a855f7", "#38bdf8", "#eab308"]) if x > 0]
+            g_vals = [comp_g, pers_g, deliv_g, glob["suministros_facturas"], glob["alquileres"] + glob["otros_fijos"]]
+            g_lbls = ["Compras Mercancía", "Personal (Nóminas + SS)", "Comisiones Delivery", "Suministros / Facturas", "Alquileres / Fijos"]
+            pares = [(l, x, col) for l, x, col in zip(g_lbls, g_vals, ["#f97316", "#a855f7", "#ec4899", "#38bdf8", "#eab308"]) if x > 0]
             if pares:
                 fig_pie = go.Figure(data=[go.Pie(
                     labels=[p[0] for p in pares],
@@ -1174,9 +1402,9 @@ def render_modulo_beneficios():
     ])
 
     with tab_rs:
-        _render_detalle_centro("Blitz Ronda Sur", centros["Blitz Ronda Sur"], mes_sel)
+        _render_detalle_centro("Blitz Ronda Sur", centros["Blitz Ronda Sur"], mes_sel, cfg_delivery=res.get("config_delivery"))
     with tab_jb:
-        _render_detalle_centro("Blitz Juan de Borbón", centros["Blitz Juan de Borbón"], mes_sel)
+        _render_detalle_centro("Blitz Juan de Borbón", centros["Blitz Juan de Borbón"], mes_sel, cfg_delivery=res.get("config_delivery"))
     with tab_gen:
         _render_detalle_centro(
             "General",
@@ -1184,6 +1412,7 @@ def render_modulo_beneficios():
             mes_sel,
             resumen_centros=centros,
             consolidado_locales=res.get("consolidado_locales"),
+            cfg_delivery=res.get("config_delivery"),
         )
     with tab_ev:
         _render_detalle_centro("Eventos", centros["Eventos"], mes_sel)
