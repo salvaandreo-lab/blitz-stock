@@ -704,7 +704,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                 _get_mes_dict(ym)[c]["suministros_facturas"] += bi
 
     # 4. Nóminas (Coste Total Empresa = Total Devengado + SS Empresa)
-    nominas_eventos_por_mes = {}
+    meses_con_nominas = set()
     for nom in cargar_nominas():
         ym = nom["Mes"]
         if not ym or ym not in meses_filtrados:
@@ -714,8 +714,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         bloques[c]["personal"] += ct
         bloques[c]["nominas_detalle"].append(nom)
         _get_mes_dict(ym)[c]["personal"] += ct
-        if c == "Eventos":
-            nominas_eventos_por_mes[ym] = nominas_eventos_por_mes.get(ym, 0.0) + ct
+        meses_con_nominas.add(ym)
 
     # 5. Gastos fijos manuales (Alquileres, Seguros, Otros)
     for gf in cargar_gastos_fijos():
@@ -755,7 +754,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             bloques["Eventos"]["compras"] += ev["Gasto_Genero"]
             _get_mes_dict(ym)["Eventos"]["compras"] += ev["Gasto_Genero"]
 
-        if nominas_eventos_por_mes.get(ym, 0.0) <= 0 and ev["Personal_Excel"] > 0:
+        if ym not in meses_con_nominas and ev["Personal_Excel"] > 0:
             bloques["Eventos"]["personal"] += ev["Personal_Excel"]
             _get_mes_dict(ym)["Eventos"]["personal"] += ev["Personal_Excel"]
 
@@ -836,6 +835,12 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo):
 
     # Desglose de Nóminas del bloque
     st.markdown(f"#### 👥 Nóminas imputadas a **{centro_nombre}**")
+    if centro_nombre == "Eventos":
+        st.info(
+            "🔒 **Sin duplicidades:** en los meses que tienen nóminas subidas en PDF (`Registro_Nominas.csv`), "
+            "el gasto de personal de Eventos se coge únicamente de esas nóminas reales (Bruto + SS Empresa) "
+            "y **no** se vuelven a sumar los líquidos de los Excel de cada evento."
+        )
     noms = datos_b.get("nominas_detalle") or []
     if noms and pd is not None:
         df_n = pd.DataFrame([{
