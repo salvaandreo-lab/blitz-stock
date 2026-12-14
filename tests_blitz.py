@@ -1024,6 +1024,7 @@ def test_16_modulo_facturas_y_cruce(src):
         "numero_factura": "2026/A/3340",
         "fecha_factura": "03/12/2026",
         "centro": "FLORENCIA",
+        "sin_albaran": True,  # Incluso si la IA pusiera sin_albaran=True, Macanao es mercancía y jamás va a AZUL
         "base_imponible_total": 459.00,
         "total_factura": 504.90,
         "albaranes_incluidos": [],

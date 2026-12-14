@@ -115,6 +115,11 @@ _TIPO_GASTO_POR_PROVEEDOR = {
     "Avanta Prevención": "Personal / Prevención",
 }
 
+PROVEEDORES_MERCANCIA = {
+    canon for canon in _MAPA_PROV.values()
+    if _norm_txt(canon) not in PROVEEDORES_SIN_ALBARAN
+}
+
 
 def normalizar_proveedor_factura(nombre_crudo):
     if not nombre_crudo:
@@ -340,10 +345,13 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
     es_abono = bool(factura_ia.get("es_abono", False))
     tipo_gasto = str(factura_ia.get("tipo_gasto", "") or "").strip()
-    es_sin_albaran = bool(factura_ia.get("sin_albaran", False)) or (
-        _norm_txt(prov_fac) in PROVEEDORES_SIN_ALBARAN
-        or any(p in _norm_txt(prov_fac) for p in PROVEEDORES_SIN_ALBARAN)
+    _prov_norm_sin = _norm_txt(prov_fac)
+    es_prov_fijo = (
+        _prov_norm_sin in PROVEEDORES_SIN_ALBARAN
+        or any(p in _prov_norm_sin for p in PROVEEDORES_SIN_ALBARAN)
     )
+    es_prov_mercancia = prov_fac in PROVEEDORES_MERCANCIA
+    es_sin_albaran = es_prov_fijo or (bool(factura_ia.get("sin_albaran", False)) and not es_prov_mercancia)
 
     try:
         bi_fac = round(float(factura_ia.get("base_imponible_total", 0.0) or 0.0), 2)
@@ -703,6 +711,34 @@ def _obtener_api_key():
     return ""
 
 
+def _enriquecer_con_texto_pdf(items, texto_pdf):
+    """Refuerza proveedor/centro con pistas deterministas cuando el PDF trae texto seleccionable."""
+    if not isinstance(texto_pdf, str) or not texto_pdf.strip():
+        return items
+    up = texto_pdf.upper()
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        if "CARNESPACOROSA" in up or "B-05504725" in up or "B05504725" in up:
+            it["proveedor"] = "La Vaca Rosa"
+            it["sin_albaran"] = False
+        elif "25L.FAMOSOL" in up or "0325005" in up or "C05335" in up or "C05341" in up:
+            it["proveedor"] = "Aceites Manzano"
+            it["sin_albaran"] = False
+        elif "MACANAO" in up:
+            it["proveedor"] = "Macanao"
+            it["sin_albaran"] = False
+        c_act = str(it.get("centro") or "").strip()
+        if not c_act or c_act.lower() == "desconocido":
+            has_rs = any(k in up for k in ("FLORENCIA", "(R.S)", "C05335"))
+            has_jb = any(k in up for k in ("BORBON", "BORBÓN", "ORTIZ DE ZARA", "(J-B)", "C05341"))
+            if has_rs and not has_jb:
+                it["centro"] = "Blitz Ronda Sur"
+            elif has_jb and not has_rs:
+                it["centro"] = "Blitz Juan de Borbón"
+    return items
+
+
 def _analizar_factura_ia(raw_bytes, nombre_archivo, api_key):
     from google import genai
     from google.genai import types
@@ -739,7 +775,7 @@ REGLAS:
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre).
-- REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") emite facturas (ej. 2026/A/3340, 2026/A/3341) que NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
+- REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") es proveedor de alimentación y SÍ lleva albarán (pon SIEMPRE "sin_albaran": false y "tipo_gasto": "Mercancía", NUNCA lo marques como gasto fijo). Sus facturas (ej. 2026/A/3340, 2026/A/3341) NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
 - REGLA ACEITES MANZANO: El nombre "Aceites Manzano" suele ir en logo gráfico y no en texto; si aparece el artículo "25L.FAMOSOL" / código "0325005" o cliente "C05335" / "C05341", pon SIEMPRE "proveedor": "Aceites Manzano". Si dice "(R.S)" o "C05335", pon "centro": "Blitz Ronda Sur"; si dice "(J-B)" o "C05341", pon "centro": "Blitz Juan de Borbón". Extrae cada bloque "ALBARAN Nº XXXXX FECHA DD/MM/AAAA" dentro de "albaranes_incluidos" con su importe base neto exacto (ej. 119.25 o 79.50) e ignora el valor "10,000" junto a "COSTE PUNTO VERDE:".
 - REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/asesoría/alquiler/servicio fijo (ej. Iris Energía Eficiente, Iberdrola, Aguas de Murcia / Emuasa, Gálvez Abogados, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo / Asesoría" si es asesoría/abogados, o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
@@ -798,14 +834,15 @@ REGLAS:
                 if m_arr and txt_clean.lstrip().startswith("["):
                     parsed = json.loads(m_arr.group(0))
                     if isinstance(parsed, list) and parsed:
-                        return parsed
+                        return _enriquecer_con_texto_pdf(parsed, parte_o_texto)
                 if m_obj:
                     parsed_obj = json.loads(m_obj.group(0))
-                    return parsed_obj if isinstance(parsed_obj, list) else [parsed_obj]
+                    res_list = parsed_obj if isinstance(parsed_obj, list) else [parsed_obj]
+                    return _enriquecer_con_texto_pdf(res_list, parte_o_texto)
                 if m_arr:
                     parsed = json.loads(m_arr.group(0))
                     if isinstance(parsed, list) and parsed:
-                        return parsed
+                        return _enriquecer_con_texto_pdf(parsed, parte_o_texto)
             except Exception as e:
                 ultimo_err = e
                 msg = str(e).lower()
