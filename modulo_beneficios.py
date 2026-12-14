@@ -778,6 +778,11 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         glob[campo] = sum(bloques[c][campo] for c in CENTROS_BENEFICIOS)
     _cerrar(glob)
 
+    consolidado_locales = _init_bloque()
+    for campo in ("ventas", "compras", "suministros_facturas", "alquileres", "otros_fijos", "personal"):
+        consolidado_locales[campo] = sum(bloques[c][campo] for c in ("Blitz Ronda Sur", "Blitz Juan de Borbón", "General"))
+    _cerrar(consolidado_locales)
+
     serie_mensual = []
     for ym in sorted(por_mes.keys()):
         d_m = por_mes[ym]
@@ -801,6 +806,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
     return {
         "mes": mes_sel,
         "global": glob,
+        "consolidado_locales": consolidado_locales,
         "centros": bloques,
         "serie_mensual": serie_mensual,
     }
@@ -814,27 +820,68 @@ def _sync_cambios_beneficios(archivos, msg):
         pass
 
 
-def _render_detalle_centro(centro_nombre, datos_b, mes_activo):
-    v = datos_b["ventas"]
-    comp = datos_b["compras"]
-    sf = datos_b["suministros_y_fijos"]
-    pers = datos_b["personal"]
-    ben = datos_b["beneficio"]
+def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=None, consolidado_locales=None):
     es_general = (centro_nombre == "General")
+    m_src = consolidado_locales if (es_general and consolidado_locales) else datos_b
+    v = m_src["ventas"]
+    comp = m_src["compras"]
+    sf = m_src["suministros_y_fijos"]
+    pers = m_src["personal"]
+    ben = m_src["beneficio"]
 
     col1, col2, col3, col4, col5 = st.columns(5)
-    col1.metric("💰 Ventas" if not es_general else "🏛️ Sede Central", f"{v:,.2f} €" if not es_general else "Sin ventas propias")
+    col1.metric("💰 Ventas (2 Locales)" if es_general else "💰 Ventas", f"{v:,.2f} €")
     col2.metric("📦 Compras Mercancía", f"{comp:,.2f} €", f"{(comp / v * 100):.1f}% s/v" if v > 0 else None)
     col3.metric("💡 Suministros y Fijos", f"{sf:,.2f} €", f"{(sf / v * 100):.1f}% s/v" if v > 0 else None)
     col4.metric("👥 Personal (Coste Emp.)", f"{pers:,.2f} €", f"{(pers / v * 100):.1f}% s/v" if v > 0 else None)
     col5.metric(
-        "🏆 Resultado Neto" if not es_general else "📉 Coste Estructura",
+        "🏆 Beneficio (2 Locales + Sede)" if es_general else "🏆 Resultado Neto",
         f"{ben:,.2f} €",
         f"{(ben / v * 100):.1f}% margen" if v > 0 else None,
     )
 
+    if es_general and resumen_centros and pd is not None:
+        st.markdown("#### 📊 Resumen Consolidado (`Ronda Sur + Juan de Borbón + Mi Sueldo y Gastos Generales`)")
+        rs_b = resumen_centros.get("Blitz Ronda Sur", {})
+        jb_b = resumen_centros.get("Blitz Juan de Borbón", {})
+        gen_b = datos_b
+        st.dataframe(pd.DataFrame([
+            {
+                "Bloque": "📍 Blitz Ronda Sur",
+                "Ventas (€)": rs_b.get("ventas", 0.0),
+                "Compras (€)": rs_b.get("compras", 0.0),
+                "Suministros/Fijos (€)": rs_b.get("suministros_y_fijos", 0.0),
+                "Personal (€)": rs_b.get("personal", 0.0),
+                "Resultado (€)": rs_b.get("beneficio", 0.0),
+            },
+            {
+                "Bloque": "📍 Blitz Juan de Borbón",
+                "Ventas (€)": jb_b.get("ventas", 0.0),
+                "Compras (€)": jb_b.get("compras", 0.0),
+                "Suministros/Fijos (€)": jb_b.get("suministros_y_fijos", 0.0),
+                "Personal (€)": jb_b.get("personal", 0.0),
+                "Resultado (€)": jb_b.get("beneficio", 0.0),
+            },
+            {
+                "Bloque": "🏛️ Dirección (Salvador) + Abogados/Generales",
+                "Ventas (€)": 0.0,
+                "Compras (€)": gen_b.get("compras", 0.0),
+                "Suministros/Fijos (€)": gen_b.get("suministros_y_fijos", 0.0),
+                "Personal (€)": gen_b.get("personal", 0.0),
+                "Resultado (€)": gen_b.get("beneficio", 0.0),
+            },
+            {
+                "Bloque": "✅ TOTAL GENERAL (2 Locales + Dirección/Sede)",
+                "Ventas (€)": v,
+                "Compras (€)": comp,
+                "Suministros/Fijos (€)": sf,
+                "Personal (€)": pers,
+                "Resultado (€)": ben,
+            },
+        ]), use_container_width=True, hide_index=True)
+
     # Desglose de Nóminas del bloque
-    st.markdown(f"#### 👥 Nóminas imputadas a **{centro_nombre}**")
+    st.markdown(f"#### 👥 Nóminas imputadas a **{'Dirección / Sede (General)' if es_general else centro_nombre}**")
     if centro_nombre == "Eventos":
         st.info(
             "🔒 **Sin duplicidades:** en los meses que tienen nóminas subidas en PDF (`Registro_Nominas.csv`), "
@@ -1131,7 +1178,13 @@ def render_modulo_beneficios():
     with tab_jb:
         _render_detalle_centro("Blitz Juan de Borbón", centros["Blitz Juan de Borbón"], mes_sel)
     with tab_gen:
-        _render_detalle_centro("General", centros["General"], mes_sel)
+        _render_detalle_centro(
+            "General",
+            centros["General"],
+            mes_sel,
+            resumen_centros=centros,
+            consolidado_locales=res.get("consolidado_locales"),
+        )
     with tab_ev:
         _render_detalle_centro("Eventos", centros["Eventos"], mes_sel)
     with tab_pdf:

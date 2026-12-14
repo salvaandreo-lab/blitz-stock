@@ -1107,6 +1107,9 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert abs(c_nov["Eventos"]["personal"] - 1720.29) <= 0.01, c_nov["Eventos"]
     assert abs(res_nov["global"]["personal"] - 19367.45) <= 0.01, res_nov["global"]
     assert abs(res_nov["global"]["beneficio"] - (res_nov["global"]["ventas"] - res_nov["global"]["total_gastos"])) <= 0.01
+    cons_loc = res_nov["consolidado_locales"]
+    assert abs(cons_loc["ventas"] - (c_nov["Blitz Ronda Sur"]["ventas"] + c_nov["Blitz Juan de Borbón"]["ventas"])) <= 0.01
+    assert abs(cons_loc["personal"] - (7334.21 + 6530.23 + 3782.72)) <= 0.01
 
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
     ocr_day = """BLITZ FOOD,S.L
