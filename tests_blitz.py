@@ -988,6 +988,21 @@ def test_16_modulo_facturas_y_cruce(src):
     assert res_avanta["semaforo"] == "AZUL" and res_avanta["proveedor"] == "Avanta Prevención", res_avanta
     assert "PROVEEDORES_SIN_ALBARAN" in mf_src and "SUMINISTRO / GASTO FIJO SIN ALBARÁN" in mf_src
 
+    # 14. La Vaca Rosa: unificación desde carnespacorosa/B05504725, centro heredado del albarán y redondeo 0.07 €
+    assert mf.normalizar_proveedor_factura("carnespacorosa.com") == "La Vaca Rosa"
+    assert mf.normalizar_proveedor_factura("B-05504725") == "La Vaca Rosa"
+    res_vr_07 = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "La Vaca Rosa",
+        "numero_factura": "1 007845",
+        "numero_albaran_vinculado": "1-005845",
+        "fecha_factura": "04/12/2026",
+        "centro": "Desconocido",
+        "base_imponible_total": 782.07,
+        "total_factura": 860.28,
+        "albaranes_incluidos": [{"num_albaran": "1-005845", "fecha": "04/12/2026", "base_imponible": 782.07}],
+    }, compras=compras_act, validadas=[])
+    assert res_vr_07["semaforo"] == "VERDE" and res_vr_07["centro"] == "Blitz Ronda Sur", res_vr_07
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

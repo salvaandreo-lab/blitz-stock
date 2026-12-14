@@ -65,6 +65,9 @@ _MAPA_PROV = {
     "la vaca rosa": "La Vaca Rosa",
     "vaca rosa": "La Vaca Rosa",
     "paco rosa": "La Vaca Rosa",
+    "pacorosa": "La Vaca Rosa",
+    "carnespacorosa": "La Vaca Rosa",
+    "b05504725": "La Vaca Rosa",
     "aceites manzano": "Aceites Manzano",
     "manzano": "Aceites Manzano",
     "cielo de boca": "Cielo de Boca",
@@ -80,6 +83,10 @@ _MAPA_PROV = {
     "avanta prevencion": "Avanta Prevención",
     "avanta prevencion integral": "Avanta Prevención",
     "avanta": "Avanta Prevención",
+}
+
+TOLERANCIAS_PROVEEDOR = {
+    "La Vaca Rosa": 0.07,
 }
 
 PROVEEDORES_SIN_ALBARAN = {
@@ -306,6 +313,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     num_fac = str(factura_ia.get("numero_factura", "") or "").strip()
     fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
     centro_fac = str(factura_ia.get("centro", "") or "").strip()
+    tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
     es_abono = bool(factura_ia.get("es_abono", False))
     tipo_gasto = str(factura_ia.get("tipo_gasto", "") or "").strip()
     es_sin_albaran = bool(factura_ia.get("sin_albaran", False)) or (
@@ -445,7 +453,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                     continue
                 if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                     continue
-                if abs(comp["base_imponible"] - bi_linea_fac) > tolerancia:
+                if round(abs(comp["base_imponible"] - bi_linea_fac), 2) > tol_eff:
                     continue
                 dt_c = _parse_fecha_fac(comp["fecha"])
                 if dt_alb and dt_c:
@@ -499,9 +507,9 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 reconciliados_duplicados += 1
                 incidencias_l.append("Albarán ya conciliado en otra factura previa")
 
-            if match["tiene_tachado"] and abs(diff_l) > tolerancia:
+            if match["tiene_tachado"] and round(abs(diff_l), 2) > tol_eff:
                 est_l = "🟡 Revisar abono / tachado"
-            elif abs(diff_l) > tolerancia:
+            elif round(abs(diff_l), 2) > tol_eff:
                 est_l = "🟡 Diferencia de importe"
                 if match.get("notas") and not incidencias_l:
                     incidencias_l.append(match["notas"])
@@ -526,6 +534,12 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     diff_total = round(bi_fac - suma_bases_app, 2)
     diff_lineas_vs_cab = round(bi_fac - suma_bases_factura_lineas, 2) if albs_in and bi_fac > 0 else 0.0
 
+    # El centro al que pertenece la factura es el del albarán escaneado en ese centro
+    centros_match = [d["Centro App"] for d in detalles_cruce if d.get("Centro App") and d["Centro App"] not in ("-", "Desconocido")]
+    if centros_match and (not centro_fac or centro_fac.lower() == "desconocido"):
+        unicos_c = list(dict.fromkeys(centros_match))
+        centro_fac = unicos_c[0] if len(unicos_c) == 1 else " / ".join(unicos_c)
+
     motivos = []
     if ya_validada:
         motivos.append(f"La factura Nº {num_fac} ya figuraba validada previamente en Registro_Facturas_Validadas.csv.")
@@ -533,9 +547,9 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         motivos.append("Documento de abono / rectificativa (requiere revisión antes de compensar).")
     if faltantes > 0:
         motivos.append(f"Faltan {faltantes} albarán(es) por registrar en Registro_Albaranes_Compras.csv.")
-    if abs(diff_total) > tolerancia:
+    if round(abs(diff_total), 2) > tol_eff:
         motivos.append(f"Descuadre total entre factura ({bi_fac:.2f} €) y albaranes app ({suma_bases_app:.2f} €): {diff_total:+.2f} €.")
-    if abs(diff_lineas_vs_cab) > 0.10 and len(albs_in) > 1:
+    if round(abs(diff_lineas_vs_cab), 2) > 0.10 and len(albs_in) > 1:
         motivos.append(f"La suma de líneas ({suma_bases_factura_lineas:.2f} €) no coincide con la Base Total ({bi_fac:.2f} €).")
     if tachados > 0:
         motivos.append(f"Contiene {tachados} albarán(es) con líneas tachadas o no entregadas en la recepción.")
@@ -544,7 +558,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
 
     if ya_validada or faltantes > 0 or bi_fac <= 0:
         semaforo = "ROJO"
-    elif es_abono or abs(diff_total) > tolerancia or tachados > 0 or reconciliados_duplicados > 0 or (abs(diff_lineas_vs_cab) > 0.10 and len(albs_in) > 1):
+    elif es_abono or round(abs(diff_total), 2) > tol_eff or tachados > 0 or reconciliados_duplicados > 0 or (round(abs(diff_lineas_vs_cab), 2) > 0.10 and len(albs_in) > 1):
         semaforo = "AMARILLO"
     else:
         semaforo = "VERDE"
@@ -668,6 +682,7 @@ REGLAS:
 - REGLA MORALES: En facturas de MORALES (Servicio Integral de Alimentación), justo encima de la descripción de los artículos aparece la línea "Operación del día XX" (o fecha) junto con su número de albarán correspondiente (ej. MA-41150, MA-40281, CA-66628, A-36399). Pon SIEMPRE ese número de albarán en "albaranes_incluidos" (y en "numero_albaran_vinculado" si solo hay uno) con su base imponible neta.
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
+- REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre).
 - REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
