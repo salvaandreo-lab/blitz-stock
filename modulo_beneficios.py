@@ -778,8 +778,52 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
         _get_mes_dict(ym)[c]["personal"] += ct
         meses_con_nominas.add(ym)
 
-    # 5. Gastos fijos manuales (Alquileres, Seguros, Otros)
-    for gf in cargar_gastos_fijos():
+    # 5. Gastos fijos manuales (Alquileres, Suministros, Seguros, Otros) + Auto-proyección mensual hacia delante
+    filas_gf_raw = cargar_gastos_fijos()
+    explicitos_por_grupo = {}
+    grupos_gf = {}
+    for gf in filas_gf_raw:
+        clave_g = (gf["Centro"], gf["Categoria"], _norm_txt(gf["Concepto"]))
+        grupos_gf.setdefault(clave_g, []).append(gf)
+        explicitos_por_grupo.setdefault(clave_g, set()).add(gf["Mes"])
+
+    provs_azul_mes = {}
+    for c_b in CENTROS_BENEFICIOS:
+        for fd in bloques[c_b]["facturas_detalle"]:
+            pn = _norm_txt(fd.get("Proveedor", ""))
+            if pn:
+                provs_azul_mes.setdefault((c_b, fd["Mes"]), set()).add(pn)
+
+    filas_gf_activas = [gf for gf in filas_gf_raw if gf["Mes"] in meses_filtrados]
+    for ym_dest in sorted(m for m in meses_filtrados if m):
+        for clave_g, lista_g in grupos_gf.items():
+            if ym_dest in explicitos_por_grupo.get(clave_g, set()):
+                continue
+            prevs = [x for x in lista_g if x["Mes"] and x["Mes"] < ym_dest]
+            if not prevs:
+                continue
+            ultimo = sorted(prevs, key=lambda x: x["Mes"])[-1]
+            if not str(ultimo.get("Recurrente", "No")).strip().lower().startswith("s"):
+                continue
+            con_n = _norm_txt(ultimo["Concepto"])
+            p_mes = provs_azul_mes.get((ultimo["Centro"], ym_dest), set())
+            if con_n and any((p in con_n or con_n in p) for p in p_mes):
+                continue
+            nota_orig = str(ultimo.get("Notas", "") or "").strip()
+            filas_gf_activas.append({
+                "Id_Gasto": f"AUTO-{ultimo['Id_Gasto']}-{ym_dest}",
+                "Mes": ym_dest,
+                "Centro": ultimo["Centro"],
+                "Categoria": ultimo["Categoria"],
+                "Concepto": ultimo["Concepto"],
+                "Base_Imponible": ultimo["Base_Imponible"],
+                "IVA_Pct": ultimo["IVA_Pct"],
+                "Total_Con_IVA": ultimo["Total_Con_IVA"],
+                "Recurrente": "Si (Auto)",
+                "Notas": f"Auto-recurrente desde {ultimo['Mes']}" + (f" · {nota_orig}" if nota_orig else ""),
+            })
+
+    for gf in filas_gf_activas:
         ym = gf["Mes"]
         if not ym or ym not in meses_filtrados:
             continue
@@ -1151,14 +1195,18 @@ def _render_detalle_centro(centro_nombre, datos_b, mes_activo, resumen_centros=N
             "Notas": x["Notas"],
         } for x in fijos]), use_container_width=True, hide_index=True)
 
-        with st.expander("🗑️ Eliminar un gasto fijo de esta tabla", expanded=False):
-            opts_del = [f"{x['Id_Gasto']} | {x['Mes']} · {x['Concepto']} ({x['Base_Imponible']:.2f} €)" for x in fijos]
-            sel_del = st.selectbox("Elige línea a eliminar:", opts_del, key=f"sel_del_gf_{centro_nombre}")
-            if st.button("🗑️ Eliminar gasto seleccionado", key=f"btn_del_gf_{centro_nombre}"):
-                id_rm = sel_del.split(" | ")[0].strip()
-                if eliminar_gasto_fijo(id_rm):
-                    _sync_cambios_beneficios(["Registro_Gastos_Fijos.csv"], f"Eliminar gasto fijo {id_rm}")
-                    st.rerun()
+        fijos_editables = [x for x in fijos if not str(x.get("Id_Gasto", "")).startswith("AUTO-")]
+        if fijos_editables:
+            with st.expander("🗑️ Eliminar un gasto fijo de esta tabla", expanded=False):
+                opts_del = [f"{x['Id_Gasto']} | {x['Mes']} · {x['Concepto']} ({x['Base_Imponible']:.2f} €)" for x in fijos_editables]
+                sel_del = st.selectbox("Elige línea a eliminar:", opts_del, key=f"sel_del_gf_{centro_nombre}")
+                if st.button("🗑️ Eliminar gasto seleccionado", key=f"btn_del_gf_{centro_nombre}"):
+                    id_rm = sel_del.split(" | ")[0].strip()
+                    if eliminar_gasto_fijo(id_rm):
+                        _sync_cambios_beneficios(["Registro_Gastos_Fijos.csv"], f"Eliminar gasto fijo {id_rm}")
+                        st.rerun()
+        else:
+            st.caption("🔁 Línea heredada automáticamente de meses anteriores (`Recurrente = Si`). Para cambiar el importe desde este mes, añádela con el mismo concepto abajo.")
     else:
         st.caption(f"Todavía no hay alquileres ni otros gastos fijos manuales registrados en {centro_nombre} para este período.")
 

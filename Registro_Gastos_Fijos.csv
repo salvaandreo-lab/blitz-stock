@@ -1,1 +1,5 @@
-Id_Gasto,Mes,Centro,Categoria,Concepto,Base_Imponible,IVA_Pct,Total_Con_IVA,Recurrente,Notas
+﻿Id_Gasto,Mes,Centro,Categoria,Concepto,Base_Imponible,IVA_Pct,Total_Con_IVA,Recurrente,Notas
+GF-CAM10-RS-202611,2026-11,Blitz Ronda Sur,Suministros,Camarero 10 (Software TPV y Kioskos),279.40,21.00,338.08,Si,"Cuota mensual fija Digital Restaurant S.L. (Barra, Delivery, Kioskos x2, QR, Recogida, Online)"
+GF-CAM10-JB-202611,2026-11,Blitz Juan de Borbón,Suministros,Camarero 10 (Software TPV y Kioskos),279.40,21.00,338.08,Si,"Cuota mensual fija Digital Restaurant S.L. (Barra, Delivery, Kioskos x2, QR, Recogida, Online)"
+GF-CAM10-RS-202612,2026-12,Blitz Ronda Sur,Suministros,Camarero 10 (Software TPV y Kioskos),279.40,21.00,338.08,Si,Factura F26-13722 (07/12/2026) · Recibo bancario · Digital Restaurant S.L.
+GF-CAM10-JB-202612,2026-12,Blitz Juan de Borbón,Suministros,Camarero 10 (Software TPV y Kioskos),279.40,21.00,338.08,Si,Factura F26-13721 (07/12/2026) · Recibo bancario · Digital Restaurant S.L.
