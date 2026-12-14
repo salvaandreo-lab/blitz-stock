@@ -1128,17 +1128,19 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert abs(cons_loc["ventas"] - (c_nov["Blitz Ronda Sur"]["ventas"] + c_nov["Blitz Juan de Borbón"]["ventas"])) <= 0.01
     assert abs(cons_loc["personal"] - (7334.21 + 6530.23 + 3782.72)) <= 0.01
 
-    # 1b. Comisiones delivery (Uber Eats 30% sobre Total con IVA en ambos centros)
+    # 1b. Comisiones delivery (Uber Eats 30% y Just Eat 26.75% sobre Total con IVA en ambos centros)
     cfg_deliv = mb.cargar_config_comisiones()
     assert cfg_deliv["incluye_iva_21"] is True
     assert cfg_deliv["plataformas"]["Uber Eats"]["Blitz Ronda Sur"] == 30.0
     assert cfg_deliv["plataformas"]["Uber Eats"]["Blitz Juan de Borbón"] == 30.0
+    assert cfg_deliv["plataformas"]["Just Eat"]["Blitz Ronda Sur"] == 26.75
+    assert cfg_deliv["plataformas"]["Just Eat"]["Blitz Juan de Borbón"] == 26.75
     assert abs(c_nov["Blitz Ronda Sur"]["comisiones_delivery_bruto"] - 1054.61) <= 0.01, c_nov["Blitz Ronda Sur"]
     assert abs(c_nov["Blitz Ronda Sur"]["comisiones_delivery"] - 871.58) <= 0.01, c_nov["Blitz Ronda Sur"]
-    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery_bruto"] - 1903.71) <= 0.01, c_nov["Blitz Juan de Borbón"]
-    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery"] - 1573.31) <= 0.01, c_nov["Blitz Juan de Borbón"]
-    assert abs(cons_loc["comisiones_delivery"] - 2444.89) <= 0.01, cons_loc
-    assert abs(res_nov["global"]["comisiones_delivery"] - 2444.89) <= 0.01, res_nov["global"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery_bruto"] - 2794.33) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["comisiones_delivery"] - 2309.36) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(cons_loc["comisiones_delivery"] - 3180.94) <= 0.01, cons_loc
+    assert abs(res_nov["global"]["comisiones_delivery"] - 3180.94) <= 0.01, res_nov["global"]
     assert abs(c_nov["Blitz Ronda Sur"]["beneficio"] - (
         c_nov["Blitz Ronda Sur"]["ventas"]
         - c_nov["Blitz Ronda Sur"]["compras"]
