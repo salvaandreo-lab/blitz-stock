@@ -986,6 +986,21 @@ def test_16_modulo_facturas_y_cruce(src):
         "albaranes_incluidos": [],
     }, compras=compras_act, validadas=[])
     assert res_avanta["semaforo"] == "AZUL" and res_avanta["proveedor"] == "Avanta Prevención", res_avanta
+    for p_nom, n_f_nom, t_esp in [
+        ("IBERDROLA CLIENTES S.A.U.", "IB-2026-01", "Suministros"),
+        ("GÁLVEZ ABOGADOS S.L.", "GA-2026-01", "Gasto fijo / Asesoría"),
+        ("EMUASA / AGUAS DE MURCIA", "AM-2026-01", "Suministros"),
+    ]:
+        r_gf = mf.cruzar_factura_contra_albaranes({
+            "proveedor": p_nom,
+            "numero_factura": n_f_nom,
+            "fecha_factura": "01/12/2026",
+            "centro": "General",
+            "base_imponible_total": 100.00,
+            "total_factura": 121.00,
+            "albaranes_incluidos": [],
+        }, compras=compras_act, validadas=[])
+        assert r_gf["semaforo"] == "AZUL" and r_gf["tipo_gasto"] == t_esp, (p_nom, r_gf)
     assert "PROVEEDORES_SIN_ALBARAN" in mf_src and "SUMINISTRO / GASTO FIJO SIN ALBARÁN" in mf_src
 
     # 14. La Vaca Rosa: unificación desde carnespacorosa/B05504725, centro heredado del albarán y redondeo 0.07 €

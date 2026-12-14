@@ -80,6 +80,10 @@ _MAPA_PROV = {
     "riscales": "Riscales",
     "iris energia": "Iris Energía Eficiente",
     "iris energia eficiente": "Iris Energía Eficiente",
+    "iberdrola": "Iberdrola",
+    "galvez abogados": "Gálvez Abogados",
+    "aguas de murcia": "Aguas de Murcia",
+    "emuasa": "Aguas de Murcia",
     "avanta prevencion": "Avanta Prevención",
     "avanta prevencion integral": "Avanta Prevención",
     "avanta": "Avanta Prevención",
@@ -92,8 +96,20 @@ TOLERANCIAS_PROVEEDOR = {
 PROVEEDORES_SIN_ALBARAN = {
     "iris energia eficiente",
     "iris energia",
+    "iberdrola",
+    "galvez abogados",
+    "aguas de murcia",
+    "emuasa",
     "avanta prevencion",
     "avanta",
+}
+
+_TIPO_GASTO_POR_PROVEEDOR = {
+    "Iris Energía Eficiente": "Suministros",
+    "Iberdrola": "Suministros",
+    "Aguas de Murcia": "Suministros",
+    "Gálvez Abogados": "Gasto fijo / Asesoría",
+    "Avanta Prevención": "Personal / Prevención",
 }
 
 
@@ -364,7 +380,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 "resumen_albaranes": "Suministro / Gasto fijo sin albarán",
                 "ya_validada": True,
             }
-        etq_tipo = tipo_gasto or "Suministro / Gasto fijo"
+        etq_tipo = tipo_gasto if (tipo_gasto and tipo_gasto.lower() != "mercancía" and tipo_gasto.lower() != "mercancia") else _TIPO_GASTO_POR_PROVEEDOR.get(prov_fac, "Suministro / Gasto fijo")
         return {
             "proveedor": prov_fac,
             "numero_factura": num_fac,
@@ -721,7 +737,7 @@ REGLAS:
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre).
 - REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") emite facturas (ej. 2026/A/3340, 2026/A/3341) que NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
-- REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/alquiler/servicio fijo (ej. Iris Energía Eficiente, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
+- REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/asesoría/alquiler/servicio fijo (ej. Iris Energía Eficiente, Iberdrola, Aguas de Murcia / Emuasa, Gálvez Abogados, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo / Asesoría" si es asesoría/abogados, o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 
     ext = os.path.splitext(nombre_archivo.lower())[1]
