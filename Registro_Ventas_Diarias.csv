@@ -1,4 +1,4 @@
-﻿Fecha,Dia_Semana,Centro,Glovo,Uber_Eats,Just_Eat,Tarjeta,Efectivo,Total_Sin_IVA,IVA,Total_Con_IVA
+Fecha,Dia_Semana,Centro,Glovo,Uber_Eats,Just_Eat,Tarjeta,Efectivo,Total_Sin_IVA,IVA,Total_Con_IVA
 30/09/2026,Wednesday,Blitz Juan de Borbón,252.72,92.5,80.35,198.95,27.9,593.1,59.32,652.42
 01/10/2026,Thursday,Blitz Juan de Borbón,427.31,113.8,73.5,161.65,121.1,815.77,81.59,897.36
 02/10/2026,Friday,Blitz Juan de Borbón,1570.65,518.95,195.35,809.19,202.75,2997.14,299.75,3296.89
@@ -89,6 +89,16 @@
 27/11/2026,Friday,Blitz Ronda Sur,939.4,85.35,0.0,290.08,136.5,1319.39,131.94,1451.33
 28/11/2026,Saturday,Blitz Ronda Sur,1108.46,272.2,0.0,684.15,305.51,2154.84,215.48,2370.32
 29/11/2026,Sunday,Blitz Ronda Sur,1514.28,154.3,0.0,588.99,146.2,2185.25,218.52,2403.77
+02/12/2026,Wednesday,Blitz Juan de Borbón,405.85,169.15,0.0,173.94,0.0,680.85,68.09,748.94
+03/12/2026,Thursday,Blitz Juan de Borbón,504.89,240.55,27.4,311.84,140.6,1113.89,111.39,1225.28
+04/12/2026,Friday,Blitz Juan de Borbón,873.2,92.85,149.65,709.38,101.1,1751.07,175.11,1926.18
+05/12/2026,Saturday,Blitz Juan de Borbón,1109.62,103.45,249.35,555.35,150.3,1970.97,197.1,2168.07
+06/12/2026,Sunday,Blitz Juan de Borbón,1320.58,316.45,91.74,541.69,53.1,2112.33,211.23,2323.56
+02/12/2026,Wednesday,Blitz Ronda Sur,369.88,82.34,0.0,44.9,73.75,518.97,51.9,570.87
+03/12/2026,Thursday,Blitz Ronda Sur,220.94,105.45,0.0,336.61,106.62,699.65,69.97,769.62
+04/12/2026,Friday,Blitz Ronda Sur,384.85,313.05,0.0,826.12,385.3,1735.75,173.57,1909.32
+05/12/2026,Saturday,Blitz Ronda Sur,743.84,111.85,0.0,541.63,251.59,1499.01,149.9,1648.91
+06/12/2026,Sunday,Blitz Ronda Sur,698.85,364.95,0.0,591.44,273.17,1753.1,175.31,1928.41
 09/12/2026,Wednesday,Blitz Juan de Borbón,247.29,27.4,27.65,70.4,67.4,400.13,40.01,440.14
 10/12/2026,Thursday,Blitz Juan de Borbón,344.97,90.1,164.0,263.65,153.95,924.25,92.42,1016.67
 11/12/2026,Friday,Blitz Juan de Borbón,1004.54,272.75,52.85,616.89,155.24,1911.15,191.12,2102.27
