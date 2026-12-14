@@ -1151,16 +1151,18 @@ def test_17_modulo_beneficios_y_nominas(src):
         - c_nov["Blitz Ronda Sur"]["comisiones_delivery"]
     )) <= 0.01
 
-    # 1c. Camarero 10 como gasto fijo recurrente todos los meses (2026-11, 2026-12 y auto-proyección a meses futuros)
-    assert any(x["Concepto"].startswith("Camarero 10") and x["Base_Imponible"] == 279.40 for x in c_nov["Blitz Ronda Sur"]["fijos_detalle"]), c_nov["Blitz Ronda Sur"]["fijos_detalle"]
-    assert any(x["Concepto"].startswith("Camarero 10") and x["Base_Imponible"] == 279.40 for x in c_nov["Blitz Juan de Borbón"]["fijos_detalle"]), c_nov["Blitz Juan de Borbón"]["fijos_detalle"]
+    # 1c. Gastos fijos mensuales recurrentes (Alquileres, Camarero 10, Telefónica, Supra, Gálvez, eifaro, Ingeniatic)
+    assert abs(c_nov["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, c_nov["Blitz Ronda Sur"]
+    assert abs(c_nov["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, c_nov["Blitz Juan de Borbón"]
+    assert abs(c_nov["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, c_nov["General"]
     res_dic = mb.calcular_beneficios_periodo("2026-12")
-    assert abs(res_dic["centros"]["Blitz Ronda Sur"]["suministros_facturas"] - 279.40) <= 0.01, res_dic["centros"]["Blitz Ronda Sur"]
-    assert abs(res_dic["centros"]["Blitz Juan de Borbón"]["suministros_facturas"] - 279.40) <= 0.01, res_dic["centros"]["Blitz Juan de Borbón"]
-    assert abs(res_dic["global"]["suministros_facturas"] - 558.80) <= 0.01, res_dic["global"]
+    assert abs(res_dic["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_dic["centros"]["Blitz Ronda Sur"]
+    assert abs(res_dic["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_dic["centros"]["Blitz Juan de Borbón"]
+    assert abs(res_dic["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_dic["centros"]["General"]
     res_ene27 = mb.calcular_beneficios_periodo("2027-01")
-    assert abs(res_ene27["centros"]["Blitz Ronda Sur"]["suministros_facturas"] - 279.40) <= 0.01, res_ene27["centros"]["Blitz Ronda Sur"]
-    assert abs(res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_facturas"] - 279.40) <= 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]
+    assert abs(res_ene27["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_ene27["centros"]["Blitz Ronda Sur"]
+    assert abs(res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]
+    assert abs(res_ene27["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_ene27["centros"]["General"]
     assert any(x["Id_Gasto"].startswith("AUTO-") and x["Recurrente"] == "Si (Auto)" for x in res_ene27["centros"]["Blitz Ronda Sur"]["fijos_detalle"])
 
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)

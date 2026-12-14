@@ -794,6 +794,13 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             if pn:
                 provs_azul_mes.setdefault((c_b, fd["Mes"]), set()).add(pn)
 
+    def _gf_cubierto_por_azul(gf_row):
+        con_n = _norm_txt(gf_row.get("Concepto", ""))
+        if not con_n:
+            return False
+        p_mes = provs_azul_mes.get((gf_row["Centro"], gf_row["Mes"]), set())
+        return any((p in con_n or con_n in p) for p in p_mes)
+
     filas_gf_activas = [gf for gf in filas_gf_raw if gf["Mes"] in meses_filtrados]
     for ym_dest in sorted(m for m in meses_filtrados if m):
         for clave_g, lista_g in grupos_gf.items():
@@ -804,10 +811,6 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                 continue
             ultimo = sorted(prevs, key=lambda x: x["Mes"])[-1]
             if not str(ultimo.get("Recurrente", "No")).strip().lower().startswith("s"):
-                continue
-            con_n = _norm_txt(ultimo["Concepto"])
-            p_mes = provs_azul_mes.get((ultimo["Centro"], ym_dest), set())
-            if con_n and any((p in con_n or con_n in p) for p in p_mes):
                 continue
             nota_orig = str(ultimo.get("Notas", "") or "").strip()
             filas_gf_activas.append({
@@ -825,7 +828,7 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
 
     for gf in filas_gf_activas:
         ym = gf["Mes"]
-        if not ym or ym not in meses_filtrados:
+        if not ym or ym not in meses_filtrados or _gf_cubierto_por_azul(gf):
             continue
         c = gf["Centro"]
         bi = gf["Base_Imponible"]

@@ -95,6 +95,16 @@ _MAPA_PROV = {
     "digital restaurant": "Camarero 10",
     "b87965752": "Camarero 10",
     "b-87965752": "Camarero 10",
+    "supra seguridad": "Supra Seguridad",
+    "supra": "Supra Seguridad",
+    "argot mediterraneo": "Argot Mediterráneo",
+    "clinica veterinaria el carmen": "Clínica Veterinaria El Carmen",
+    "ingeniatic": "Ingeniatic",
+    "ubiot": "Ingeniatic",
+    "telefonica": "Telefónica",
+    "movistar": "Telefónica",
+    "fernando mendez": "eifaro (Fernando Méndez)",
+    "eifaro": "eifaro (Fernando Méndez)",
 }
 
 TOLERANCIAS_PROVEEDOR = {
@@ -114,6 +124,16 @@ PROVEEDORES_SIN_ALBARAN = {
     "camarero10",
     "digital restaurant",
     "b87965752",
+    "supra seguridad",
+    "supra",
+    "argot mediterraneo",
+    "clinica veterinaria el carmen",
+    "ingeniatic",
+    "ubiot",
+    "telefonica",
+    "movistar",
+    "fernando mendez",
+    "eifaro",
 }
 
 _TIPO_GASTO_POR_PROVEEDOR = {
@@ -123,6 +143,12 @@ _TIPO_GASTO_POR_PROVEEDOR = {
     "Gálvez Abogados": "Gasto fijo / Asesoría",
     "Avanta Prevención": "Personal / Prevención",
     "Camarero 10": "Suministros / Software TPV",
+    "Supra Seguridad": "Suministros / Alarma",
+    "Argot Mediterráneo": "Alquiler",
+    "Clínica Veterinaria El Carmen": "Alquiler",
+    "Ingeniatic": "Gasto fijo / Software",
+    "Telefónica": "Suministros / Telefonía",
+    "eifaro (Fernando Méndez)": "Marketing / Otros Fijos",
 }
 
 PROVEEDORES_MERCANCIA = {
