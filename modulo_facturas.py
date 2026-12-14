@@ -70,6 +70,9 @@ _MAPA_PROV = {
     "b05504725": "La Vaca Rosa",
     "aceites manzano": "Aceites Manzano",
     "manzano": "Aceites Manzano",
+    "c05335": "Aceites Manzano",
+    "c05341": "Aceites Manzano",
+    "famosol": "Aceites Manzano",
     "cielo de boca": "Cielo de Boca",
     "coca cola": "Coca-Cola",
     "coca-cola": "Coca-Cola",
@@ -330,9 +333,9 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
     centro_fac = str(factura_ia.get("centro", "") or "").strip()
     _cf_low = _norm_txt(centro_fac)
-    if "florencia" in _cf_low or "ronda sur" in _cf_low:
+    if "florencia" in _cf_low or "ronda sur" in _cf_low or "c05335" in _cf_low or re.search(r"\br\.?\s*s\.?\b", str(centro_fac or "").lower()):
         centro_fac = "Blitz Ronda Sur"
-    elif "borbon" in _cf_low or "ortiz de zara" in _cf_low:
+    elif "borbon" in _cf_low or "ortiz de zara" in _cf_low or "c05341" in _cf_low or re.search(r"\bj[\-.]?\s*b\.?\b", str(centro_fac or "").lower()):
         centro_fac = "Blitz Juan de Borbón"
     tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
     es_abono = bool(factura_ia.get("es_abono", False))
@@ -485,7 +488,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                         if abs(dias_diff) > 7:
                             continue
                         # Descartar cierres de la semana anterior si la fecha del albaran es posterior al domingo
-                        if dias_diff < 0 and "bal" in comp["id_albaran"].lower():
+                        if dias_diff < 0 and ("bal" in comp["id_albaran"].lower() or "adj" in comp["id_albaran"].lower()):
                             continue
                 cands_bal.append(comp)
             if len(cands_bal) == 1:
@@ -737,6 +740,7 @@ REGLAS:
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre).
 - REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") emite facturas (ej. 2026/A/3340, 2026/A/3341) que NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
+- REGLA ACEITES MANZANO: El nombre "Aceites Manzano" suele ir en logo gráfico y no en texto; si aparece el artículo "25L.FAMOSOL" / código "0325005" o cliente "C05335" / "C05341", pon SIEMPRE "proveedor": "Aceites Manzano". Si dice "(R.S)" o "C05335", pon "centro": "Blitz Ronda Sur"; si dice "(J-B)" o "C05341", pon "centro": "Blitz Juan de Borbón". Extrae cada bloque "ALBARAN Nº XXXXX FECHA DD/MM/AAAA" dentro de "albaranes_incluidos" con su importe base neto exacto (ej. 119.25 o 79.50) e ignora el valor "10,000" junto a "COSTE PUNTO VERDE:".
 - REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/asesoría/alquiler/servicio fijo (ej. Iris Energía Eficiente, Iberdrola, Aguas de Murcia / Emuasa, Gálvez Abogados, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo / Asesoría" si es asesoría/abogados, o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.
 - Nunca pongas el CIF B75760785 ni el código de cliente Makro 16/785321 como número de albarán."""
 

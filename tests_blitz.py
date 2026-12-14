@@ -1054,6 +1054,38 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=compras_act, validadas=[])
     assert res_mac_miss["semaforo"] == "ROJO", res_mac_miss
 
+    # 16. Aceites Manzano (26/26338 RS y 26/26341 JB: cruce por nº + Balance NOV-ADJ-004 corregido a 79.50 €)
+    assert mf.normalizar_proveedor_factura("C05335 FAMOSOL") == "Aceites Manzano"
+    res_man_rs = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "C05335",
+        "numero_factura": "26/26338",
+        "fecha_factura": "30/11/2026",
+        "centro": "BLITZ FOOD, S.L. (R.S)",
+        "base_imponible_total": 278.25,
+        "total_factura": 306.08,
+        "albaranes_incluidos": [
+            {"num_albaran": "14831", "fecha": "03/11/2026", "base_imponible": 119.25},
+            {"num_albaran": "15176", "fecha": "10/11/2026", "base_imponible": 79.50},
+            {"num_albaran": "15824", "fecha": "24/11/2026", "base_imponible": 79.50},
+        ],
+    }, compras=compras_act, validadas=[])
+    assert res_man_rs["semaforo"] == "VERDE" and res_man_rs["centro"] == "Blitz Ronda Sur" and abs(res_man_rs["diferencia_total"]) <= 0.01, res_man_rs
+
+    res_man_jb = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "C05341",
+        "numero_factura": "26/26341",
+        "fecha_factura": "30/11/2026",
+        "centro": "BLITZ FOOD, S.L. (J-B)",
+        "base_imponible_total": 278.25,
+        "total_factura": 306.08,
+        "albaranes_incluidos": [
+            {"num_albaran": "14832", "fecha": "03/11/2026", "base_imponible": 119.25},
+            {"num_albaran": "15177", "fecha": "10/11/2026", "base_imponible": 79.50},
+            {"num_albaran": "15825", "fecha": "24/11/2026", "base_imponible": 79.50},
+        ],
+    }, compras=compras_act, validadas=[])
+    assert res_man_jb["semaforo"] == "VERDE" and res_man_jb["centro"] == "Blitz Juan de Borbón" and abs(res_man_jb["diferencia_total"]) <= 0.01, res_man_jb
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()
