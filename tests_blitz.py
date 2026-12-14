@@ -1307,6 +1307,14 @@ def test_18_ataque_2027_concurrencia_y_centros():
                 ncols = len(rows[0])
                 assert all(len(r) == ncols for r in rows[1:]), f"Filas desalineadas en {fn}"
 
+    # 5. Gráfica única de evolución mensual de beneficios (incluyendo RS/JB y sin las 2 gráficas descartadas)
+    src_ben = open(os.path.join(os.path.dirname(__file__), "modulo_beneficios.py"), "r", encoding="utf-8").read()
+    assert "Resultado por Centro y General" not in src_ben
+    assert "Evolución Mensual (Ventas, Gastos y Beneficio)" not in src_ben
+    assert "Evolución del Beneficio Neto (Subida / Bajada Mensual)" in src_ben
+    s_todos = [s for s in mb.calcular_beneficios_periodo("TODOS")["serie_mensual"] if s["Mes"] >= "2026-11"]
+    assert len(s_todos) >= 2 and all("Ben_RS" in s and "Ben_JB" in s for s in s_todos), s_todos
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

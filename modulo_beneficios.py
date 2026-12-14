@@ -1007,6 +1007,10 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
             "Personal": m_glob["personal"],
             "Total_Gastos": m_glob["total_gastos"],
             "Beneficio": m_glob["beneficio"],
+            "Ben_RS": d_m["Blitz Ronda Sur"]["beneficio"],
+            "Ben_JB": d_m["Blitz Juan de Borbón"]["beneficio"],
+            "Ben_Gen": d_m["General"]["beneficio"],
+            "Ben_Ev": d_m["Eventos"]["beneficio"],
         })
 
     return {
@@ -1449,44 +1453,84 @@ def render_modulo_beneficios():
             else:
                 st.info("Sin gastos registrados en el período.")
 
-        # Evolución mensual + Comparativa por centro
-        ce1, ce2 = st.columns(2)
-        with ce1:
-            st.markdown("**🏢 Resultado por Centro y General**")
-            nombres_c = ["Blitz Ronda Sur", "Blitz Juan de Borbón", "Eventos", "General"]
-            vals_ben_c = [centros[c]["beneficio"] for c in nombres_c]
-            fig_c = go.Figure(data=[go.Bar(
-                x=["Ronda Sur", "Juan de Borbón", "Eventos", "General (Sede)"],
-                y=vals_ben_c,
-                marker_color=["#10b981" if val >= 0 else "#ef4444" for val in vals_ben_c],
-                text=[f"{val:,.0f} €" for val in vals_ben_c],
-                textposition="outside",
-            )])
-            fig_c.update_layout(
-                height=290,
-                margin=dict(t=25, b=20, l=15, r=15),
+        # Gráfica única de evolución mensual de beneficios (subida / bajada real desde Nov 2026)
+        st.markdown("**📈 Evolución del Beneficio Neto (Subida / Bajada Mensual)**")
+        res_ev_full = res if mes_sel == "TODOS" else calcular_beneficios_periodo("TODOS")
+        serie_all = res_ev_full.get("serie_mensual") or []
+        serie_ev = [s for s in serie_all if s["Mes"] >= "2026-11"]
+        if not serie_ev:
+            serie_ev = serie_all
+        if serie_ev:
+            etqs = [s["Etiqueta"] for s in serie_ev]
+            bens = [s["Beneficio"] for s in serie_ev]
+            textos_ben = []
+            for idx_s, s in enumerate(serie_ev):
+                b_val = s["Beneficio"]
+                if idx_s == 0:
+                    textos_ben.append(f"{b_val:,.0f} €")
+                else:
+                    diff_b = b_val - serie_ev[idx_s - 1]["Beneficio"]
+                    flecha = "▲" if diff_b >= 0 else "▼"
+                    textos_ben.append(f"{b_val:,.0f} € ({flecha} {diff_b:+,.0f} €)")
+
+            fig_ben = go.Figure()
+            fig_ben.add_trace(go.Bar(
+                name="Beneficio Total Empresa",
+                x=etqs,
+                y=bens,
+                marker_color=[
+                    ("#10b981" if b >= 0 else "#ef4444") if s["Mes"] != mes_sel else ("#34d399" if b >= 0 else "#f87171")
+                    for s, b in zip(serie_ev, bens)
+                ],
+                marker_line_color=["#f8fafc" if s["Mes"] == mes_sel else "rgba(0,0,0,0)" for s in serie_ev],
+                marker_line_width=[2 if s["Mes"] == mes_sel else 0 for s in serie_ev],
+                opacity=0.38,
+                hovertemplate="%{x}<br>Beneficio Empresa: <b>%{y:,.2f} €</b><extra></extra>",
+            ))
+            fig_ben.add_trace(go.Scatter(
+                name="Tendencia Beneficio Neto",
+                x=etqs,
+                y=bens,
+                mode="lines+markers+text",
+                text=textos_ben,
+                textposition="top center",
+                textfont=dict(size=12, color="#f8fafc"),
+                line=dict(color="#10b981", width=3.5),
+                marker=dict(size=10, color=["#10b981" if b >= 0 else "#ef4444" for b in bens], line=dict(width=2, color="#0f172a")),
+                hovertemplate="%{x}<br>Total Neto: <b>%{y:,.2f} €</b><extra></extra>",
+            ))
+            fig_ben.add_trace(go.Scatter(
+                name="📍 Ronda Sur",
+                x=etqs,
+                y=[s.get("Ben_RS", 0.0) for s in serie_ev],
+                mode="lines+markers",
+                line=dict(color="#38bdf8", width=2, dash="dot"),
+                marker=dict(size=7),
+                hovertemplate="%{x}<br>Ronda Sur: <b>%{y:,.2f} €</b><extra></extra>",
+            ))
+            fig_ben.add_trace(go.Scatter(
+                name="📍 Juan de Borbón",
+                x=etqs,
+                y=[s.get("Ben_JB", 0.0) for s in serie_ev],
+                mode="lines+markers",
+                line=dict(color="#a855f7", width=2, dash="dot"),
+                marker=dict(size=7),
+                hovertemplate="%{x}<br>Juan de Borbón: <b>%{y:,.2f} €</b><extra></extra>",
+            ))
+            fig_ben.add_hline(y=0, line_dash="dash", line_color="#64748b", line_width=1)
+            todos_y = bens + [s.get("Ben_RS", 0.0) for s in serie_ev] + [s.get("Ben_JB", 0.0) for s in serie_ev]
+            min_y = min(todos_y + [0.0])
+            max_y = max(todos_y + [1000.0])
+            fig_ben.update_layout(
+                height=340,
+                margin=dict(t=35, b=25, l=20, r=20),
+                yaxis=dict(title="Beneficio Neto (€)", range=[min_y * 1.25 if min_y < 0 else -max_y * 0.15, max_y * 1.28]),
+                legend=dict(orientation="h", y=-0.18, x=0.5, xanchor="center"),
                 paper_bgcolor="rgba(0,0,0,0)",
                 plot_bgcolor="rgba(0,0,0,0)",
             )
-            st.plotly_chart(fig_c, use_container_width=True, key=f"bar_centros_{mes_sel}")
-
-        with ce2:
-            st.markdown("**📈 Evolución Mensual (Ventas, Gastos y Beneficio)**")
-            serie = res.get("serie_mensual") or []
-            if serie:
-                fig_ev = go.Figure()
-                fig_ev.add_trace(go.Bar(name="Ventas", x=[s["Etiqueta"] for s in serie], y=[s["Ventas"] for s in serie], marker_color="#3b82f6"))
-                fig_ev.add_trace(go.Bar(name="Gastos Tot.", x=[s["Etiqueta"] for s in serie], y=[s["Total_Gastos"] for s in serie], marker_color="#f97316"))
-                fig_ev.add_trace(go.Scatter(name="Beneficio", x=[s["Etiqueta"] for s in serie], y=[s["Beneficio"] for s in serie], mode="lines+markers", line=dict(color="#10b981", width=3)))
-                fig_ev.update_layout(
-                    barmode="group",
-                    height=290,
-                    margin=dict(t=20, b=25, l=15, r=15),
-                    legend=dict(orientation="h", y=-0.2, x=0.5, xanchor="center"),
-                    paper_bgcolor="rgba(0,0,0,0)",
-                    plot_bgcolor="rgba(0,0,0,0)",
-                )
-                st.plotly_chart(fig_ev, use_container_width=True, key=f"ev_mensual_{mes_sel}")
+            st.plotly_chart(fig_ben, use_container_width=True, key=f"ev_beneficios_{mes_sel}")
+            st.caption("📌 Serie desde Noviembre 2026 (inicio de control completo con nóminas, fijos y delivery). El mes actual en curso muestra datos parciales.")
 
     st.divider()
     st.markdown("### 🧾 Detalle de Gastos y Nóminas por Centro")
