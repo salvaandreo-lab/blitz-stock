@@ -3258,5 +3258,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "15/12/2026",
+    "numero_albaran": "006096",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 331.2,
+    "archivo": "Escaneado_20261215-1238.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
