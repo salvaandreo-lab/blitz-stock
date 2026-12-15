@@ -3286,5 +3286,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Morales",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "14/12/2026",
+    "numero_albaran": "MA-43978",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 103.05,
+    "archivo": "Escaneado_20261215-1345.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
