@@ -740,17 +740,27 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
         p_sub_neto = 0.0
         sub_neto_tot = 0.0
         es_coca_prov = ("COCA" in prov_nombre.upper())
+        es_jasa_prov = ("AYORA" in prov_nombre.upper() or "JASA" in prov_nombre.upper())
         for l in lineas_calc:
-            try: c = float(l.get("cantidad", 0.0))
-            except: c = 0.0
-            try: p = float(l.get("precio_final", 0.0))
-            except: p = 0.0
             try: imp_neto = float(l.get("importe_neto_linea", 0.0) or 0.0)
             except: imp_neto = 0.0
             try: sub_neto = float(l.get("subunidades_neto", 0.0) or 0.0)
             except: sub_neto = 0.0
             try: p_sub = float(l.get("precio_neto_subunidad", 0.0) or 0.0)
             except: p_sub = 0.0
+            raw_c = l.get("cantidad", 0.0)
+            m_split = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)\s*$", str(raw_c or ""))
+            if es_jasa_prov and m_split:
+                c_cj = float(m_split.group(1).replace(",", "."))
+                c_su = float(m_split.group(2).replace(",", "."))
+                mult_j = sub_neto if sub_neto > 1.0 else 1.0
+                c = c_cj * mult_j + c_su
+                ud_val = "BOTE"
+            else:
+                try: c = float(str(raw_c or 0.0).replace(",", "."))
+                except: c = 0.0
+            try: p = float(str(l.get("precio_final", 0.0) or 0.0).replace(",", "."))
+            except: p = 0.0
 
             if imp_neto <= 0.0 and sub_neto > 0.0 and p_sub > 0.0:
                 imp_neto = round(sub_neto * p_sub, 2)
@@ -760,6 +770,28 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                     p = round(p_sub, 4)
                 else:
                     p = round(imp_neto / c, 4)
+            elif es_jasa_prov and c > 0.0:
+                ud_l_up = str(l.get("unidad") or ud_val or "").strip().upper()
+                if "CAJA-U" in ud_l_up:
+                    ud_val = "BOTE"
+                if imp_neto > 0.0:
+                    imp_por_ud = imp_neto / c
+                    es_suelto_jasa = (
+                        ("CAJA-U" in ud_l_up)
+                        or (
+                            sub_neto > 1.0 and p_sub > 0.0
+                            and abs(imp_por_ud - p_sub) <= max(0.15, p_sub * 0.08)
+                            and abs(sub_neto * p_sub - imp_por_ud) > 0.5
+                        )
+                    )
+                    if es_suelto_jasa:
+                        if ud_l_up in ("", "CAJA", "CAJAS", "CAJA-U"):
+                            ud_val = "BOTE"
+                        p = round(imp_por_ud, 4)
+                    elif abs(c * p - imp_neto) > 0.15:
+                        p = round(imp_por_ud, 4)
+                        if not ud_val:
+                            ud_val = "CAJA"
             if p_sub > 0.0:
                 p_sub_neto = round(p_sub, 3)
             if sub_neto > 0.0:
@@ -802,7 +834,7 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         "precio_final": p_efectivo
                     }
         else:
-            redondeo_p = 4 if es_coca_prov else 2
+            redondeo_p = 4 if (es_coca_prov or es_jasa_prov) else 2
             p_medio = round(total_dinero / total_cant, redondeo_p) if total_cant > 0 else 0.0
             art_dict = {
                 "nombre": nombre_mostrado,
@@ -2548,6 +2580,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         15. REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO (CRÍTICO PARA CONCILIAR FACTURAS): Si ves una línea de artículo TACHADA a bolígrafo/lápiz o con anotación manual de incidencia/no entrega (como 'E.P', 'NO', 'FALTA', cantidad corregida a mano o tachada), EXTRÁELA igualmente en 'articulos' poniendo OBLIGATORIAMENTE "tachado": true y "motivo_tachado": "<descripción corta, ej. 'Línea tachada a bolígrafo (E.P)'>". Si el artículo está normal y sin tachaduras pon "tachado": false y "motivo_tachado": "".
                         16. REGLA ESPECIAL COCA-COLA EUROPACIFIC PARTNERS (SUBUNIDADES/NETO — PROHIBIDO USAR EL PRECIO BRUTO DE ARRIBA): En los albaranes de COCA-COLA, el 'PRECIO' e 'IMPORTE' de la primera fila de cada artículo son BRUTOS sin descuentos (ej. 18.24 / 145.92, ¡JAMÁS usarlos!). Cada artículo incluye debajo 'Dto. Base', 'Punto Verde' y una última línea llamada 'SUBUNIDADES/NETO' con 3 números: subunidades servidas, precio neto unitario tras descuentos, e importe neto total de la línea (ej.: 'SUBUNIDADES/NETO   192   0,348   66,81'). Extrae SIEMPRE: "cantidad" = las cajas/bultos de la primera fila (ej. 8.0), "unidad": "CAJA", "subunidades_neto": 192, "precio_neto_subunidad": 0.348, "importe_neto_linea": 66.81, y "precio_final" = importe_neto_linea / cantidad (precio NETO de 1 caja con descuento y Punto Verde incluidos, ej. 66.81 / 8 = 8.3513). Para otros proveedores que no tengan fila SUBUNIDADES/NETO, pon 0 en esos 3 campos opcionales.
                         17. REGLA ESPECIAL LUCAS CABALLERO SL (CAJAS vs UNIDADES/KGRS y NETO): Estos albaranes tienen columnas 'CAJAS | UNIDADES | KGRS | PRECIO | %DTO | NETO | IMPORTE'. Si la columna 'KGRS' tiene peso (> 0, ej. '20,000'), extrae "cantidad" = KGRS (20.0) y "unidad": "KG". Si 'KGRS' está vacía, extrae SIEMPRE la columna 'UNIDADES' (ej. '12,00' o '6,00', NUNCA el número de 'CAJAS') con "unidad": "UNIDADES" (o "BOTE"/"BOTELLA"/"BANDEJAS", nunca "CAJA"). En ambos casos usa SIEMPRE la columna 'NETO' como "precio_final" (comprobando que cantidad * precio_final ≈ IMPORTE, ej. 12.0 * 3.88 = 46.56 €). Ignora líneas informativas 'GENERICO' con importe 0.00 €.
+                        18. REGLA ESPECIAL JOAQUÍN AYORA / JASA (CANTIDAD '0 - 5', U.MED. 'CAJA' vs 'CAJA-U', U/UD.MED., P.V.P e IMPORTE): En estos albaranes, 'P.V.P' es el precio de 1 subunidad suelta (ej. 8.85 € por bote de Cheddar o 4.75 € por bote de Smokey) e 'IMPORTE' es el total neto de la línea. Rellena SIEMPRE "importe_neto_linea" = columna IMPORTE, "subunidades_neto" = columna U/UD.MED. (ej. 3, 6, 10, 2) y "precio_neto_subunidad" = columna P.V.P. Si U.MED. es 'CAJA' y CANTIDAD es entero (ej. 1), pon OBLIGATORIAMENTE "cantidad": 1.0, "unidad": "CAJA" y "precio_final" = IMPORTE / CANTIDAD (ej. 26.55 € para 1 caja de 3 botes de Cheddar, 41.43 € para Salchicha, 35.60 € para Pollo). Si U.MED. es 'CAJA-U' o CANTIDAD tiene guion (ej. '0 - 5' con U/UD.MED. 6.00 e IMPORTE 23.75 €), son botes/unidades sueltas: calcula total = cajas * U/UD.MED. + sueltas (ej. 5.0), pon "cantidad": 5.0, "unidad": "BOTE" (NUNCA "CAJA" ni "CAJA-U") y "precio_final" = P.V.P (4.75 €).
                         
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {

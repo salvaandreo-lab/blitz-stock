@@ -73,6 +73,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
 16. **Fechas en Informes Mensuales Sin Fallback al Día de Hoy (`_mes_de_fecha`):**
    - Prohibido usar `parsear_fecha_str()` (que devuelve `date.today()` al fallar) para agrupar ventas o eventos por mes en `modulo_beneficios.py`. `_mes_de_fecha()` debe basarse en `_parsear_fecha_o_none()` + lector de rangos/meses en español y devolver `""` si no hay fecha válida, garantizando que ningún registro histórico mal formateado caiga en el mes en curso.
 
+17. **Joaquín Ayora / JASA (`CAJA` vs `CAJA-U` sueltos `0 - 5` y `P.V.P` vs `IMPORTE`):**
+   - Mantener la Regla 18 de `prompt_estricto` y la normalización `es_jasa_prov` en `procesar_articulos_albaran_ia()`: en JASA el `P.V.P` impreso es siempre el precio unitario de la subunidad (`BOTE`/`KG`/`BOLSA`), mientras que `IMPORTE` es el total neto de línea. Cuando viene en `CAJA` (`1` caja de `3` botes de Cheddar ➔ `26,55 €`), debe mantenerse `unidad="CAJA"` con `precio_final=IMPORTE/cantidad` (`26,55 €`); cuando viene en `CAJA-U` / sueltos (`0 - 5` botes de Smokey ➔ `23,75 €`), debe pasarse a `unidad="BOTE"` (`5.0` botes a `4,75 €`) y nunca multiplicar otra vez por el factor de la caja.
+   - En `Equivalencias.csv`, todas las salsas de Joaquín Ayora (`SALSA CHEDDAR`, `SALSA BARBACOA`, `SALSA SMOKE BACON`, `MAYONESA EMY`, `MAYONESA TRUFADA`) deben conservar doble variante: `CAJA` (`Factor_Multiplicador = N`, `Precio_Actual = N * precio_bote`) y `BOTE`/`UNIDADES` (`Factor_Multiplicador = 1.0`, `Precio_Actual = precio_bote`).
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

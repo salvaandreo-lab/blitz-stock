@@ -1316,6 +1316,41 @@ def test_18_ataque_2027_concurrencia_y_centros():
     assert len(s_todos) >= 2 and all("Ben_RS" in s and "Ben_JB" in s for s in s_todos), s_todos
 
 
+def test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src):
+    assert "REGLA ESPECIAL JOAQUÍN AYORA / JASA" in src
+    dicc, idx_norm = ns["cargar_equivalencias"]()
+    procesar = ns["procesar_articulos_albaran_ia"]
+    buscar = ns["buscar_equivalencia"]
+
+    # Escenario real ALV261217053 (incluso si la IA hubiera leído 8.85 P.V.P. en Cheddar o CAJA-U en Smokey)
+    crudos = [
+        {"nombre": "SALSA QUESO CHEDDAR Heinz C/3-GF 1,98 kg", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 8.85, "subunidades_neto": 3.0, "precio_neto_subunidad": 8.85, "importe_neto_linea": 26.55},
+        {"nombre": "SALSA SMOKEY Heinz C/6-BT PL 1 l", "cantidad": "0 - 5", "unidad": "CAJA-U", "precio_final": 4.75, "subunidades_neto": 6.0, "precio_neto_subunidad": 4.75, "importe_neto_linea": 23.75},
+        {"nombre": "SALCHICHA FRANKFURT C/10-PQ 20 u", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 41.43, "subunidades_neto": 10.0, "precio_neto_subunidad": 4.143, "importe_neto_linea": 41.43},
+        {"nombre": "BURGER POLLO BRUTAL CRUNCH 150 g C/2-BL 1,5 kg", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 35.60, "subunidades_neto": 2.0, "precio_neto_subunidad": 17.80, "importe_neto_linea": 35.60},
+    ]
+    res = procesar(crudos, "JOAQUÍN AYORA")
+    # 1) Cheddar 1 CAJA (26.55) -> 3 BOTES a 8.85 €/BOTE
+    c_ch = res[0]
+    assert c_ch["cantidad"] == 1.0 and c_ch["unidad"] == "CAJA" and abs(c_ch["precio_final"] - 26.55) <= 0.01, c_ch
+    eq_ch, ok_ch = buscar(dicc, idx_norm, "Joaquín Ayora", c_ch["nombre"], ud_leida=c_ch["unidad"], precio_detectado=c_ch["precio_final"])
+    assert ok_ch and eq_ch["factor"] == 3.0 and abs(c_ch["cantidad"] * eq_ch["factor"] - 3.0) < 0.01, eq_ch
+
+    # 2) Smokey 0 - 5 CAJA-U (4.75) -> 5 BOTES a 4.75 €/BOTE (nunca 30 BOTES ni 0.792 €/BOTE)
+    c_sm = res[1]
+    assert c_sm["cantidad"] == 5.0 and c_sm["unidad"] == "BOTE" and abs(c_sm["precio_final"] - 4.75) <= 0.01, c_sm
+    eq_sm, ok_sm = buscar(dicc, idx_norm, "Joaquín Ayora", c_sm["nombre"], ud_leida=c_sm["unidad"], precio_detectado=c_sm["precio_final"])
+    assert ok_sm and eq_sm["factor"] == 1.0 and abs(c_sm["cantidad"] * eq_sm["factor"] - 5.0) < 0.01, eq_sm
+
+    # Además, si llegara 1 CAJA cerrada de Smokey (28.50 €) -> 6 BOTES a 4.75 €/BOTE
+    eq_sm_cj, ok_cj = buscar(dicc, idx_norm, "Joaquín Ayora", c_sm["nombre"], ud_leida="CAJA", precio_detectado=28.50)
+    assert ok_cj and eq_sm_cj["factor"] == 6.0 and abs(eq_sm_cj["precio_actual"] - 28.50) <= 0.01, eq_sm_cj
+
+    # 3) También caso Smokey si IA devuelve cantidad numérica 5.0 con unidad "CAJA" y P.V.P=4.75 + importe=23.75
+    res_sm2 = procesar([{"nombre": "SALSA SMOKEY Heinz C/6-BT PL 1 l", "cantidad": 5.0, "unidad": "CAJA", "precio_final": 4.75, "subunidades_neto": 6.0, "precio_neto_subunidad": 4.75, "importe_neto_linea": 23.75}], "Joaquín Ayora")[0]
+    assert res_sm2["cantidad"] == 5.0 and res_sm2["unidad"] == "BOTE" and abs(res_sm2["precio_final"] - 4.75) <= 0.01, res_sm2
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1337,6 +1372,7 @@ def main():
         ("16 Pestaña Facturas y cruce vs albaranes", lambda: test_16_modulo_facturas_y_cruce(src)),
         ("17 Módulo Beneficios y Nóminas PDF", lambda: test_17_modulo_beneficios_y_nominas(src)),
         ("18 Ataque 2027, concurrencia, centros y CSVs", lambda: test_18_ataque_2027_concurrencia_y_centros()),
+        ("19 Regla Joaquín Ayora / JASA (CAJA vs CAJA-U)", lambda: test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src)),
     ]
     fallos = []
     for nombre, fn in pruebas:
