@@ -1350,6 +1350,16 @@ def test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src):
     res_sm2 = procesar([{"nombre": "SALSA SMOKEY Heinz C/6-BT PL 1 l", "cantidad": 5.0, "unidad": "CAJA", "precio_final": 4.75, "subunidades_neto": 6.0, "precio_neto_subunidad": 4.75, "importe_neto_linea": 23.75}], "Joaquín Ayora")[0]
     assert res_sm2["cantidad"] == 5.0 and res_sm2["unidad"] == "BOTE" and abs(res_sm2["precio_final"] - 4.75) <= 0.01, res_sm2
 
+    # 4) Si IA omite importe_neto_linea en sueltos '0 - 5', nunca debe inventar imp = subunidades * p_sub
+    res_sm3 = procesar([{"nombre": "SALSA SMOKEY Heinz C/6-BT PL 1 l", "cantidad": "0 - 5", "unidad": "CAJA-U", "precio_final": 4.75, "subunidades_neto": 6.0, "precio_neto_subunidad": 4.75, "importe_neto_linea": 0.0}], "Joaquín Ayora")[0]
+    assert res_sm3["cantidad"] == 5.0 and res_sm3["unidad"] == "BOTE" and abs(res_sm3["precio_final"] - 4.75) <= 0.01, res_sm3
+
+    # 5) Chorizo Criollo de JASA también soporta tanto CAJA (20 uds = 11.17 €) como UNIDADES (0.5585 €)
+    eq_cho_c, ok_cc = buscar(dicc, idx_norm, "Joaquín Ayora", "CHORIZO CRIOLLO 100 g Tio D Oro C/2kg", ud_leida="CAJA", precio_detectado=11.17)
+    eq_cho_u, ok_cu = buscar(dicc, idx_norm, "Joaquín Ayora", "CHORIZO CRIOLLO 100 g Tio D Oro C/2kg", ud_leida="UNIDADES", precio_detectado=0.56)
+    assert ok_cc and eq_cho_c["factor"] == 20.0 and abs(eq_cho_c["precio_actual"] - 11.17) <= 0.05
+    assert ok_cu and eq_cho_u["factor"] == 1.0 and abs(eq_cho_u["precio_actual"] - 0.56) <= 0.05
+
 
 def main():
     src, tree, ns = _cargar_funciones_panel()

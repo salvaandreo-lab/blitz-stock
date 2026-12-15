@@ -739,6 +739,8 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
         precios = []
         p_sub_neto = 0.0
         sub_neto_tot = 0.0
+        imp_neto_tot = 0.0
+        jasa_suelto = False
         es_coca_prov = ("COCA" in prov_nombre.upper())
         es_jasa_prov = ("AYORA" in prov_nombre.upper() or "JASA" in prov_nombre.upper())
         for l in lineas_calc:
@@ -756,13 +758,14 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                 mult_j = sub_neto if sub_neto > 1.0 else 1.0
                 c = c_cj * mult_j + c_su
                 ud_val = "BOTE"
+                jasa_suelto = True
             else:
                 try: c = float(str(raw_c or 0.0).replace(",", "."))
                 except: c = 0.0
             try: p = float(str(l.get("precio_final", 0.0) or 0.0).replace(",", "."))
             except: p = 0.0
 
-            if imp_neto <= 0.0 and sub_neto > 0.0 and p_sub > 0.0:
+            if es_coca_prov and imp_neto <= 0.0 and sub_neto > 0.0 and p_sub > 0.0:
                 imp_neto = round(sub_neto * p_sub, 2)
             if es_coca_prov and imp_neto > 0.0 and c > 0.0:
                 # Garantiza usar el importe neto final (después de Dto. Base + Punto Verde) en lugar del precio bruto
@@ -774,6 +777,7 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                 ud_l_up = str(l.get("unidad") or ud_val or "").strip().upper()
                 if "CAJA-U" in ud_l_up:
                     ud_val = "BOTE"
+                    jasa_suelto = True
                 if imp_neto > 0.0:
                     imp_por_ud = imp_neto / c
                     es_suelto_jasa = (
@@ -788,10 +792,13 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         if ud_l_up in ("", "CAJA", "CAJAS", "CAJA-U"):
                             ud_val = "BOTE"
                         p = round(imp_por_ud, 4)
+                        jasa_suelto = True
                     elif abs(c * p - imp_neto) > 0.15:
                         p = round(imp_por_ud, 4)
                         if not ud_val:
                             ud_val = "CAJA"
+            if imp_neto > 0.0:
+                imp_neto_tot += imp_neto
             if p_sub > 0.0:
                 p_sub_neto = round(p_sub, 3)
             if sub_neto > 0.0:
@@ -842,6 +849,10 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                 "unidad": ud_val,
                 "precio_final": p_medio
             }
+        if imp_neto_tot > 0.0:
+            art_dict["importe_neto_linea"] = round(imp_neto_tot, 2)
+        if jasa_suelto:
+            art_dict["_jasa_suelto"] = True
         if p_sub_neto > 0.0:
             art_dict["precio_neto_subunidad"] = p_sub_neto
         if sub_neto_tot > 0.0:
@@ -2939,6 +2950,19 @@ if seccion_activa == "📡 Radar de Albaranes":
                         st.info(f"⏭️ **{prod}** excluido: no sumará stock ni importe (`-{_sub_linea:.2f} €`), pero quedará registrado para verificar abono en la factura mensual.")
                         continue
                     
+                    if ("AYORA" in prov_key or "JASA" in prov_key) and ud_leida in ("CAJA", "CAJAS") and not articulo.get("_jasa_suelto") and float(articulo.get("importe_neto_linea", 0) or 0) <= 0 and precio_detectado > 0:
+                        _eq_j, _ok_j = buscar_equivalencia(diccionario_eq, indice_norm, prov_key, prod_key, ud_leida="CAJA", precio_detectado=None)
+                        if _ok_j:
+                            _vj = _eq_j.get("variantes", [_eq_j])
+                            _vc = next((v for v in _vj if str(v.get("unidad_compra", "")).strip().upper() in ("CAJA", "CAJAS") and float(v.get("factor", 1.0) or 1.0) > 1.0 and float(v.get("precio_actual", 0) or 0) > 0), None)
+                            _vu = next((v for v in _vj if float(v.get("factor", 1.0) or 1.0) == 1.0 and float(v.get("precio_actual", 0) or 0) > 0), None)
+                            if _vc and _vu:
+                                _pu = float(_vu["precio_actual"])
+                                _pc = float(_vc["precio_actual"])
+                                _fc = float(_vc["factor"])
+                                if _pc > _pu * 1.5 and abs(precio_detectado - _pu) <= max(0.25, _pu * 0.15):
+                                    precio_detectado = round(precio_detectado * _fc, 4)
+
                     eq_info, encontrado = buscar_equivalencia(diccionario_eq, indice_norm, prov_key, prod_key, ud_leida, precio_detectado)
                     if encontrado:
                         try:
