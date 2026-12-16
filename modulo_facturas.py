@@ -157,7 +157,16 @@ PROVEEDORES_MERCANCIA = {
 }
 
 
-def normalizar_proveedor_factura(nombre_crudo):
+def normalizar_proveedor_factura(nombre_crudo, cif_crudo=""):
+    if not nombre_crudo and not cif_crudo:
+        return "Varios"
+    try:
+        import modulo_proveedores as _mp
+        res_dyn = _mp.resolver_proveedor_dinamico(nombre_crudo, cif_crudo=cif_crudo)
+        if res_dyn:
+            return res_dyn
+    except Exception:
+        pass
     if not nombre_crudo:
         return "Varios"
     n = _norm_txt(nombre_crudo)
@@ -369,7 +378,14 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     if validadas is None:
         validadas = cargar_facturas_validadas()
 
-    prov_fac = normalizar_proveedor_factura(factura_ia.get("proveedor", ""))
+    try:
+        import modulo_proveedores as _mp
+        _reg_dyn = _mp.obtener_reglas_dinamicas()
+    except Exception:
+        _reg_dyn = {}
+
+    cif_fac = str(factura_ia.get("cif_proveedor", "") or "").strip()
+    prov_fac = normalizar_proveedor_factura(factura_ia.get("proveedor", ""), cif_crudo=cif_fac)
     num_fac = str(factura_ia.get("numero_factura", "") or "").strip()
     fecha_fac = str(factura_ia.get("fecha_factura", "") or "").strip()
     centro_fac = str(factura_ia.get("centro", "") or "").strip()
@@ -378,15 +394,36 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         centro_fac = "Blitz Ronda Sur"
     elif "borbon" in _cf_low or "ortiz de zara" in _cf_low or "c05341" in _cf_low or re.search(r"\bj[\-.]?\s*b\.?\b", str(centro_fac or "").lower()):
         centro_fac = "Blitz Juan de Borbón"
-    tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
+    _c_def_dyn = (_reg_dyn.get("centro_defecto_map") or {}).get(prov_fac, "")
+    if _c_def_dyn:
+        if not centro_fac or centro_fac.lower() == "desconocido":
+            centro_fac = _c_def_dyn
+        elif _c_def_dyn == "General" and centro_fac not in ("Blitz Ronda Sur", "Blitz Juan de Borbón", "Eventos"):
+            centro_fac = "General"
+
+    _tol_dyn = (_reg_dyn.get("tolerancias_map") or {}).get(prov_fac)
+    if _tol_dyn is not None and abs(tolerancia - TOLERANCIA_EUROS) < 1e-6:
+        tol_eff = _tol_dyn
+    else:
+        tol_eff = TOLERANCIAS_PROVEEDOR.get(prov_fac, tolerancia) if abs(tolerancia - TOLERANCIA_EUROS) < 1e-6 else tolerancia
+
     es_abono = bool(factura_ia.get("es_abono", False))
     tipo_gasto = str(factura_ia.get("tipo_gasto", "") or "").strip()
     _prov_norm_sin = _norm_txt(prov_fac)
-    es_prov_fijo = (
-        _prov_norm_sin in PROVEEDORES_SIN_ALBARAN
-        or any(p in _prov_norm_sin for p in PROVEEDORES_SIN_ALBARAN)
-    )
-    es_prov_mercancia = prov_fac in PROVEEDORES_MERCANCIA
+    _sin_dyn = _reg_dyn.get("sin_albaran_canons") or set()
+    _merc_dyn = _reg_dyn.get("mercancia_canons") or set()
+    if _prov_norm_sin in _sin_dyn:
+        es_prov_fijo = True
+        es_prov_mercancia = False
+    elif _prov_norm_sin in _merc_dyn:
+        es_prov_fijo = False
+        es_prov_mercancia = True
+    else:
+        es_prov_fijo = (
+            _prov_norm_sin in PROVEEDORES_SIN_ALBARAN
+            or any(p in _prov_norm_sin for p in PROVEEDORES_SIN_ALBARAN)
+        )
+        es_prov_mercancia = prov_fac in PROVEEDORES_MERCANCIA
     es_sin_albaran = es_prov_fijo or (bool(factura_ia.get("sin_albaran", False)) and not es_prov_mercancia)
 
     try:
@@ -427,7 +464,12 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 "resumen_albaranes": "Suministro / Gasto fijo sin albarán",
                 "ya_validada": True,
             }
-        etq_tipo = tipo_gasto if (tipo_gasto and tipo_gasto.lower() != "mercancía" and tipo_gasto.lower() != "mercancia") else _TIPO_GASTO_POR_PROVEEDOR.get(prov_fac, "Suministro / Gasto fijo")
+        _tipo_dyn_map = _reg_dyn.get("tipo_gasto_map") or {}
+        etq_tipo = (
+            tipo_gasto
+            if (tipo_gasto and tipo_gasto.lower() != "mercancía" and tipo_gasto.lower() != "mercancia")
+            else _tipo_dyn_map.get(prov_fac, _TIPO_GASTO_POR_PROVEEDOR.get(prov_fac, "Suministro / Gasto fijo"))
+        )
         return {
             "proveedor": prov_fac,
             "numero_factura": num_fac,
@@ -768,6 +810,14 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
             it["proveedor"] = "Camarero 10"
             it["sin_albaran"] = True
             it["tipo_gasto"] = "Suministros / Software TPV"
+        else:
+            try:
+                import modulo_proveedores as _mp
+                _prov_pdf_dyn = _mp.resolver_proveedor_dinamico(it.get("proveedor", ""), it.get("cif_proveedor", ""), texto_pdf)
+                if _prov_pdf_dyn:
+                    it["proveedor"] = _prov_pdf_dyn
+            except Exception:
+                pass
         c_act = str(it.get("centro") or "").strip()
         if not c_act or c_act.lower() == "desconocido":
             has_rs = any(k in up for k in ("FLORENCIA", "RONDA SUR", "(R.S)", "C05335", "968517693"))
@@ -777,8 +827,15 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
             elif has_jb and not has_rs:
                 it["centro"] = "Blitz Juan de Borbón"
             else:
-                p_canon = normalizar_proveedor_factura(it.get("proveedor", ""))
-                if p_canon in ("Gálvez Abogados", "Avanta Prevención", "Ingeniatic", "eifaro (Fernando Méndez)") or (
+                p_canon = normalizar_proveedor_factura(it.get("proveedor", ""), cif_crudo=it.get("cif_proveedor", ""))
+                try:
+                    import modulo_proveedores as _mp
+                    _cdef_pdf = (_mp.obtener_reglas_dinamicas().get("centro_defecto_map") or {}).get(p_canon, "")
+                except Exception:
+                    _cdef_pdf = ""
+                if _cdef_pdf:
+                    it["centro"] = _cdef_pdf
+                elif p_canon in ("Gálvez Abogados", "Avanta Prevención", "Ingeniatic", "eifaro (Fernando Méndez)") or (
                     p_canon == "Telefónica" and ("PLAN CORPORATIVO" in up or "EXTENSIONES MOVILES" in up or "EXTENSIONES MÓVILES" in up)
                 ):
                     it["centro"] = "General"
@@ -801,6 +858,7 @@ Puede ser:
 Estructura exacta de cada factura (sin texto alrededor):
 {
   "proveedor": "Nombre oficial del proveedor (no Blitz Food)",
+  "cif_proveedor": "CIF/NIF del proveedor emisor (NUNCA B75760785 que es del cliente Blitz Food)",
   "numero_factura": "Número COMPLETO de factura (con serie/prefijo)",
   "numero_albaran_vinculado": "Si solo hay 1 albarán vinculado en cabecera/cuerpo (ej. 1-005608, A26/26958 o MA-41150), ponlo aquí; si hay varios desglosados en lista, pon ''",
   "fecha_factura": "DD/MM/AAAA",

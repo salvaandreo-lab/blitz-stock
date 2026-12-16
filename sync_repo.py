@@ -287,6 +287,7 @@ def descargar_csvs_maestros(archivos=None, ttl_segundos=20, force=False):
         "Stock_Actual.csv",
         "Historico_Precios.csv",
         "Equivalencias.csv",
+        "Proveedores.csv",
     ]
     actualizados = []
     for nom in lista:

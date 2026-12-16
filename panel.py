@@ -73,8 +73,15 @@ MAPA_PROVEEDORES_CANONICOS = {
     "andres marmol": "Andrés Mármol",
 }
 
-def normalizar_proveedor(nombre_crudo):
-    """Convierte cualquier variante de nombre, razón social o abreviatura al nombre canónico oficial."""
+def normalizar_proveedor(nombre_crudo, cif_crudo=""):
+    """Convierte cualquier variante de nombre, CIF, razón social o abreviatura al nombre canónico oficial."""
+    try:
+        import modulo_proveedores as _mp
+        res_dyn = _mp.resolver_proveedor_dinamico(nombre_crudo, cif_crudo=cif_crudo)
+        if res_dyn:
+            return res_dyn
+    except Exception:
+        pass
     if not nombre_crudo:
         return "Varios"
     n = normalizar_texto(str(nombre_crudo))
@@ -1860,6 +1867,7 @@ with st.sidebar:
         "📊 Ratio Compras vs Ventas",
         "💰 Rentabilidad y Food Cost",
         "📈 Evolución y Comparativa de Precios",
+        "🏢 Proveedores",
     }
     secs_stock = {
         "📋 Pedidos Centros",
@@ -1880,6 +1888,7 @@ with st.sidebar:
         _nav_btn("📊 Compras vs Ventas", "📊 Ratio Compras vs Ventas", "btn_nav_consumos")
         _nav_btn("💰 Escandallos / Costes", "💰 Rentabilidad y Food Cost", "btn_nav_food_cost")
         _nav_btn("📈 Comparador Precios", "📈 Evolución y Comparativa de Precios", "btn_nav_graficas")
+        _nav_btn("🏢 Proveedores", "🏢 Proveedores", "btn_nav_proveedores")
 
     # 3. Desplegable: Stock y Operativa
     titulo_stock = "📦 Stock y Operativa"
@@ -2676,6 +2685,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         Devuelve ÚNICAMENTE un bloque JSON. Prohibido texto explicativo. Formato:
                         {
                             "proveedor": "Nombre del proveedor",
+                            "cif_proveedor": "CIF/NIF del proveedor emisor (NUNCA B75760785 que es Blitz Food) o cadena vacía",
                             "numero_albaran": "Número COMPLETO del albarán o factura incluyendo serie/prefijo sin omitir dígitos ni prefijos (ej. '1 007755', 'A26/52234', 'ALV261201676') o cadena vacía si no aparece",
                             "numero_secundario": "Si el documento indica otro nº vinculado (ej. Factura '1 007755' con 'Albarán: 1-005699'), pon aquí ese segundo nº; si no hay otro, cadena vacía",
                             "fecha_albaran": "Fecha que figura en el albarán en formato DD/MM/AAAA o cadena vacía",
@@ -2752,7 +2762,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                             
                         datos_ia = json.loads(match.group(0))
                         prov_crudo = datos_ia.get("proveedor", "Desconocido")
-                        prov_canonico = normalizar_proveedor(prov_crudo)
+                        cif_crudo = str(datos_ia.get("cif_proveedor", "") or "").strip()
+                        prov_canonico = normalizar_proveedor(prov_crudo, cif_crudo=cif_crudo)
                         st.session_state.proveedor_ia = prov_canonico
                         st.session_state.num_albaran_ia = str(datos_ia.get("numero_albaran", "") or "").strip()
                         st.session_state.num_secundario_ia = str(datos_ia.get("numero_secundario", "") or "").strip()
@@ -3704,6 +3715,17 @@ elif seccion_activa == "💰 Beneficios":
     except Exception as e_beneficios:
         import traceback
         st.error(f"⚠️ Incidencia al cargar el módulo de Beneficios: {e_beneficios}")
+        st.code(traceback.format_exc(), language="python")
+
+elif seccion_activa == "🏢 Proveedores":
+    try:
+        import importlib
+        import modulo_proveedores
+        importlib.reload(modulo_proveedores)
+        modulo_proveedores.render_modulo_proveedores()
+    except Exception as e_proveedores:
+        import traceback
+        st.error(f"⚠️ Incidencia al cargar el módulo de Proveedores: {e_proveedores}")
         st.code(traceback.format_exc(), language="python")
 
 elif seccion_activa == "📋 Pedidos Centros":

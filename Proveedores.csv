@@ -1,0 +1,30 @@
+﻿Proveedor,CIF,Alias,Categoria,Subtipo_Gasto,Centro_Defecto,Tolerancia_Euros,Correo,Contacto,Telefono,Notas
+Makro,A28647451,makro distribucion mayorista,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Morales,,"hermanos morales, servicio integral de alimentacion",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Joaquín Ayora,A46308433,"ayora, jasa, joaquin ayora s.a.u.",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Lucas Caballero,,lucas caballero sl,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Pedro Díaz,,"pedrodiaz, pedro diaz",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Macanao,,comercializadora macanao,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,Proveedor de alimentación (siempre con albarán)
+Ángel Linares,,angel linares,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+La Vaca Rosa,B05504725,"vaca rosa, paco rosa, pacorosa, carnespacorosa",Alimentación / Mercancía,-,Auto (según factura/albarán),0.07,,,,"Redondeo admitido ±0,07 €"
+Aceites Manzano,,"manzano, famosol, c05335, c05341",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Cielo de Boca,,cielo de boca,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,Promoción 10+1 en pan
+Coca-Cola,,"coca cola, cocacola, coca-cola europacific partners, cocoa-cola europacific partners",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Nicolás y Valero,,"nicolas valero, nicolas y valero",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Riscales,,riscales alimentacion,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Andrés Mármol,,andres marmol,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Zambú,,"zambu, zambu higiene",Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Gloria,,gloria,Alimentación / Mercancía,-,Auto (según factura/albarán),0.05,,,,
+Iris Energía Eficiente,,"iris energia, iris energia eficiente",Suministros / Gasto Fijo,Suministros,Auto (según factura/albarán),0.05,,,,
+Iberdrola,,iberdrola clientes,Suministros / Gasto Fijo,Suministros,Auto (según factura/albarán),0.05,,,,
+Aguas de Murcia,,"emuasa, aguas de murcia",Suministros / Gasto Fijo,Suministros,Auto (según factura/albarán),0.05,,,,
+Telefónica,,"telefonica, movistar",Suministros / Gasto Fijo,Suministros / Telefonía,Auto (según factura/albarán),0.05,,,,Fibra locales auto; 3 líneas móviles corporativas va a General
+Camarero 10,B87965752,"camarero10, digital restaurant",Suministros / Gasto Fijo,Suministros / Software TPV,Auto (según factura/albarán),0.05,,,,
+Supra Seguridad,,"supra, supra seguridad",Suministros / Gasto Fijo,Suministros / Alarma,Auto (según factura/albarán),0.05,,,,Alarma CRA locales
+Ingeniatic,,"ingeniatic, ubiot",Suministros / Gasto Fijo,Gasto fijo / Software,General,0.05,,,,Control de fichajes UbIoT
+Gálvez Abogados,,galvez abogados,Suministros / Gasto Fijo,Gasto fijo / Asesoría,General,0.05,,,,Iguala mensual laboralista
+Avanta Prevención,,"avanta, avanta prevencion, avanta prevencion integral",Suministros / Gasto Fijo,Personal / Prevención,General,0.05,,,,Reconocimientos médicos y prevención
+Argot Mediterráneo,,argot mediterraneo,Suministros / Gasto Fijo,Alquiler,Blitz Juan de Borbón,0.05,,,,Alquiler local Juan de Borbón
+Clínica Veterinaria El Carmen,,clinica veterinaria el carmen,Suministros / Gasto Fijo,Alquiler,Blitz Ronda Sur,0.05,,,,Alquiler local Ronda Sur
+eifaro (Fernando Méndez),,"eifaro, fernando mendez",Suministros / Gasto Fijo,Marketing / Otros Fijos,General,0.05,,Fernando Méndez,,Marketing mensual
+"LIMCAMAR, S.L.",,limcamar,Suministros / Gasto Fijo,Otros Fijos,Auto (según factura/albarán),0.05,,,,

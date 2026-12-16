@@ -1550,6 +1550,97 @@ def test_22_makro_multiformato_no_entregados_424_45(src, ns):
     assert '"FRASCO"' in src and '"BOLSA"' in src and "no_facturado_origen" in src
 
 
+def test_23_modulo_proveedores_dinamico(src, ns):
+    """Maestro Proveedores.csv: precarga, CIF (ignorando B75760785), centro defecto y cruce dinámico."""
+    import tempfile
+    import shutil
+    import pandas as pd
+    import modulo_proveedores as mp
+    import modulo_facturas as mf
+
+    assert 'btn_nav_proveedores' in src and 'seccion_activa == "🏢 Proveedores"' in src
+    df = mp.cargar_proveedores()
+    assert list(df.columns) == mp.COLUMNAS_PROVEEDORES
+    assert len(df) >= 25
+    assert df["Proveedor"].str.strip().nunique() == len(df), "Proveedores duplicados en Proveedores.csv"
+
+    provs_set = set(df["Proveedor"].tolist())
+    for obligatorio in ["Makro", "La Vaca Rosa", "Macanao", "Camarero 10", "Iberdrola", "Gálvez Abogados", "Avanta Prevención", "Ingeniatic"]:
+        assert obligatorio in provs_set, f"Falta proveedor semilla {obligatorio}"
+
+    # Resolución por CIF real e ignorando siempre CIF propio de Blitz Food (B75760785)
+    assert mp.resolver_proveedor_dinamico("Desconocido S.L.", cif_crudo="B-05504725") == "La Vaca Rosa"
+    assert mp.resolver_proveedor_dinamico("", cif_crudo="A28647451") == "Makro"
+    assert mp.resolver_proveedor_dinamico("", cif_crudo="B-87965752") == "Camarero 10"
+    assert mp.normalizar_cif("B-75760785") == ""
+    assert mp.resolver_proveedor_dinamico("Desconocido S.L.", cif_crudo="B75760785") is None
+
+    # Simulación aislada de proveedor nuevo en CSV temporal + cruce en modulo_facturas
+    with tempfile.TemporaryDirectory() as tmpd:
+        csv_tmp = os.path.join(tmpd, "Proveedores.csv")
+        shutil.copy2(mp.ARCHIVO_PROVEEDORES, csv_tmp)
+        df_t = mp.cargar_proveedores(ruta_csv=csv_tmp)
+        filas_extra = [
+            {
+                "Proveedor": "Gestoría Prueba Dinámica",
+                "CIF": "B99887766",
+                "Alias": "asesoria din",
+                "Categoria": "Suministros / Gasto Fijo",
+                "Subtipo_Gasto": "Gasto fijo / Asesoría",
+                "Centro_Defecto": "General",
+                "Tolerancia_Euros": "0.05",
+                "Correo": "hola@gestoria.es",
+                "Contacto": "Ana",
+                "Telefono": "600111222",
+                "Notas": "",
+            },
+            {
+                "Proveedor": "Carnes Prueba Albarán",
+                "CIF": "B11223344",
+                "Alias": "carnes prueba",
+                "Categoria": "Alimentación / Mercancía",
+                "Subtipo_Gasto": "-",
+                "Centro_Defecto": "Auto (según factura/albarán)",
+                "Tolerancia_Euros": "0.05",
+                "Correo": "",
+                "Contacto": "",
+                "Telefono": "",
+                "Notas": "",
+            },
+        ]
+        df_t = pd.concat([df_t, pd.DataFrame(filas_extra)], ignore_index=True)
+        df_t.to_csv(csv_tmp, index=False, encoding="utf-8-sig")
+
+        orig_arch = mp.ARCHIVO_PROVEEDORES
+        try:
+            mp.ARCHIVO_PROVEEDORES = csv_tmp
+            assert mf.normalizar_proveedor_factura("Cualquier Nombre", cif_crudo="B99887766") == "Gestoría Prueba Dinámica"
+            res_azul = mf.cruzar_factura_contra_albaranes({
+                "proveedor": "ASESORIA DIN S.L.",
+                "cif_proveedor": "B99887766",
+                "numero_factura": "F-9991",
+                "fecha_factura": "15/12/2026",
+                "centro": "Desconocido",
+                "base_imponible_total": 120.00,
+                "total_factura": 145.20,
+            }, compras=[], validadas=[])
+            assert res_azul["semaforo"] == "AZUL" and res_azul["centro"] == "General" and res_azul["tipo_gasto"] == "Gasto fijo / Asesoría", res_azul
+
+            res_alim = mf.cruzar_factura_contra_albaranes({
+                "proveedor": "Carnes Prueba Albarán",
+                "cif_proveedor": "B11223344",
+                "numero_factura": "F-9992",
+                "fecha_factura": "15/12/2026",
+                "centro": "Blitz Ronda Sur",
+                "sin_albaran": True,  # Incluso si IA dudase, Alimentación exige albarán
+                "base_imponible_total": 200.00,
+                "total_factura": 220.00,
+            }, compras=[], validadas=[])
+            assert res_alim["semaforo"] == "ROJO", res_alim
+        finally:
+            mp.ARCHIVO_PROVEEDORES = orig_arch
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1575,6 +1666,7 @@ def main():
         ("20 Escandallos coste unitario real sin cajas", lambda: test_20_escandallos_factor_unitario(src)),
         ("21 Blindaje 95 artículos, Pedidos, Comparador y precios", lambda: test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns)),
         ("22 Makro multiformato (FRASCO/BOLSA) y 0/N a 0.00 EUR", lambda: test_22_makro_multiformato_no_entregados_424_45(src, ns)),
+        ("23 Maestro Proveedores dinámico (CIF, Alta, Azul vs Albarán)", lambda: test_23_modulo_proveedores_dinamico(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:
