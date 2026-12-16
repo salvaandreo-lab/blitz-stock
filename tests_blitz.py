@@ -37,6 +37,7 @@ def _cargar_funciones_panel():
         "_proveedores_equivalentes",
         "registrar_en_auditoria_albaran",
         "verificar_albaran_duplicado",
+        "calcular_subtotal_linea_albaran",
         "procesar_articulos_albaran_ia",
         "cargar_equivalencias",
         "seleccionar_variante_optima",
@@ -1498,6 +1499,57 @@ def test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns):
         assert abs(p_pat_bolsa - 5.50) < 0.01 and abs(p_pat_caja - 5.50) < 0.01, (p_pat_bolsa, p_pat_caja)
 
 
+def test_22_makro_multiformato_no_entregados_424_45(src, ns):
+    """Makro multiformato (2 FRASCO / 3 FRASCO / 2 BOLSA) y no entregados 0/8 a 0.00 EUR -> exacto 424.45 EUR."""
+    procesar = ns["procesar_articulos_albaran_ia"]
+    calc_sub = ns["calcular_subtotal_linea_albaran"]
+
+    # Simulación fiel al albarán Makro 9-271497673 (16/12/2026) aunque IA haya leído 'Unidades' (3, 1, 1) sin multiplicar Formato
+    crudos = [
+        {"nombre": "PAPEL ALUM MPRO 50MX29CM 12MC", "cantidad": 8.0, "unidad": "ESTUCHE", "precio_final": 3.58, "importe_neto_linea": 0.0, "tachado": True, "motivo_tachado": "No entregado (0/8)"},
+        {"nombre": "BOBINA ECO MPRO 2C 106MT 6R", "cantidad": 1.0, "unidad": "SACO", "precio_final": 9.35, "importe_neto_linea": 9.35, "tachado": False},
+        {"nombre": "PAT SUREC FRY'N DIP MCCA 2,5KG", "cantidad": 40.0, "unidad": "BOLSA", "precio_final": 5.35, "importe_neto_linea": 214.00, "tachado": False},
+        {"nombre": "PAT DULCE BASTÓN MCCAIN 2,5 KG", "cantidad": 8.0, "unidad": "BOLSA", "precio_final": 12.40, "importe_neto_linea": 99.20, "tachado": False},
+        {"nombre": "ICEBERG CORTADA MC 6 MM BL 1", "cantidad": 1.0, "unidad": "BOLSA", "precio_final": 2.10, "importe_neto_linea": 2.10, "tachado": False},
+        {"nombre": "GUACAMOLE SUAVE MC TA 1 KG", "cantidad": 2.0, "unidad": "TARRINA", "precio_final": 6.59, "importe_neto_linea": 13.18, "tachado": False},
+        {"nombre": "TOMATE CARAMEL IBSA FR250GNX2", "cantidad": 3.0, "unidad": "FRASCO", "precio_final": 1.90, "importe_neto_linea": 11.40, "tachado": False},
+        {"nombre": "ZANAHORIA RALLAD MC FR180GNEX3", "cantidad": 1.0, "unidad": "FRASCO", "precio_final": 1.08, "importe_neto_linea": 3.23, "tachado": False},
+        {"nombre": "CEBOLLA CARAMEL MC FCO 900GN", "cantidad": 6.0, "unidad": "FRASCO", "precio_final": 4.50, "importe_neto_linea": 27.00, "tachado": False},
+        {"nombre": "PEPINO RDJ. AGRID.B.CAMPO 370GNE", "cantidad": 2.0, "unidad": "FRASCO", "precio_final": 3.40, "importe_neto_linea": 6.80, "tachado": False},
+        {"nombre": "MAYONESA RIOBA BIBERON 770ML", "cantidad": 3.0, "unidad": "BOTELLA", "precio_final": 3.55, "importe_neto_linea": 10.65, "tachado": False},
+        {"nombre": "GUANTES NIT NGR MPRO TM 100UD", "cantidad": 2.0, "unidad": "BOLSA", "precio_final": 2.85, "importe_neto_linea": 5.70, "tachado": False},
+        {"nombre": "FIBRA VERDE C/ESPON MPRO 14UD", "cantidad": 1.0, "unidad": "RETRACTIL", "precio_final": 4.16, "importe_neto_linea": 4.16, "tachado": False},
+        {"nombre": "BAYETA MF COLOR MPRO32X32 12UD", "cantidad": 1.0, "unidad": "BOLSA", "precio_final": 4.70, "importe_neto_linea": 4.70, "tachado": False},
+        {"nombre": "PIEDRA LIMPIAD PLANCHA MPRO6UD", "cantidad": 1.0, "unidad": "RETRACTIL", "precio_final": 9.78, "importe_neto_linea": 9.78, "tachado": False},
+        {"nombre": "FREGONA HILO MICROFIBRA MPRO", "cantidad": 1.0, "unidad": "BOLSA", "precio_final": 1.60, "importe_neto_linea": 3.20, "tachado": False},
+    ]
+
+    proc = procesar(crudos, "MAKRO")
+    by_name = {a["nombre"]: a for a in proc}
+
+    # Papel aluminio 0/8 no entregado debe quedar a 0.00 EUR sin restar 28.64 EUR ficticios
+    pa = by_name["PAPEL ALUM MPRO 50MX29CM 12MC"]
+    assert pa.get("ignorado") is True and pa.get("no_facturado_origen") is True and calc_sub(pa) == 0.0, pa
+
+    # Multiformato recuperado automáticamente
+    tom = by_name["TOMATE CARAMEL IBSA FR250GNX2"]
+    assert tom["cantidad"] == 6.0 and tom.get("subunidades_neto") == 6.0 and calc_sub(tom) == 11.40, tom
+    zan = by_name["ZANAHORIA RALLAD MC FR180GNEX3"]
+    assert zan["cantidad"] == 3.0 and zan.get("subunidades_neto") == 3.0 and calc_sub(zan) == 3.23, zan
+    fre = by_name["FREGONA HILO MICROFIBRA MPRO"]
+    assert fre["cantidad"] == 2.0 and calc_sub(fre) == 3.20, fre
+
+    total_bi = round(sum(calc_sub(a) for a in proc if not a.get("ignorado")), 2)
+    assert total_bi == 424.45, f"Esperado 424.45 EUR, calculado {total_bi:.2f} EUR"
+
+    # Si el usuario edita manualmente una cantidad, debe recalcular c * p sin bloquearse en importe_neto_linea
+    zan_edit = dict(zan)
+    zan_edit["cantidad"] = 2.0
+    assert calc_sub(zan_edit) == round(2.0 * float(zan["precio_final"]), 2)
+
+    assert '"FRASCO"' in src and '"BOLSA"' in src and "no_facturado_origen" in src
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1522,6 +1574,7 @@ def main():
         ("19 Regla Joaquín Ayora / JASA (CAJA vs CAJA-U)", lambda: test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src)),
         ("20 Escandallos coste unitario real sin cajas", lambda: test_20_escandallos_factor_unitario(src)),
         ("21 Blindaje 95 artículos, Pedidos, Comparador y precios", lambda: test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns)),
+        ("22 Makro multiformato (FRASCO/BOLSA) y 0/N a 0.00 EUR", lambda: test_22_makro_multiformato_no_entregados_424_45(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:

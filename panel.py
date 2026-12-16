@@ -778,6 +778,29 @@ def resolver_tarifa_unitaria_equivalencia(df_eq, maestro, ud_receta=""):
         "ud_inv": uinv or "UNIDADES",
     }
 
+def calcular_subtotal_linea_albaran(art):
+    """Calcula el importe neto real de una línea respetando importe_neto_linea salvo edición manual."""
+    try:
+        c_art = float(art.get("cantidad", 0.0) or 0.0)
+    except Exception:
+        c_art = 0.0
+    try:
+        p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)) or 0.0)
+    except Exception:
+        p_art = 0.0
+    imp_doc = art.get("importe_neto_linea", None)
+    if imp_doc is not None and float(imp_doc or 0.0) > 0.0:
+        c_orig = art.get("_cant_orig", c_art)
+        p_orig = art.get("_prec_orig", p_art)
+        try:
+            editado_c = abs(c_art - float(c_orig)) >= 0.01
+            editado_p = abs(p_art - round(float(p_orig), 2)) > 0.005 and abs(p_art - float(p_orig)) > 0.001
+        except Exception:
+            editado_c, editado_p = False, False
+        if not editado_c and not editado_p:
+            return round(float(imp_doc), 2)
+    return round(c_art * p_art, 2)
+
 def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
     grupos_articulos = {}
     for art in articulos_crudos:
@@ -814,6 +837,7 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
         jasa_suelto = False
         es_coca_prov = ("COCA" in prov_nombre.upper())
         es_jasa_prov = ("AYORA" in prov_nombre.upper() or "JASA" in prov_nombre.upper())
+        es_makro_prov = ("MAKRO" in prov_nombre.upper())
         for l in lineas_calc:
             try: imp_neto = float(l.get("importe_neto_linea", 0.0) or 0.0)
             except: imp_neto = 0.0
@@ -868,6 +892,22 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         p = round(imp_por_ud, 4)
                         if not ud_val:
                             ud_val = "CAJA"
+            elif es_makro_prov and not todas_tachadas and imp_neto > 0.0 and c > 0.0 and p > 0.0:
+                # En Makro, si Formato era '2 FRASCO' / '3 FRASCO' / '2 BOLSA' e IA solo extrajo Unidades (ej. 3 en 3/3),
+                # Importe total = Unidades * N_Formato * Importe unitario (ej. 3 * 2 * 1.90 = 11.40 €).
+                diff_mak = abs(c * p - imp_neto)
+                if diff_mak > max(0.15, imp_neto * 0.02):
+                    ratio_m = imp_neto / (c * p)
+                    mult_fmt = round(ratio_m) if ratio_m > 1.4 else 0
+                    if mult_fmt >= 2 and abs(ratio_m - mult_fmt) <= 0.08:
+                        c = round(c * mult_fmt, 2)
+                        p = round(imp_neto / c, 4)
+                        if sub_neto <= 0.0:
+                            sub_neto = c
+                        if p_sub <= 0.0:
+                            p_sub = round(p, 3)
+                if abs(c * p - imp_neto) > 0.005:
+                    p = round(imp_neto / c, 4)
             if imp_neto > 0.0:
                 imp_neto_tot += imp_neto
             if p_sub > 0.0:
@@ -912,14 +952,21 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         "precio_final": p_efectivo
                     }
         else:
-            redondeo_p = 4 if (es_coca_prov or es_jasa_prov) else 2
-            p_medio = round(total_dinero / total_cant, redondeo_p) if total_cant > 0 else 0.0
+            p_raw = (total_dinero / total_cant) if total_cant > 0 else 0.0
+            necesita_4dec = es_coca_prov or es_jasa_prov or (
+                es_makro_prov and imp_neto_tot > 0.0 and total_cant > 0.0
+                and abs(total_cant * round(p_raw, 2) - imp_neto_tot) > 0.005
+            )
+            redondeo_p = 4 if necesita_4dec else 2
+            p_medio = round(p_raw, redondeo_p) if total_cant > 0 else 0.0
             art_dict = {
                 "nombre": nombre_mostrado,
                 "cantidad": total_cant,
                 "unidad": ud_val,
                 "precio_final": p_medio
             }
+        art_dict["_cant_orig"] = art_dict["cantidad"]
+        art_dict["_prec_orig"] = art_dict["precio_final"]
         if imp_neto_tot > 0.0:
             art_dict["importe_neto_linea"] = round(imp_neto_tot, 2)
         if jasa_suelto:
@@ -932,6 +979,14 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
             art_dict["tachado"] = True
             art_dict["ignorado"] = True
             art_dict["motivo_tachado"] = motivo_tach
+            _mot_up = motivo_tach.upper()
+            if imp_neto_tot <= 0.001 and (
+                es_makro_prov or "0/" in _mot_up or "NO ENTREGAD" in _mot_up or total_cant == 0.0
+            ):
+                art_dict["no_facturado_origen"] = True
+                art_dict["importe_neto_linea"] = 0.0
+                art_dict["cantidad"] = 0.0
+                art_dict["_cant_orig"] = 0.0
         elif lineas_tachadas:
             art_dict["motivo_tachado"] = motivo_tach or "Había una línea parcial tachada ya descontada"
         articulos_procesados.append(art_dict)
@@ -2663,7 +2718,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         Eres un OCR experto de facturas y albaranes de hostelería. Lee este documento con máxima precisión.
                         Reglas de extracción obligatorias:
                         1. Ignora líneas de agrupaciones o categorías. Solo extrae productos reales.
-                        2. Si la cantidad tiene formato '12/12' extrae el segundo número.
+                        2. Si la cantidad tiene formato '12/12' extrae el número entregado (el primero; si pone '0/8' y el importe es 0,00 €, son 0 entregados).
                         3. Extrae la unidad exacta (ej. CAJA, BOTE, KG, etc.).
                         4. Prohibido traducir los nombres de los productos.
                         5. REGLA DE PRECIO UNITARIO VS IMPORTE TOTAL (CRÍTICO EN TODOS LOS PROVEEDORES): Extrae SIEMPRE el PRECIO UNITARIO NETO de 1 sola unidad/caja/bulto, JAMÁS el 'Importe' total de la línea multiplicado por la cantidad. Si la cantidad es 5 cajas y el Importe total es 41.76 € (siendo el precio de 1 caja 8.35 €), pon OBLIGATORIAMENTE precio_final: 8.35 (NUNCA 41.76). Comprueba SIEMPRE que cantidad * precio_final ≈ Importe total de la línea. Si la línea tiene columna de descuento en porcentaje (DTO %) o descuento en euros (DTO €), APLICA SIEMPRE EL DESCUENTO AL PRECIO UNITARIO: si es DTO %, precio_final = precio * (1 - dto/100) — ejemplo real LA VACA ROSA: si Precio es 15.50 y DTO % es 25.80 para 29.00 kg con Total 333.53 €, pon OBLIGATORIAMENTE precio_final: 11.50 (333.53 / 29.00 = 11.50, JAMÁS 15.50 sin descuento); si es DTO € (descuento en euros), resta el descuento al precio: precio_final = precio - dto_euros (ejemplo: si Precio es 12.25 y Dto € es 0.90, el precio_final neto es 11.35). Pon siempre el precio unitario neto resultante.
@@ -2674,7 +2729,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         10. REGLA DE NÚMERO DE PÁGINA (ESPECIAL MAKRO Y COCA-COLA): En proveedores como MAKRO, COCA-COLA (y en cualquier otro albarán), busca en la esquina superior derecha la numeración de página. MAKRO suele poner 'Página: 1/2', 'Página: 2/2', etc. COCA-COLA suele poner en el cuadro superior derecho 'Página: 1/2', 'Página: 2/2', etc. Extrae el número de página actual (pagina_actual) como entero y el total de páginas (total_paginas) como entero. Si solo hay 1 página o no indica nada, pon pagina_actual: 1 y total_paginas: 1.
                         11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 o más imágenes juntas, verifica PRIMERO que todas correspondan al MISMO proveedor y al MISMO número de albarán. Si corresponden al mismo documento, combina y extrae TODOS los artículos de todas las páginas en 'articulos' y pon "paginas_coinciden": true.
                         12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
-                        13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO nunca uses el '1' de la columna 'Formato' (ej. '1 UNIDAD', '1 BOLSA', '1 BOTELLA') como cantidad ni el 'Importe total' como precio unitario. La cantidad real es la columna 'Unidades' (ej. en '3/3' la cantidad es 3) y 'precio_final' es SIEMPRE la columna 'Importe unitario (neto)' (el precio de 1 sola unidad), verificando que cantidad * precio_final ≈ Importe total.
+                        13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO extrae SIEMPRE "importe_neto_linea" = columna 'Importe total' (0.0 si pone 0,00 €). Si la columna 'Formato' empieza por '1 ' (ej. '1 BOLSA', '1 FRASCO', '1 RETRACTIL'), "cantidad" = Unidades entregadas (ej. en '40/40' pon 40) y "precio_final" = 'Importe unitario (neto)'. PERO si 'Formato' lleva un multiplicador > 1 (ej. '2 FRASCO', '3 FRASCO', '2 BOLSA'), 'Importe unitario (neto)' es el precio de 1 unidad suelta y 'Importe total' = Unidades × N_Formato × Importe unitario (ej. 3/3 con '2 FRASCO' a 1.90 € son 6 frascos = 11.40 €; 1/1 con '3 FRASCO' a 1.08 € son 3 frascos = 3.23 €; 1/1 con '2 BOLSA' a 1.60 € son 2 bolsas = 3.20 €). Pon OBLIGATORIAMENTE "cantidad" = Unidades × N_Formato (6, 3, 2...), "subunidades_neto" = ese total (6, 3, 2...), "precio_neto_subunidad" = Importe unitario (neto), y "precio_final" = importe_neto_linea / cantidad, verificando SIEMPRE que cantidad * precio_final ≈ Importe total. Si la línea está bajo 'ARTÍCULOS NO ENTREGADOS' con '0/8' e 'Importe total' = '0,00 €', pon "cantidad": 0.0, "importe_neto_linea": 0.0, "tachado": true y "motivo_tachado": "No entregado (0/8, ya 0.00 € en albarán)".
                         14. REGLA DE FECHA REAL Y CLIENTE (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy). NUNCA pongas 'BLITZ FOOD', 'BLITZ BURGER' ni el nombre del destinatario como 'proveedor'.
                         15. REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO (CRÍTICO PARA CONCILIAR FACTURAS): Si ves una línea de artículo TACHADA a bolígrafo/lápiz o con anotación manual de incidencia/no entrega (como 'E.P', 'NO', 'FALTA', cantidad corregida a mano o tachada), EXTRÁELA igualmente en 'articulos' poniendo OBLIGATORIAMENTE "tachado": true y "motivo_tachado": "<descripción corta, ej. 'Línea tachada a bolígrafo (E.P)'>". Si el artículo está normal y sin tachaduras pon "tachado": false y "motivo_tachado": "".
                         16. REGLA ESPECIAL COCA-COLA EUROPACIFIC PARTNERS (SUBUNIDADES/NETO — PROHIBIDO USAR EL PRECIO BRUTO DE ARRIBA): En los albaranes de COCA-COLA, el 'PRECIO' e 'IMPORTE' de la primera fila de cada artículo son BRUTOS sin descuentos (ej. 18.24 / 145.92, ¡JAMÁS usarlos!). Cada artículo incluye debajo 'Dto. Base', 'Punto Verde' y una última línea llamada 'SUBUNIDADES/NETO' con 3 números: subunidades servidas, precio neto unitario tras descuentos, e importe neto total de la línea (ej.: 'SUBUNIDADES/NETO   192   0,348   66,81'). Extrae SIEMPRE: "cantidad" = las cajas/bultos de la primera fila (ej. 8.0), "unidad": "CAJA", "subunidades_neto": 192, "precio_neto_subunidad": 0.348, "importe_neto_linea": 66.81, y "precio_final" = importe_neto_linea / cantidad (precio NETO de 1 caja con descuento y Punto Verde incluidos, ej. 66.81 / 8 = 8.3513). Para otros proveedores que no tengan fila SUBUNIDADES/NETO, pon 0 en esos 3 campos opcionales.
@@ -2691,6 +2746,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                             "total_paginas": 1,
                             "paginas_coinciden": true,
                             "motivo_desajuste": "",
+                            "base_imponible_documento": 0.0,
                             "articulos": [
                                 {"nombre": "Producto Ejemplo", "cantidad": 1.0, "unidad": "CAJA", "precio_final": 4.75, "subunidades_neto": 0, "precio_neto_subunidad": 0.0, "importe_neto_linea": 0.0, "tachado": false, "motivo_tachado": ""}
                             ]
@@ -2791,6 +2847,10 @@ if seccion_activa == "📡 Radar de Albaranes":
                             
                         st.session_state.pagina_actual_ia = p_act
                         st.session_state.total_paginas_ia = p_tot
+                        try:
+                            st.session_state.base_imponible_doc_ia = float(datos_ia.get("base_imponible_documento", 0.0) or 0.0)
+                        except Exception:
+                            st.session_state.base_imponible_doc_ia = 0.0
                         
                         # CÁLCULO INTELIGENTE DE PROMOCIONES CIELO DE BOCA (OK)
                         articulos_crudos = datos_ia.get("articulos", [])
@@ -2935,16 +2995,23 @@ if seccion_activa == "📡 Radar de Albaranes":
                 # Calcular Base Imponible estimada para comprobación de duplicados y mostrar modificaciones
                 total_bi_preview = 0.0
                 arts_excluidos_prev = []
+                arts_no_facturados_orig = []
                 for art in st.session_state.articulos_ia:
-                    try: c_art = float(art.get("cantidad", 0.0))
-                    except: c_art = 0.0
-                    try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
-                    except: p_art = 0.0
-                    sub_a = round(c_art * p_art, 2)
+                    sub_a = calcular_subtotal_linea_albaran(art)
                     if not art.get("ignorado", False):
                         total_bi_preview += sub_a
+                    elif art.get("no_facturado_origen", False) or sub_a <= 0.0:
+                        arts_no_facturados_orig.append((str(art.get("nombre", "")), str(art.get("motivo_tachado") or "No entregado (0,00 € en albarán)")))
                     else:
                         arts_excluidos_prev.append((str(art.get("nombre", "")), sub_a, str(art.get("motivo_tachado") or "Excluido manualmente")))
+                total_bi_preview = round(total_bi_preview, 2)
+
+                if arts_no_facturados_orig:
+                    res_nf = ", ".join(f"{nom} (0.00 € en albarán)" for nom, _ in arts_no_facturados_orig)
+                    st.info(
+                        f"📌 **Artículos no entregados anotados a 0.00 € en el albarán (ya NO sumados en el total de origen):** **{res_nf}**.\n\n"
+                        f"• Total albarán a contabilizar: **{total_bi_preview:.2f} €** (no suman stock ni importe)."
+                    )
 
                 if arts_excluidos_prev:
                     res_excl = ", ".join(f"{nom} (-{sub:.2f} €)" for nom, sub, _ in arts_excluidos_prev)
@@ -2954,6 +3021,19 @@ if seccion_activa == "📡 Radar de Albaranes":
                         f"• Total albarán ajustado a contabilizar: **{total_bi_preview:.2f} €**.\n"
                         f"• Quedará anotado automáticamente en compras para comprobar que en la **factura/relación mensual** venga descontado (abono/no facturado). Si realmente sí llegó algún artículo, desmarca su casilla debajo."
                     )
+
+                _base_doc_ia = float(st.session_state.get("base_imponible_doc_ia", 0.0) or 0.0)
+                if _base_doc_ia > 0.0:
+                    _base_esperada = round(_base_doc_ia - sum(s for _, s, _ in arts_excluidos_prev), 2)
+                    _diff_bi = round(total_bi_preview - _base_esperada, 2)
+                    if abs(_diff_bi) <= 0.25:
+                        st.caption(f"💶 Total líneas calculado: **{total_bi_preview:.2f} €** · Base imponible impresa en el documento: **{_base_doc_ia:.2f} €** ✅ Cuadra")
+                    else:
+                        st.warning(
+                            f"⚠️ **POSIBLE DESCUADRE VS TOTAL DEL DOCUMENTO:** Las líneas suman **{total_bi_preview:.2f} €**, "
+                            f"pero en el albarán figura Base Imponible **{_base_esperada:.2f} €** (diferencia **{_diff_bi:+.2f} €**). "
+                            f"Revisa si alguna línea tiene formato múltiple (ej. `2 FRASCO`, `3 FRASCO`, `2 BOLSA`) o cantidad errónea."
+                        )
 
                 # 🛡️ COMPROBACIÓN INTELIGENTE DE DUPLICADOS (5 NIVELES CON DATOS FRESCOS)
                 try:
@@ -3000,19 +3080,24 @@ if seccion_activa == "📡 Radar de Albaranes":
                         _sub_ud_txt = f"{int(round(float(articulo['subunidades_neto'])))}" if float(articulo.get("subunidades_neto", 0) or 0) > 0 else ""
                         _info_sub = f" *(Neto ud: **{_fmt_precio_unit(articulo['precio_neto_subunidad'])} €**" + (f" · {_sub_ud_txt} uds" if _sub_ud_txt else "") + ")*"
                     st.write(f"📦 **Extraído:** {cant} *{prod}* - Precio leído: **{precio_detectado:.2f} €**{_info_sub}" + (" *(🚫 EXCLUIDO POR TACHADO)*" if articulo.get("ignorado") else ""))
-                    try:
-                        _sub_linea = round(float(cant) * float(precio_detectado), 2)
-                    except Exception:
-                        _sub_linea = 0.0
+                    _sub_linea = calcular_subtotal_linea_albaran(articulo)
                     _es_tach = bool(articulo.get("tachado", False))
                     if _es_tach:
                         _mot_t = str(articulo.get("motivo_tachado") or "Línea tachada/modificada")
-                        st.warning(f"✂️ **Tachado/Modificación detectada ({_mot_t}):** ¿Confirmas excluir **{prod}** (`-{_sub_linea:.2f} €`) del albarán?")
-                        _val_ign = st.checkbox(
-                            f"🚫 Sí, excluir del total y del stock ({_sub_linea:.2f} €) y anotar para revisar en factura",
-                            value=bool(articulo.get("ignorado", True)),
-                            key=f"chk_ign_{archivo_actual}_{i}"
-                        )
+                        if articulo.get("no_facturado_origen", False) or _sub_linea <= 0.0:
+                            st.info(f"📌 **No entregado en el documento ({_mot_t}):** **{prod}** figura a **0.00 €** en el albarán.")
+                            _val_ign = st.checkbox(
+                                f"🚫 No entregado (0.00 € en albarán — no sumar stock ni importe)",
+                                value=bool(articulo.get("ignorado", True)),
+                                key=f"chk_ign_{archivo_actual}_{i}"
+                            )
+                        else:
+                            st.warning(f"✂️ **Tachado/Modificación detectada ({_mot_t}):** ¿Confirmas excluir **{prod}** (`-{_sub_linea:.2f} €`) del albarán?")
+                            _val_ign = st.checkbox(
+                                f"🚫 Sí, excluir del total y del stock ({_sub_linea:.2f} €) y anotar para revisar en factura",
+                                value=bool(articulo.get("ignorado", True)),
+                                key=f"chk_ign_{archivo_actual}_{i}"
+                            )
                         articulo["ignorado"] = _val_ign
                     with st.expander("✏️ Corregir cantidad o precio manualmente (si algún dígito salió borroso)", expanded=False):
                         c_ed1, c_ed2, c_ed3 = st.columns([1, 1, 1])
@@ -3203,7 +3288,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                                 else:
                                     _ya_en_subuds = (
                                         factor > 1.0
-                                        and ud_leida in ["BOTELLA", "BOTELLAS", "BOTE", "BOTES", "UNIDAD", "UNIDADES", "UD", "UDS"]
+                                        and ud_leida in ["BOTELLA", "BOTELLAS", "BOTE", "BOTES", "FRASCO", "FRASCOS", "BOLSA", "BOLSAS", "PAQUETE", "PAQUETES", "UNIDAD", "UNIDADES", "UD", "UDS"]
                                         and float(articulo.get("subunidades_neto", 0) or 0) > 0
                                         and abs(cant_float - float(articulo.get("subunidades_neto", 0) or 0)) < 0.01
                                     )
@@ -3507,11 +3592,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                     total_bi_albaran = 0.0
                     for art in st.session_state.articulos_ia:
                         if not art.get("ignorado", False):
-                            try: c_art = float(art.get("cantidad", 0.0))
-                            except: c_art = 0.0
-                            try: p_art = float(art.get("precio_final", art.get("precio_unitario_final", 0.0)))
-                            except: p_art = 0.0
-                            total_bi_albaran += round(c_art * p_art, 2)
+                            total_bi_albaran += calcular_subtotal_linea_albaran(art)
+                    total_bi_albaran = round(total_bi_albaran, 2)
 
                     f_doc = str(st.session_state.get("fecha_albaran_ia", "")).strip()
                     fecha_registro = f_doc if f_doc else datetime.date.today().strftime("%d/%m/%Y")
@@ -3531,12 +3613,10 @@ if seccion_activa == "📡 Radar de Albaranes":
 
                     mods_txt = []
                     for art in st.session_state.articulos_ia:
-                        if art.get("ignorado", False):
-                            try:
-                                _sub_m = round(float(art.get("cantidad", 0.0)) * float(art.get("precio_final", art.get("precio_unitario_final", 0.0))), 2)
-                            except Exception:
-                                _sub_m = 0.0
-                            mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
+                        if art.get("ignorado", False) and not art.get("no_facturado_origen", False):
+                            _sub_m = calcular_subtotal_linea_albaran(art)
+                            if _sub_m > 0.0:
+                                mods_txt.append(f"{str(art.get('nombre', '')).strip()} (-{_sub_m:.2f}€)")
                     sufijo_mod = f" [Modificado albarán/tachado: {', '.join(mods_txt)} -> comprobar en factura]" if mods_txt else ""
                     num_sec = str(st.session_state.get("num_secundario_ia", "")).strip()
                     extra_num = f" / Alb. {num_sec}" if (num_sec and not _numeros_albaran_equivalentes(num_alb, num_sec)) else ""

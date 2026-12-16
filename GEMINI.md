@@ -81,6 +81,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener centralizada `resolver_tarifa_unitaria_equivalencia()` en `panel.py` y usarla en **Escandallos** (`get_coste_unitario_ing`), **Asistente de Pedidos** (`info_proveedor`) y **Comparador de Proveedores** (`tab_h2`): debe descartar filas a `0.00 €` si existe tarifa positiva, priorizar siempre `Factor_Multiplicador == 1.0` (unidad de inventario individual) para nunca aplicar el precio de una `CAJA` cerrada (como ocurría en `LA CRIMINAL 11,92 €` o `SANTA BLITZ 13,79 €`), y si solo existe `CAJA`/`BULTO` cerrada (`p > 12.0`), normalizar dividiendo por `Factor_Multiplicador`.
    - Mantener en `actualizar_precio_en_csv()` la preservación proporcional (`p_nuevo * fac_idx`) cuando un artículo tiene doble fila (`Factor == 1.0` + `CAJA` con precio de caja cerrada), evitando machacar tarifas de `CAJA` sin romper el `[BLOQUE PROTEGIDO]`. Validado por `test_20_escandallos_factor_unitario` y `test_21_blindaje_todos_articulos_pedidos_y_comparador`.
 
+19. **Makro Multiformato (`2 FRASCO`/`3 FRASCO`/`2 BOLSA`), `0/N` No Entregados y Cuadre con Base Imponible (`calcular_subtotal_linea_albaran`):**
+   - Mantener la Regla 13 de `prompt_estricto` + recuperación determinista en `procesar_articulos_albaran_ia()` para líneas Makro donde `Importe total` = `Unidades × N_Formato × Importe unitario` (evitando pérdidas como `-9,45 €` en Tomate Caramel, Zanahoria Rallada y Fregona), junto a `_ya_en_subuds` incluyendo `FRASCO`/`BOLSA`/`PAQUETE` para no duplicar stock si `Factor_Multiplicador > 1`.
+   - Los artículos en `ARTÍCULOS NO ENTREGADOS` (`0/N` e `Importe total: 0,00 €`) deben marcarse `no_facturado_origen=True` con `0.00 €` sin mostrar deducciones ficticias (`-28,64 €`), y mantener el cuadre visible frente a `base_imponible_documento` + `calcular_subtotal_linea_albaran()`. Validado por `test_22_makro_multiformato_no_entregados_424_45`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
