@@ -1840,158 +1840,95 @@ with st.sidebar:
     if "nav_counter" not in st.session_state:
         st.session_state.nav_counter = 0
 
-    opciones_stock = [
+    def _nav_btn(etiqueta, seccion_obj, key_btn):
+        activo = (st.session_state.seccion_activa == seccion_obj)
+        if st.button(etiqueta, use_container_width=True, type="primary" if activo else "secondary", key=key_btn):
+            st.session_state.seccion_activa = seccion_obj
+            st.session_state.nav_counter += 1
+            st.rerun()
+
+    # 1. Fijos arriba (aislados de desplegables): Radar de Albaranes y Facturas
+    _nav_btn("📡 Radar de Albaranes", "📡 Radar de Albaranes", "btn_nav_radar")
+    st.markdown("<div style='margin-top: 6px;'></div>", unsafe_allow_html=True)
+    _nav_btn("🧾 Facturas", "🧾 Facturas", "btn_nav_facturas")
+
+    st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
+
+    sec_act = st.session_state.seccion_activa
+    secs_economia = {
+        "💰 Beneficios",
+        "📊 Ratio Compras vs Ventas",
+        "💰 Rentabilidad y Food Cost",
+        "📈 Evolución y Comparativa de Precios",
+    }
+    secs_stock = {
+        "📋 Pedidos Centros",
+        "🛒 Asistente de Compras y Pedidos",
+        "🔄 Traspasos entre Centros",
+        "📦 Control de Inventario",
+        "🚚 Food Truck Eventos",
+    }
+    secs_config = {
         "📚 Gestor de Diccionario",
         "📖 Gestión de Menú y Recetas",
         "⚡ Ventas y Cierre (Camarero10)",
-        "📦 Control de Inventario"
-    ]
+    }
 
-    es_radar = (st.session_state.seccion_activa == "📡 Radar de Albaranes")
-    
-    # 1. Radar de Albaranes
-    if st.button("📡 Radar de Albaranes", use_container_width=True, type="primary" if es_radar else "secondary", key="btn_nav_radar"):
-        st.session_state.seccion_activa = "📡 Radar de Albaranes"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
+    # 2. Desplegable: Gestión Económica
+    with st.expander("💼 Gestión Económica", expanded=(sec_act in secs_economia)):
+        _nav_btn("💰 Beneficios", "💰 Beneficios", "btn_nav_beneficios")
+        _nav_btn("📊 Compras vs Ventas", "📊 Ratio Compras vs Ventas", "btn_nav_consumos")
+        _nav_btn("💰 Escandallos / Costes", "💰 Rentabilidad y Food Cost", "btn_nav_food_cost")
+        _nav_btn("📈 Comparador Precios", "📈 Evolución y Comparativa de Precios", "btn_nav_graficas")
 
-    # 1.0 Facturas (Validador vs Albaranes)
-    es_facturas = (st.session_state.seccion_activa == "🧾 Facturas")
-    if st.button("🧾 Facturas", use_container_width=True, type="primary" if es_facturas else "secondary", key="btn_nav_facturas"):
-        st.session_state.seccion_activa = "🧾 Facturas"
-        st.session_state.nav_counter += 1
-        st.rerun()
-
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-
-    # 1.0.1 Beneficios (Cuenta de Resultados)
-    es_beneficios = (st.session_state.seccion_activa == "💰 Beneficios")
-    if st.button("💰 Beneficios", use_container_width=True, type="primary" if es_beneficios else "secondary", key="btn_nav_beneficios"):
-        st.session_state.seccion_activa = "💰 Beneficios"
-        st.session_state.nav_counter += 1
-        st.rerun()
-
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-    
-    # 1.1 Pedidos Centros
-    es_pedidos_centros = (st.session_state.seccion_activa == "📋 Pedidos Centros")
-    if st.button("📋 Pedidos Centros", use_container_width=True, type="primary" if es_pedidos_centros else "secondary", key="btn_nav_pedidos_centros"):
-        st.session_state.seccion_activa = "📋 Pedidos Centros"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-
-    # 1.1.1 Traspasos entre Centros
-    es_traspasos = (st.session_state.seccion_activa == "🔄 Traspasos entre Centros")
-    if st.button("🔄 Traspasos entre Centros", use_container_width=True, type="primary" if es_traspasos else "secondary", key="btn_nav_traspasos"):
-        st.session_state.seccion_activa = "🔄 Traspasos entre Centros"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-
-    # 1.2 Ratio Compras vs Ventas (Food Cost)
-    es_consumos = (st.session_state.seccion_activa == "📊 Ratio Compras vs Ventas")
-    if st.button("📊 Ratio Compras vs Ventas", use_container_width=True, type="primary" if es_consumos else "secondary", key="btn_nav_consumos"):
-        st.session_state.seccion_activa = "📊 Ratio Compras vs Ventas"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-
-    # 1.3 Food Truck / Eventos
-    es_eventos = (st.session_state.seccion_activa == "🚚 Food Truck Eventos")
-    if st.button("🚚 Food Truck Eventos", use_container_width=True, type="primary" if es_eventos else "secondary", key="btn_nav_eventos"):
-        st.session_state.seccion_activa = "🚚 Food Truck Eventos"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-    
-    # 2. Desplegable "Opciones de Stock"
-    idx_stock = opciones_stock.index(st.session_state.seccion_activa) if st.session_state.seccion_activa in opciones_stock else None
-    
-    seleccion_stock = st.selectbox(
-        "Opciones de Stock",
-        opciones_stock,
-        index=idx_stock,
-        placeholder="🔽 Opciones de Stock...",
-        key=f"sb_opciones_stock_{st.session_state.nav_counter}"
-    )
-    
-    if seleccion_stock and seleccion_stock != st.session_state.seccion_activa:
-        st.session_state.seccion_activa = seleccion_stock
-        st.rerun()
-        
-    st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
-    
-    # 3. Opciones separadas (estilo Radar de Albaranes)
-    es_food_cost = (st.session_state.seccion_activa == "💰 Rentabilidad y Food Cost")
-    if st.button("💰 Rentabilidad y Food Cost", use_container_width=True, type="primary" if es_food_cost else "secondary", key="btn_nav_food_cost"):
-        st.session_state.seccion_activa = "💰 Rentabilidad y Food Cost"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    es_pedidos = (st.session_state.seccion_activa == "🛒 Asistente de Compras y Pedidos")
-    if st.button("🛒 Asistente de Compras y Pedidos", use_container_width=True, type="primary" if es_pedidos else "secondary", key="btn_nav_pedidos"):
-        st.session_state.seccion_activa = "🛒 Asistente de Compras y Pedidos"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
+    # 3. Desplegable: Stock y Operativa
+    titulo_stock = "📦 Stock y Operativa"
     if not df_bajo_global.empty:
-        st.markdown("<div style='margin-top: 8px;'></div>", unsafe_allow_html=True)
         n_roturas = int(df_bajo_global["Es_Rotura"].sum())
         n_total = len(df_bajo_global)
-        txt_badge = f"🚨 {n_total} bajo mínimos ({n_roturas} roturas)" if n_roturas > 0 else f"🚨 {n_total} bajo mínimos"
-        if st.button(txt_badge, use_container_width=True, key="btn_ver_modal_alerta_side", type="secondary"):
-            modal_alerta_stock_minimo(df_bajo_global)
-        
-    es_graficas = (st.session_state.seccion_activa == "📈 Evolución y Comparativa de Precios")
-    if st.button("📈 Evolución y Comparativa de Precios", use_container_width=True, type="primary" if es_graficas else "secondary", key="btn_nav_graficas"):
-        st.session_state.seccion_activa = "📈 Evolución y Comparativa de Precios"
-        st.session_state.nav_counter += 1
-        st.rerun()
-        
-    seccion_activa = st.session_state.seccion_activa
-    
-    st.markdown("<div style='margin-top: 25px;'></div>", unsafe_allow_html=True)
-    st.divider()
-    
-    # Pie de barra lateral idéntico al panel de Grubtech
-    st.markdown("""
-    <div style="display:flex; flex-direction:column; gap:6px; font-size:0.85rem; margin-bottom:12px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:6px; background:rgba(0,0,0,0.02);">
-            <span>🔔 Notificaciones</span>
-            <span style="color:#10b981; font-weight:700; font-size:0.75rem;">● ACTIVO</span>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:6px; background:rgba(0,0,0,0.02);">
-            <span>🌐 Idioma</span>
-            <span style="font-weight:600; font-size:0.8rem;">ES</span>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 12px; background:rgba(0,102,255,0.08); border-radius:8px; color:#0066ff; font-weight:700;">
-            <span>👤 BLITZ FOOD S.L</span>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-    
-    with st.expander("🎨 Ajustar Tema Visual"):
-        nuevo_tema = st.radio("Modo:", ["🏢 Oficina (GrubCenter)", "🍔 Blitz Neón"], 
-                              index=0 if st.session_state.tema_activo == "🏢 Oficina (GrubCenter)" else 1,
-                              key="radio_tema")
+        titulo_stock = f"📦 Stock y Operativa (🚨 {n_total})"
+    with st.expander(titulo_stock, expanded=(sec_act in secs_stock)):
+        _nav_btn("📋 Pedidos Centros", "📋 Pedidos Centros", "btn_nav_pedidos_centros")
+        _nav_btn("🛒 Pedidos Proveedor", "🛒 Asistente de Compras y Pedidos", "btn_nav_pedidos")
+        _nav_btn("🔄 Traspasos", "🔄 Traspasos entre Centros", "btn_nav_traspasos")
+        _nav_btn("📦 Control Inventario", "📦 Control de Inventario", "btn_nav_inventario")
+        _nav_btn("🚚 Food Truck Eventos", "🚚 Food Truck Eventos", "btn_nav_eventos")
+        if not df_bajo_global.empty:
+            txt_badge = f"🚨 {n_total} bajo mínimos ({n_roturas} roturas)" if n_roturas > 0 else f"🚨 {n_total} bajo mínimos"
+            if st.button(txt_badge, use_container_width=True, key="btn_ver_modal_alerta_side", type="secondary"):
+                modal_alerta_stock_minimo(df_bajo_global)
+
+    # 4. Desplegable: Catálogo y Configuración
+    with st.expander("⚙️ Catálogo y Ajustes", expanded=(sec_act in secs_config)):
+        _nav_btn("📚 Diccionario", "📚 Gestor de Diccionario", "btn_nav_diccionario")
+        _nav_btn("📖 Menú y Recetas", "📖 Gestión de Menú y Recetas", "btn_nav_recetas")
+        _nav_btn("⚡ Ventas Camarero10", "⚡ Ventas y Cierre (Camarero10)", "btn_nav_ventas")
+        st.divider()
+        nuevo_tema = st.radio(
+            "🎨 Tema Visual:",
+            ["🏢 Oficina (GrubCenter)", "🍔 Blitz Neón"],
+            index=0 if st.session_state.tema_activo == "🏢 Oficina (GrubCenter)" else 1,
+            key="radio_tema"
+        )
         if nuevo_tema != st.session_state.tema_activo:
             st.session_state.tema_activo = nuevo_tema
             st.rerun()
+        if st.button("🚪 Cerrar Sesión", use_container_width=True, key="btn_cerrar_sesion"):
+            st.session_state["autenticado"] = False
+            for qk in ["auth", "admin"]:
+                if qk in st.query_params:
+                    del st.query_params[qk]
+            st.rerun()
 
-    st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
-    if st.button("🚪 Cerrar Sesión", use_container_width=True, key="btn_cerrar_sesion"):
-        st.session_state["autenticado"] = False
-        for qk in ["auth", "admin"]:
-            if qk in st.query_params:
-                del st.query_params[qk]
-        st.rerun()
+    seccion_activa = st.session_state.seccion_activa
+
+    st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
+    st.markdown("""
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:rgba(0,102,255,0.08); border-radius:8px; font-size:0.78rem; color:#0066ff; font-weight:700;">
+        <span>👤 BLITZ FOOD S.L</span>
+        <span style="color:#10b981;">● ACTIVO · ES</span>
+    </div>
+    """, unsafe_allow_html=True)
 
 tema_activo = st.session_state.tema_activo
 
