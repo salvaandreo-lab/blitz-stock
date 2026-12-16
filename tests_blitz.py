@@ -1361,6 +1361,51 @@ def test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src):
     assert ok_cu and eq_cho_u["factor"] == 1.0 and abs(eq_cho_u["precio_actual"] - 0.56) <= 0.05
 
 
+def test_20_escandallos_factor_unitario(src):
+    """Escandallos: debe priorizar Factor_Multiplicador == 1.0 y dividir cajas si procede."""
+    import textwrap
+    import pandas as pd
+    tree = ast.parse(src)
+    fn_node = next(
+        n for n in ast.walk(tree)
+        if isinstance(n, ast.FunctionDef) and n.name == "get_coste_unitario_ing"
+    )
+    fn_src = textwrap.dedent(ast.get_source_segment(src, fn_node))
+    df_eq = pd.read_csv(os.path.join(BASE_DIR, "Equivalencias.csv"))
+    df_rec = pd.read_csv(os.path.join(BASE_DIR, "Recetas.csv"))
+    ns_esc = {"pd": pd, "df_eq": df_eq}
+    exec(compile(fn_src, "panel.py", "exec"), ns_esc)
+    get_coste = ns_esc["get_coste_unitario_ing"]
+
+    costes_plato = {}
+    for _, r in df_rec.iterrows():
+        plato = str(r["Plato"]).strip()
+        ing = str(r["Ingrediente"]).strip()
+        cant = float(r["Cantidad"])
+        ud = str(r["Unidad"]).strip()
+        c_unit, _, _, _ = get_coste(ing, ud)
+        costes_plato[plato] = costes_plato.get(plato, 0.0) + cant * c_unit
+
+    for plato in [
+        "LA CRIMINAL",
+        "BURGUER DEL MES :SANTA BLITZ",
+        "DISTRUFONA",
+        "ALITAS",
+        "INFILTRADA",
+        "EMY",
+        "ORIGINAL",
+    ]:
+        assert plato in costes_plato, f"Falta plato {plato} en Recetas.csv"
+        assert 0.5 < costes_plato[plato] < 5.0, f"Coste irreal en {plato}: {costes_plato[plato]:.2f} EUR"
+
+    assert costes_plato["ALITAS"] < 2.5, f"Coste irreal en ALITAS: {costes_plato['ALITAS']:.2f}"
+    teq_az = df_rec[
+        (df_rec["Plato"].str.strip().str.upper() == "TEQUEÑOS DE NUTELLA")
+        & (df_rec["Ingrediente"].str.strip().str.upper() == "AZUCAR GLASS")
+    ]
+    assert not teq_az.empty and float(teq_az.iloc[0]["Cantidad"]) == 5.0, teq_az
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -1383,6 +1428,7 @@ def main():
         ("17 Módulo Beneficios y Nóminas PDF", lambda: test_17_modulo_beneficios_y_nominas(src)),
         ("18 Ataque 2027, concurrencia, centros y CSVs", lambda: test_18_ataque_2027_concurrencia_y_centros()),
         ("19 Regla Joaquín Ayora / JASA (CAJA vs CAJA-U)", lambda: test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src)),
+        ("20 Escandallos coste unitario real sin cajas", lambda: test_20_escandallos_factor_unitario(src)),
     ]
     fallos = []
     for nombre, fn in pruebas:

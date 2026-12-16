@@ -3976,20 +3976,26 @@ elif seccion_activa == "💰 Rentabilidad y Food Cost":
             sub = df_eq[df_eq['Producto_Maestro_Blitz'].str.strip().str.upper() == ingrediente.strip().upper()]
             if sub.empty: return 0.0, "Sin equivalencia", 1.0, 0.0
             
-            # Preferir coincidencia por unidad de receta
+            # Preferir coincidencia por unidad de receta y variante unitaria (Factor == 1.0)
             match_ud = sub[sub['Unidad_Receta'].str.strip().str.upper() == ud_receta.strip().upper()]
-            if not match_ud.empty:
-                candidato = match_ud[pd.to_numeric(match_ud['Precio_Actual'], errors='coerce').fillna(0) > 0]
-                row = candidato.iloc[0] if not candidato.empty else match_ud.iloc[0]
+            pool = match_ud if not match_ud.empty else sub
+            candidato = pool[pd.to_numeric(pool['Precio_Actual'], errors='coerce').fillna(0) > 0]
+            if not candidato.empty:
+                fac_num = pd.to_numeric(candidato['Factor_Multiplicador'], errors='coerce').fillna(1.0)
+                f1 = candidato[fac_num == 1.0]
+                row = f1.iloc[0] if not f1.empty else candidato.iloc[0]
             else:
-                candidato = sub[pd.to_numeric(sub['Precio_Actual'], errors='coerce').fillna(0) > 0]
-                row = candidato.iloc[0] if not candidato.empty else sub.iloc[0]
+                row = pool.iloc[0]
                 
             try: p = float(row['Precio_Actual'] or 0.0)
             except: p = 0.0
             try: rend = float(row['Rendimiento'] or 1.0)
             except: rend = 1.0
+            try: fac = float(row.get('Factor_Multiplicador', 1.0) or 1.0)
+            except: fac = 1.0
             if rend <= 0: rend = 1.0
+            if fac > 1.0 and str(row.get('Unidad_Compra', '')).strip().upper() == 'CAJA' and rend > 1.0 and p > 12.0:
+                p = p / fac
             return (p / rend), row.get('Proveedor', ''), rend, p
 
         # Calcular métricas por plato

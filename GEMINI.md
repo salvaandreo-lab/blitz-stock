@@ -77,6 +77,9 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener la Regla 18 de `prompt_estricto` y la normalización `es_jasa_prov` en `procesar_articulos_albaran_ia()`: en JASA el `P.V.P` impreso es siempre el precio unitario de la subunidad (`BOTE`/`KG`/`BOLSA`), mientras que `IMPORTE` es el total neto de línea. Cuando viene en `CAJA` (`1` caja de `3` botes de Cheddar ➔ `26,55 €`), debe mantenerse `unidad="CAJA"` con `precio_final=IMPORTE/cantidad` (`26,55 €`); cuando viene en `CAJA-U` / sueltos (`0 - 5` botes de Smokey ➔ `23,75 €`), debe pasarse a `unidad="BOTE"` (`5.0` botes a `4,75 €`) y nunca multiplicar otra vez por el factor de la caja.
    - En `Equivalencias.csv`, todas las salsas de Joaquín Ayora (`SALSA CHEDDAR`, `SALSA BARBACOA`, `SALSA SMOKE BACON`, `MAYONESA EMY`, `MAYONESA TRUFADA`) deben conservar doble variante: `CAJA` (`Factor_Multiplicador = N`, `Precio_Actual = N * precio_bote`) y `BOTE`/`UNIDADES` (`Factor_Multiplicador = 1.0`, `Precio_Actual = precio_bote`).
 
+18. **Escandallos en `panel.py` (`get_coste_unitario_ing` con `Factor_Multiplicador == 1.0`):**
+   - En la pestaña de Escandallos, `get_coste_unitario_ing()` debe priorizar siempre la fila con `Factor_Multiplicador == 1.0` (unidad de inventario individual) para nunca aplicar el precio de una `CAJA` completa (`Factor > 1`) por cada bote, bolsa o chorizo unitario (ej. evitar que `LA CRIMINAL` suba a `11,92 €` o `SANTA BLITZ` a `13,79 €`). Solo si únicamente existe fila de `CAJA` (`Unidad_Compra == "CAJA"`, `Factor > 1.0`, `Rendimiento > 1.0`, `Precio_Actual > 12.0`), dividirá el precio por `Factor_Multiplicador`. Validado por `test_20_escandallos_factor_unitario`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
