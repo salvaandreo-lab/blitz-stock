@@ -314,8 +314,15 @@ def render_modulo_proveedores():
         st.subheader("➕ Dar de alta un nuevo proveedor")
         col_cat1, col_cat2 = st.columns(2)
         cat_sel = col_cat1.selectbox("Categoría Principal *", CATEGORIAS_PROVEEDOR, key="prov_new_cat")
-        subtipos_disp = ["-"] if cat_sel == "Alimentación / Mercancía" else [s for s in SUBTIPOS_GASTO if s != "-"]
-        subtipo_sel = col_cat2.selectbox("Subtipo de Gasto (Beneficios / Facturas)", subtipos_disp, key="prov_new_subtipo")
+        es_alim_new = (cat_sel == "Alimentación / Mercancía")
+        subtipos_disp = ["No aplica (es alimentación / va con albarán)"] if es_alim_new else [s for s in SUBTIPOS_GASTO if s != "-"]
+        subtipo_sel = col_cat2.selectbox(
+            "Tipo de gasto (solo si es suministro o gasto fijo)",
+            subtipos_disp,
+            disabled=es_alim_new,
+            key="prov_new_subtipo",
+        )
+        subtipo_guardar_new = "-" if es_alim_new else subtipo_sel
 
         with st.form("form_nuevo_proveedor", clear_on_submit=True):
             f1, f2 = st.columns([2, 1])
@@ -359,7 +366,7 @@ def render_modulo_proveedores():
                             "CIF": cif_clean,
                             "Alias": alias_new.strip(),
                             "Categoria": cat_sel,
-                            "Subtipo_Gasto": subtipo_sel,
+                            "Subtipo_Gasto": subtipo_guardar_new,
                             "Centro_Defecto": centro_new,
                             "Tolerancia_Euros": f"{float(tol_new):.2f}",
                             "Correo": correo_new.strip(),
@@ -388,6 +395,7 @@ def render_modulo_proveedores():
             df_view[["Proveedor", "CIF", "Categoria", "Subtipo_Gasto", "Centro_Defecto", "Contacto", "Telefono", "Correo"]],
             use_container_width=True,
             hide_index=True,
+            column_config={"Subtipo_Gasto": st.column_config.TextColumn("Tipo de Gasto")},
         )
 
         st.divider()
@@ -399,10 +407,19 @@ def render_modulo_proveedores():
             r_act = df.loc[idx_row]
 
             cat_act = r_act["Categoria"] if r_act["Categoria"] in CATEGORIAS_PROVEEDOR else CATEGORIAS_PROVEEDOR[0]
-            ed_cat = st.selectbox("Categoría:", CATEGORIAS_PROVEEDOR, index=CATEGORIAS_PROVEEDOR.index(cat_act), key=f"ed_cat_{prov_sel}")
-            sub_opts = ["-"] if ed_cat == "Alimentación / Mercancía" else [s for s in SUBTIPOS_GASTO if s != "-"]
+            col_ec1, col_ec2 = st.columns(2)
+            ed_cat = col_ec1.selectbox("Categoría:", CATEGORIAS_PROVEEDOR, index=CATEGORIAS_PROVEEDOR.index(cat_act), key=f"ed_cat_{prov_sel}")
+            es_alim_ed = (ed_cat == "Alimentación / Mercancía")
+            sub_opts = ["No aplica (es alimentación / va con albarán)"] if es_alim_ed else [s for s in SUBTIPOS_GASTO if s != "-"]
             sub_val = r_act["Subtipo_Gasto"] if r_act["Subtipo_Gasto"] in sub_opts else sub_opts[0]
-            ed_sub = st.selectbox("Subtipo de Gasto:", sub_opts, index=sub_opts.index(sub_val), key=f"ed_sub_{prov_sel}")
+            ed_sub_raw = col_ec2.selectbox(
+                "Tipo de gasto (solo si es suministro o gasto fijo):",
+                sub_opts,
+                index=sub_opts.index(sub_val),
+                disabled=es_alim_ed,
+                key=f"ed_sub_{prov_sel}",
+            )
+            ed_sub = "-" if es_alim_ed else ed_sub_raw
 
             with st.form(f"form_edit_{prov_sel}"):
                 e1, e2 = st.columns([2, 1])
