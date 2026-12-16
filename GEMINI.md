@@ -86,7 +86,7 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Los artículos en `ARTÍCULOS NO ENTREGADOS` (`0/N` e `Importe total: 0,00 €`) deben marcarse `no_facturado_origen=True` con `0.00 €` sin mostrar deducciones ficticias (`-28,64 €`), y mantener el cuadre visible frente a `base_imponible_documento` + `calcular_subtotal_linea_albaran()`. Validado por `test_22_makro_multiformato_no_entregados_424_45`.
 
 20. **Maestro Dinámico de Proveedores (`modulo_proveedores.py` + `Proveedores.csv`):**
-   - Mantener `Proveedores.csv` sincronizado con GitHub (`sync_repo.descargar_csvs_maestros` + `copia_seguridad.py`) con sus 11 columnas (`Proveedor`, `CIF`, `Alias`, `Categoria`, `Subtipo_Gasto`, `Centro_Defecto`, `Tolerancia_Euros`, `Correo`, `Contacto`, `Telefono`, `Notas`).
+   - Mantener `Proveedores.csv` sincronizado con GitHub (`sync_repo.descargar_csvs_maestros` + `copia_seguridad.py`) con sus 13 columnas (`Proveedor`, `CIF`, `Alias`, `Categoria`, `Tipo_Proveedor`, `Periodicidad`, `Subtipo_Gasto`, `Centro_Defecto`, `Tolerancia_Euros`, `Correo`, `Contacto`, `Telefono`, `Notas`).
    - En `normalizar_cif()`, ignorar siempre el CIF propio del cliente (`B75760785`), y respetar las reglas dinámicas en `panel.py` y `modulo_facturas.py` (`Suministros / Gasto Fijo` ➔ `🔵 AZUL`, `Alimentación / Mercancía` ➔ albarán obligatorio). Validado por `test_23_modulo_proveedores_dinamico`.
 
 ## 2. Verificación Obligatoria Antes de Terminar

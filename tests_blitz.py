@@ -1563,6 +1563,8 @@ def test_23_modulo_proveedores_dinamico(src, ns):
     assert list(df.columns) == mp.COLUMNAS_PROVEEDORES
     assert len(df) >= 25
     assert df["Proveedor"].str.strip().nunique() == len(df), "Proveedores duplicados en Proveedores.csv"
+    assert set(mp.TIPOS_PROVEEDOR) == {"Puntual", "Fijo"}
+    assert set(mp.PERIODICIDADES_FIJO) == {"Quincenal", "Mensual", "Trimestral", "Anual"}
 
     provs_set = set(df["Proveedor"].tolist())
     for obligatorio in ["Makro", "La Vaca Rosa", "Macanao", "Camarero 10", "Iberdrola", "Gálvez Abogados", "Avanta Prevención", "Ingeniatic"]:
@@ -1586,6 +1588,8 @@ def test_23_modulo_proveedores_dinamico(src, ns):
                 "CIF": "B99887766",
                 "Alias": "asesoria din",
                 "Categoria": "Suministros / Gasto Fijo",
+                "Tipo_Proveedor": "Fijo",
+                "Periodicidad": "Trimestral",
                 "Subtipo_Gasto": "Gasto fijo / Asesoría",
                 "Centro_Defecto": "General",
                 "Tolerancia_Euros": "0.05",
@@ -1599,6 +1603,8 @@ def test_23_modulo_proveedores_dinamico(src, ns):
                 "CIF": "B11223344",
                 "Alias": "carnes prueba",
                 "Categoria": "Alimentación / Mercancía",
+                "Tipo_Proveedor": "Puntual",
+                "Periodicidad": "-",
                 "Subtipo_Gasto": "-",
                 "Centro_Defecto": "Auto (según factura/albarán)",
                 "Tolerancia_Euros": "0.05",

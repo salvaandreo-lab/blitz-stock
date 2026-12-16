@@ -28,6 +28,8 @@ COLUMNAS_PROVEEDORES = [
     "CIF",
     "Alias",
     "Categoria",
+    "Tipo_Proveedor",
+    "Periodicidad",
     "Subtipo_Gasto",
     "Centro_Defecto",
     "Tolerancia_Euros",
@@ -40,6 +42,18 @@ COLUMNAS_PROVEEDORES = [
 CATEGORIAS_PROVEEDOR = [
     "Alimentación / Mercancía",
     "Suministros / Gasto Fijo",
+]
+
+TIPOS_PROVEEDOR = [
+    "Puntual",
+    "Fijo",
+]
+
+PERIODICIDADES_FIJO = [
+    "Quincenal",
+    "Mensual",
+    "Trimestral",
+    "Anual",
 ]
 
 SUBTIPOS_GASTO = [
@@ -98,6 +112,21 @@ _SEMILLA_PROVEEDORES = [
     {"Proveedor": "eifaro (Fernando Méndez)", "CIF": "", "Alias": "eifaro, fernando mendez", "Categoria": "Suministros / Gasto Fijo", "Subtipo_Gasto": "Marketing / Otros Fijos", "Centro_Defecto": "General", "Tolerancia_Euros": "0.05", "Correo": "", "Contacto": "Fernando Méndez", "Telefono": "", "Notas": "Marketing mensual"},
     {"Proveedor": "LIMCAMAR, S.L.", "CIF": "", "Alias": "limcamar", "Categoria": "Suministros / Gasto Fijo", "Subtipo_Gasto": "Otros Fijos", "Centro_Defecto": "Auto (según factura/albarán)", "Tolerancia_Euros": "0.05", "Correo": "", "Contacto": "", "Telefono": "", "Notas": ""},
 ]
+
+
+def _enriquecer_semilla_frecuencia():
+    for r in _SEMILLA_PROVEEDORES:
+        if "Tipo_Proveedor" not in r:
+            es_fijo = ("suministro" in r.get("Categoria", "").lower() or "fijo" in r.get("Categoria", "").lower())
+            r["Tipo_Proveedor"] = "Fijo" if es_fijo else "Puntual"
+        if "Periodicidad" not in r:
+            if r["Tipo_Proveedor"] == "Fijo":
+                r["Periodicidad"] = "Anual" if "Avanta" in r.get("Proveedor", "") else "Mensual"
+            else:
+                r["Periodicidad"] = "-"
+
+
+_enriquecer_semilla_frecuencia()
 
 
 def _norm_prov_txt(texto):
@@ -312,17 +341,20 @@ def render_modulo_proveedores():
 
     with tab_alta:
         st.subheader("➕ Dar de alta un nuevo proveedor")
-        col_cat1, col_cat2 = st.columns(2)
+        col_cat1, col_cat2, col_cat3 = st.columns(3)
         cat_sel = col_cat1.selectbox("Categoría Principal *", CATEGORIAS_PROVEEDOR, key="prov_new_cat")
-        es_alim_new = (cat_sel == "Alimentación / Mercancía")
-        subtipos_disp = ["No aplica (es alimentación / va con albarán)"] if es_alim_new else [s for s in SUBTIPOS_GASTO if s != "-"]
-        subtipo_sel = col_cat2.selectbox(
-            "Tipo de gasto (solo si es suministro o gasto fijo)",
-            subtipos_disp,
-            disabled=es_alim_new,
-            key="prov_new_subtipo",
+        tipo_def_idx = 1 if cat_sel == "Suministros / Gasto Fijo" else 0
+        tipo_prov_sel = col_cat2.selectbox("Frecuencia (Puntual / Fijo) *", TIPOS_PROVEEDOR, index=tipo_def_idx, key="prov_new_tipo")
+        es_puntual_new = (tipo_prov_sel == "Puntual")
+        per_opts_new = ["No aplica (puntual)"] if es_puntual_new else PERIODICIDADES_FIJO
+        per_sel_raw = col_cat3.selectbox(
+            "Periodicidad (si es Fijo)",
+            per_opts_new,
+            index=0 if es_puntual_new else 1,
+            disabled=es_puntual_new,
+            key="prov_new_per",
         )
-        subtipo_guardar_new = "-" if es_alim_new else subtipo_sel
+        per_guardar_new = "-" if es_puntual_new else per_sel_raw
 
         with st.form("form_nuevo_proveedor", clear_on_submit=True):
             f1, f2 = st.columns([2, 1])
@@ -341,10 +373,14 @@ def render_modulo_proveedores():
             contacto_new = f6.text_input("Persona de contacto", placeholder="Nombre y apellidos")
             tel_new = f7.text_input("Teléfono de contacto", placeholder="600 000 000")
 
-            with st.expander("⚙️ Opciones avanzadas (tolerancia y notas)", expanded=False):
-                av1, av2 = st.columns([1, 2])
-                tol_new = av1.number_input("Tolerancia redondeo factura (€)", min_value=0.0, max_value=2.0, value=0.05, step=0.01)
-                notas_new = av2.text_input("Notas internas", placeholder="Ej: Llega a otro correo / sin albarán")
+            with st.expander("⚙️ Opciones avanzadas (tolerancia, clasificación y notas)", expanded=False):
+                av1, av2, av3 = st.columns([1, 1.3, 1.7])
+                tol_new = av1.number_input("Tolerancia redondeo (€)", min_value=0.0, max_value=2.0, value=0.05, step=0.01)
+                es_alim_new = (cat_sel == "Alimentación / Mercancía")
+                sub_opts_adv = ["No aplica"] if es_alim_new else [s for s in SUBTIPOS_GASTO if s != "-"]
+                sub_adv_sel = av2.selectbox("Clasificación gasto fijo:", sub_opts_adv, disabled=es_alim_new)
+                subtipo_guardar_new = "-" if es_alim_new else sub_adv_sel
+                notas_new = av3.text_input("Notas internas", placeholder="Ej: Llega a otro correo / sin albarán")
 
             enviado = st.form_submit_button("💾 Guardar Proveedor y Sincronizar", type="primary", use_container_width=True)
             if enviado:
@@ -366,6 +402,8 @@ def render_modulo_proveedores():
                             "CIF": cif_clean,
                             "Alias": alias_new.strip(),
                             "Categoria": cat_sel,
+                            "Tipo_Proveedor": tipo_prov_sel,
+                            "Periodicidad": per_guardar_new,
                             "Subtipo_Gasto": subtipo_guardar_new,
                             "Centro_Defecto": centro_new,
                             "Tolerancia_Euros": f"{float(tol_new):.2f}",
@@ -392,10 +430,10 @@ def render_modulo_proveedores():
             df_view = df_view[mask_b]
 
         st.dataframe(
-            df_view[["Proveedor", "CIF", "Categoria", "Subtipo_Gasto", "Centro_Defecto", "Contacto", "Telefono", "Correo"]],
+            df_view[["Proveedor", "CIF", "Categoria", "Tipo_Proveedor", "Periodicidad", "Centro_Defecto", "Contacto", "Telefono", "Correo"]],
             use_container_width=True,
             hide_index=True,
-            column_config={"Subtipo_Gasto": st.column_config.TextColumn("Tipo de Gasto")},
+            column_config={"Tipo_Proveedor": st.column_config.TextColumn("Tipo")},
         )
 
         st.divider()
@@ -407,19 +445,22 @@ def render_modulo_proveedores():
             r_act = df.loc[idx_row]
 
             cat_act = r_act["Categoria"] if r_act["Categoria"] in CATEGORIAS_PROVEEDOR else CATEGORIAS_PROVEEDOR[0]
-            col_ec1, col_ec2 = st.columns(2)
+            tipo_act = r_act["Tipo_Proveedor"] if r_act["Tipo_Proveedor"] in TIPOS_PROVEEDOR else ("Fijo" if cat_act == "Suministros / Gasto Fijo" else "Puntual")
+            per_act = r_act["Periodicidad"] if r_act["Periodicidad"] in PERIODICIDADES_FIJO else "Mensual"
+
+            col_ec1, col_ec2, col_ec3 = st.columns(3)
             ed_cat = col_ec1.selectbox("Categoría:", CATEGORIAS_PROVEEDOR, index=CATEGORIAS_PROVEEDOR.index(cat_act), key=f"ed_cat_{prov_sel}")
-            es_alim_ed = (ed_cat == "Alimentación / Mercancía")
-            sub_opts = ["No aplica (es alimentación / va con albarán)"] if es_alim_ed else [s for s in SUBTIPOS_GASTO if s != "-"]
-            sub_val = r_act["Subtipo_Gasto"] if r_act["Subtipo_Gasto"] in sub_opts else sub_opts[0]
-            ed_sub_raw = col_ec2.selectbox(
-                "Tipo de gasto (solo si es suministro o gasto fijo):",
-                sub_opts,
-                index=sub_opts.index(sub_val),
-                disabled=es_alim_ed,
-                key=f"ed_sub_{prov_sel}",
+            ed_tipo = col_ec2.selectbox("Frecuencia (Puntual / Fijo):", TIPOS_PROVEEDOR, index=TIPOS_PROVEEDOR.index(tipo_act), key=f"ed_tipo_{prov_sel}")
+            es_puntual_ed = (ed_tipo == "Puntual")
+            per_opts_ed = ["No aplica (puntual)"] if es_puntual_ed else PERIODICIDADES_FIJO
+            ed_per_raw = col_ec3.selectbox(
+                "Periodicidad:",
+                per_opts_ed,
+                index=0 if es_puntual_ed else per_opts_ed.index(per_act),
+                disabled=es_puntual_ed,
+                key=f"ed_per_{prov_sel}",
             )
-            ed_sub = "-" if es_alim_ed else ed_sub_raw
+            ed_per = "-" if es_puntual_ed else ed_per_raw
 
             with st.form(f"form_edit_{prov_sel}"):
                 e1, e2 = st.columns([2, 1])
@@ -436,13 +477,18 @@ def render_modulo_proveedores():
                 ed_contacto = e6.text_input("Persona de contacto:", value=str(r_act["Contacto"]))
                 ed_tel = e7.text_input("Teléfono:", value=str(r_act["Telefono"]))
 
-                e8, e9 = st.columns([1, 2])
+                e8, e9, e10 = st.columns([1, 1.3, 1.7])
                 try:
                     tol_def = float(str(r_act["Tolerancia_Euros"] or "0.05").replace(",", "."))
                 except Exception:
                     tol_def = 0.05
                 ed_tol = e8.number_input("Tolerancia (€):", min_value=0.0, max_value=2.0, value=tol_def, step=0.01)
-                ed_notas = e9.text_input("Notas:", value=str(r_act["Notas"]))
+                es_alim_ed = (ed_cat == "Alimentación / Mercancía")
+                sub_opts = ["No aplica"] if es_alim_ed else [s for s in SUBTIPOS_GASTO if s != "-"]
+                sub_val = r_act["Subtipo_Gasto"] if r_act["Subtipo_Gasto"] in sub_opts else sub_opts[0]
+                ed_sub_raw = e9.selectbox("Clasificación gasto fijo:", sub_opts, index=sub_opts.index(sub_val), disabled=es_alim_ed)
+                ed_sub = "-" if es_alim_ed else ed_sub_raw
+                ed_notas = e10.text_input("Notas:", value=str(r_act["Notas"]))
 
                 if st.form_submit_button("💾 Guardar Cambios", type="primary", use_container_width=True):
                     nom_f = ed_nom.strip() or prov_sel
@@ -450,6 +496,8 @@ def render_modulo_proveedores():
                     df.loc[idx_row, "CIF"] = normalizar_cif(ed_cif)
                     df.loc[idx_row, "Alias"] = ed_alias.strip()
                     df.loc[idx_row, "Categoria"] = ed_cat
+                    df.loc[idx_row, "Tipo_Proveedor"] = ed_tipo
+                    df.loc[idx_row, "Periodicidad"] = ed_per
                     df.loc[idx_row, "Subtipo_Gasto"] = ed_sub
                     df.loc[idx_row, "Centro_Defecto"] = ed_centro
                     df.loc[idx_row, "Tolerancia_Euros"] = f"{float(ed_tol):.2f}"
