@@ -1361,20 +1361,24 @@ def test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src):
     assert ok_cu and eq_cho_u["factor"] == 1.0 and abs(eq_cho_u["precio_actual"] - 0.56) <= 0.05
 
 
-def test_20_escandallos_factor_unitario(src):
-    """Escandallos: debe priorizar Factor_Multiplicador == 1.0 y dividir cajas si procede."""
+def _extraer_funcion_ast(src, nombre):
     import textwrap
-    import pandas as pd
     tree = ast.parse(src)
     fn_node = next(
         n for n in ast.walk(tree)
-        if isinstance(n, ast.FunctionDef) and n.name == "get_coste_unitario_ing"
+        if isinstance(n, ast.FunctionDef) and n.name == nombre
     )
-    fn_src = textwrap.dedent(ast.get_source_segment(src, fn_node))
+    return textwrap.dedent(ast.get_source_segment(src, fn_node))
+
+
+def test_20_escandallos_factor_unitario(src):
+    """Escandallos: debe priorizar Factor_Multiplicador == 1.0 y dividir cajas si procede."""
+    import pandas as pd
     df_eq = pd.read_csv(os.path.join(BASE_DIR, "Equivalencias.csv"))
     df_rec = pd.read_csv(os.path.join(BASE_DIR, "Recetas.csv"))
     ns_esc = {"pd": pd, "df_eq": df_eq}
-    exec(compile(fn_src, "panel.py", "exec"), ns_esc)
+    exec(compile(_extraer_funcion_ast(src, "resolver_tarifa_unitaria_equivalencia"), "panel.py", "exec"), ns_esc)
+    exec(compile(_extraer_funcion_ast(src, "get_coste_unitario_ing"), "panel.py", "exec"), ns_esc)
     get_coste = ns_esc["get_coste_unitario_ing"]
 
     costes_plato = {}
@@ -1386,17 +1390,9 @@ def test_20_escandallos_factor_unitario(src):
         c_unit, _, _, _ = get_coste(ing, ud)
         costes_plato[plato] = costes_plato.get(plato, 0.0) + cant * c_unit
 
-    for plato in [
-        "LA CRIMINAL",
-        "BURGUER DEL MES :SANTA BLITZ",
-        "DISTRUFONA",
-        "ALITAS",
-        "INFILTRADA",
-        "EMY",
-        "ORIGINAL",
-    ]:
-        assert plato in costes_plato, f"Falta plato {plato} en Recetas.csv"
-        assert 0.5 < costes_plato[plato] < 5.0, f"Coste irreal en {plato}: {costes_plato[plato]:.2f} EUR"
+    assert len(costes_plato) == 31, f"Esperados 31 platos en Recetas.csv, hay {len(costes_plato)}"
+    for plato, c_tot in costes_plato.items():
+        assert 0.5 < c_tot < 5.0, f"Coste irreal en {plato}: {c_tot:.2f} EUR"
 
     assert costes_plato["ALITAS"] < 2.5, f"Coste irreal en ALITAS: {costes_plato['ALITAS']:.2f}"
     teq_az = df_rec[
@@ -1404,6 +1400,102 @@ def test_20_escandallos_factor_unitario(src):
         & (df_rec["Ingrediente"].str.strip().str.upper() == "AZUCAR GLASS")
     ]
     assert not teq_az.empty and float(teq_az.iloc[0]["Cantidad"]) == 5.0, teq_az
+
+
+def test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns):
+    """Auditoria integral de los 95 articulos: Pedidos, Comparador y actualizar_precio_en_csv sin inflado CAJA."""
+    import shutil
+    import tempfile
+    import pandas as pd
+
+    assert src.count("resolver_tarifa_unitaria_equivalencia(") >= 4, (
+        "Escandallos, Pedidos y Comparador deben usar resolver_tarifa_unitaria_equivalencia()"
+    )
+    df_eq = pd.read_csv(os.path.join(BASE_DIR, "Equivalencias.csv"))
+    ns_res = {"pd": pd}
+    exec(compile(_extraer_funcion_ast(src, "resolver_tarifa_unitaria_equivalencia"), "panel.py", "exec"), ns_res)
+    resolver = ns_res["resolver_tarifa_unitaria_equivalencia"]
+
+    # 1) Todos los productos con alguna tarifa > 0 deben resolver a tarifa > 0 y preferir Factor == 1.0
+    for maestro, grp in df_eq.groupby("Producto_Maestro_Blitz"):
+        ps = pd.to_numeric(grp["Precio_Actual"], errors="coerce").fillna(0.0)
+        facs = pd.to_numeric(grp["Factor_Multiplicador"], errors="coerce").fillna(1.0)
+        res = resolver(df_eq, maestro)
+        assert res is not None, maestro
+        if (ps > 0).any():
+            assert res["precio_unit"] > 0, f"{maestro} devolvio 0.00 EUR en lugar de su tarifa"
+        if ((facs == 1.0) & (ps > 0)).any():
+            assert res["factor"] == 1.0, f"{maestro} cogio Factor={res['factor']} en vez de 1.0"
+
+    # 2) Topes unitarios estrictos para articulos multi-variante (nunca precio de CAJA)
+    topes_max = {
+        "ALITAS POLLO TEX-MEX": 7.0,
+        "BACON LONCHAS": 6.0,
+        "CHORIZO CRIOLLO": 1.0,
+        "CROQUETAS JAMON": 14.0,
+        "HAMBURGUESA POLLO CRUNCHY": 18.0,
+        "MAYONESA EMY": 3.0,
+        "MAYONESA TRUFADA": 8.0,
+        "MERMELADA PIMIENTO ASADO": 6.0,
+        "MIEL 1 KG": 5.0,
+        "PULLED PORK 500 GRS": 5.0,
+        "QUESO AHUMADO LONCHAS": 10.0,
+        "QUESO CHEDDAR LONCHAS": 7.0,
+        "QUESO MONTERREY LONCHAS": 9.0,
+        "SALCHICHA FRANKFURT": 5.0,
+        "SALSA BARBACOA BULL´S ORIGINAL 2 LITROS": 11.0,
+        "SALSA BURGUER": 5.0,
+        "SALSA CHEDDAR": 10.0,
+        "SALSA RANCHERA": 5.0,
+        "SALSA SMOKE BACON": 6.0,
+    }
+    for m, lim in topes_max.items():
+        r = resolver(df_eq, m)
+        assert r is not None and 0.0 < r["precio_unit"] <= lim, f"{m}: {r}"
+
+    # 3) Verificar CROQUETAS JAMON de NICOLAS Y VALERO corregida a 13.35 EUR/KG (no 3.3375)
+    croq_nv = df_eq[
+        (df_eq["Producto_Maestro_Blitz"].str.strip().str.upper() == "CROQUETAS JAMON")
+        & (df_eq["Proveedor"].str.upper().str.contains("NICOL", na=False))
+    ]
+    assert not croq_nv.empty and abs(float(croq_nv.iloc[0]["Precio_Actual"]) - 13.35) <= 0.01, croq_nv
+
+    # 4) Comparador homogeneo por proveedor (Joaquin Ayora vs Pedro Diaz en Smoke Bacon y Emy)
+    sm_ja = resolver(df_eq[(df_eq["Producto_Maestro_Blitz"] == "SALSA SMOKE BACON") & (df_eq["Proveedor"] == "Joaquín Ayora")], "SALSA SMOKE BACON")
+    sm_pd = resolver(df_eq[(df_eq["Producto_Maestro_Blitz"] == "SALSA SMOKE BACON") & (df_eq["Proveedor"] == "Pedro Díaz")], "SALSA SMOKE BACON")
+    assert abs(sm_ja["precio_unit"] - 4.75) < 0.01 and abs(sm_pd["precio_unit"] - 5.77) < 0.01
+
+    # 5) Blindaje de actualizar_precio_en_csv sobre copia temporal aislada
+    with tempfile.TemporaryDirectory() as tmpd:
+        eq_tmp = os.path.join(tmpd, "Equivalencias.csv")
+        shutil.copy2(os.path.join(BASE_DIR, "Equivalencias.csv"), eq_tmp)
+        ns_upd = {
+            "os": os,
+            "pd": pd,
+            "ARCHIVO_EQUIVALENCIAS": eq_tmp,
+            "normalizar_proveedor": ns["normalizar_proveedor"],
+            "normalizar_texto": ns["normalizar_texto"],
+            "_sincronizar_equivalencias_nube": lambda *_a, **_k: None,
+            "registrar_en_historico_precios": lambda *_a, **_k: None,
+        }
+        exec(compile(_extraer_funcion_ast(src, "actualizar_precio_en_csv"), "panel.py", "exec"), ns_upd)
+        upd_fn = ns_upd["actualizar_precio_en_csv"]
+
+        # Actualizar Smoke Bacon unitario a 4.90 -> BOTE=4.90 y CAJA=29.40 (4.90 * 6)
+        upd_fn("Joaquín Ayora", "SALSA SMOKEY Heinz C/6-BT PL 1 l", 4.90)
+        df_after = pd.read_csv(eq_tmp)
+        sm_rows = df_after[df_after["Sinonimo_Proveedor"] == "SALSA SMOKEY Heinz C/6-BT PL 1 l"]
+        p_caja = float(sm_rows[sm_rows["Unidad_Compra"] == "CAJA"].iloc[0]["Precio_Actual"])
+        p_bote = float(sm_rows[sm_rows["Unidad_Compra"] == "BOTE"].iloc[0]["Precio_Actual"])
+        assert abs(p_bote - 4.90) < 0.01 and abs(p_caja - 29.40) < 0.01, (p_bote, p_caja)
+
+        # Actualizar Patatas Fritas a 5.50 -> BOLSA=5.50 y CAJA=5.50 (compatible con Bloque Protegido)
+        upd_fn("Makro", "PAT SUREC FRY'N DIP MCCA 2,5KG", 5.50, precio_kilo=2.20)
+        df_after2 = pd.read_csv(eq_tmp)
+        pat_rows = df_after2[df_after2["Sinonimo_Proveedor"] == "PAT SUREC FRY'N DIP MCCA 2,5KG"]
+        p_pat_caja = float(pat_rows[pat_rows["Unidad_Compra"] == "CAJA"].iloc[0]["Precio_Actual"])
+        p_pat_bolsa = float(pat_rows[pat_rows["Unidad_Compra"] == "BOLSA"].iloc[0]["Precio_Actual"])
+        assert abs(p_pat_bolsa - 5.50) < 0.01 and abs(p_pat_caja - 5.50) < 0.01, (p_pat_bolsa, p_pat_caja)
 
 
 def main():
@@ -1429,6 +1521,7 @@ def main():
         ("18 Ataque 2027, concurrencia, centros y CSVs", lambda: test_18_ataque_2027_concurrencia_y_centros()),
         ("19 Regla Joaquín Ayora / JASA (CAJA vs CAJA-U)", lambda: test_19_joaquin_ayora_jasa_caja_vs_sueltos(ns, src)),
         ("20 Escandallos coste unitario real sin cajas", lambda: test_20_escandallos_factor_unitario(src)),
+        ("21 Blindaje 95 artículos, Pedidos, Comparador y precios", lambda: test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:

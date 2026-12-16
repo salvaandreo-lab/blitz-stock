@@ -707,6 +707,77 @@ def cargar_rendimientos_maestros():
             }
     return rendimientos
 
+def resolver_tarifa_unitaria_equivalencia(df_eq, maestro, ud_receta=""):
+    """Devuelve la tarifa unitaria real por Unidad_Inventario (priorizando Factor == 1.0 y Precio > 0)."""
+    if df_eq is None or df_eq.empty or not maestro:
+        return None
+    maestro_u = str(maestro).strip().upper()
+    sub = df_eq[df_eq["Producto_Maestro_Blitz"].astype(str).str.strip().str.upper() == maestro_u]
+    if sub.empty:
+        return None
+
+    pool = sub
+    if ud_receta:
+        ud_u = str(ud_receta).strip().upper()
+        match_ud = sub[sub["Unidad_Receta"].astype(str).str.strip().str.upper() == ud_u]
+        if not match_ud.empty:
+            pool = match_ud
+
+    candidato = pool[pd.to_numeric(pool["Precio_Actual"], errors="coerce").fillna(0.0) > 0]
+    if candidato.empty and pool is not sub:
+        candidato = sub[pd.to_numeric(sub["Precio_Actual"], errors="coerce").fillna(0.0) > 0]
+
+    if not candidato.empty:
+        fac_num = pd.to_numeric(candidato["Factor_Multiplicador"], errors="coerce").fillna(1.0)
+        uc_s = candidato["Unidad_Compra"].astype(str).str.strip().str.upper()
+        ui_s = candidato["Unidad_Inventario"].astype(str).str.strip().str.upper()
+        f1 = candidato[fac_num == 1.0]
+        if not f1.empty:
+            f1_exact = f1[uc_s.loc[f1.index] == ui_s.loc[f1.index]]
+            row = f1_exact.iloc[0] if not f1_exact.empty else f1.iloc[0]
+        else:
+            row = candidato.iloc[0]
+    else:
+        row = pool.iloc[0]
+
+    try:
+        p = float(row.get("Precio_Actual") or 0.0)
+    except Exception:
+        p = 0.0
+    try:
+        rend = float(row.get("Rendimiento") or 1.0)
+    except Exception:
+        rend = 1.0
+    try:
+        fac = float(row.get("Factor_Multiplicador") or 1.0)
+    except Exception:
+        fac = 1.0
+    if rend <= 0:
+        rend = 1.0
+    ucompra = str(row.get("Unidad_Compra", "")).strip().upper()
+    uinv = str(row.get("Unidad_Inventario", "")).strip().upper()
+    if (
+        fac > 1.0
+        and ucompra in ("CAJA", "CAJAS", "BULTO", "BULTOS")
+        and p > 12.0
+        and (rend > 1.0 or uinv not in ("CAJA", "CAJAS"))
+        and not (maestro_u in ("PATATAS FRITAS", "BONIATO", "BACON DADOS") and p < 15.0)
+    ):
+        p = p / fac
+        ud_res = uinv or ucompra
+    else:
+        ud_res = ucompra if fac == 1.0 else (uinv or ucompra)
+
+    return {
+        "precio_unit": p,
+        "rendimiento": rend,
+        "factor": fac,
+        "coste_receta": p / rend,
+        "proveedor": str(row.get("Proveedor", "Varios")).strip(),
+        "ud_compra": ud_res or "UNIDADES",
+        "ud_inv": uinv or "UNIDADES",
+    }
+
 def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
     grupos_articulos = {}
     for art in articulos_crudos:
@@ -1214,7 +1285,24 @@ def actualizar_precio_en_csv(proveedor, sinonimo, nuevo_precio, referencia="", p
             if u_c in ["KG", "KGS", "KILO", "KILOS"] and precio_kilo is not None:
                 df.loc[idx, "Precio_Actual"] = f"{float(precio_kilo):.2f}"
             else:
-                df.loc[idx, "Precio_Actual"] = f"{float(nuevo_precio):.2f}"
+                try:
+                    fac_idx = float(df.loc[idx, "Factor_Multiplicador"] or 1.0)
+                except Exception:
+                    fac_idx = 1.0
+                try:
+                    p_ant = float(df.loc[idx, "Precio_Actual"] or 0.0)
+                except Exception:
+                    p_ant = 0.0
+                p_nuevo = float(nuevo_precio)
+                if fac_idx > 1.0 and u_c in ("CAJA", "CAJAS", "BULTO", "BULTOS") and p_ant >= p_nuevo * fac_idx * 0.7:
+                    p_save = p_nuevo * fac_idx
+                else:
+                    p_save = p_nuevo
+                df.loc[idx, "Precio_Actual"] = (
+                    f"{p_save:.3f}"
+                    if abs(p_save) < 5.0 and abs(round(p_save, 3) - round(p_save, 2)) >= 0.0005
+                    else f"{p_save:.2f}"
+                )
         df.to_csv(ARCHIVO_EQUIVALENCIAS, index=False, encoding='utf-8-sig')
         _sincronizar_equivalencias_nube(f"Actualizacion de precio: {sinonimo}")
         p_hist = precio_kilo if precio_kilo is not None else nuevo_precio
@@ -3973,30 +4061,10 @@ elif seccion_activa == "💰 Rentabilidad y Food Cost":
             dict_pvp = {}
             
         def get_coste_unitario_ing(ingrediente, ud_receta):
-            sub = df_eq[df_eq['Producto_Maestro_Blitz'].str.strip().str.upper() == ingrediente.strip().upper()]
-            if sub.empty: return 0.0, "Sin equivalencia", 1.0, 0.0
-            
-            # Preferir coincidencia por unidad de receta y variante unitaria (Factor == 1.0)
-            match_ud = sub[sub['Unidad_Receta'].str.strip().str.upper() == ud_receta.strip().upper()]
-            pool = match_ud if not match_ud.empty else sub
-            candidato = pool[pd.to_numeric(pool['Precio_Actual'], errors='coerce').fillna(0) > 0]
-            if not candidato.empty:
-                fac_num = pd.to_numeric(candidato['Factor_Multiplicador'], errors='coerce').fillna(1.0)
-                f1 = candidato[fac_num == 1.0]
-                row = f1.iloc[0] if not f1.empty else candidato.iloc[0]
-            else:
-                row = pool.iloc[0]
-                
-            try: p = float(row['Precio_Actual'] or 0.0)
-            except: p = 0.0
-            try: rend = float(row['Rendimiento'] or 1.0)
-            except: rend = 1.0
-            try: fac = float(row.get('Factor_Multiplicador', 1.0) or 1.0)
-            except: fac = 1.0
-            if rend <= 0: rend = 1.0
-            if fac > 1.0 and str(row.get('Unidad_Compra', '')).strip().upper() == 'CAJA' and rend > 1.0 and p > 12.0:
-                p = p / fac
-            return (p / rend), row.get('Proveedor', ''), rend, p
+            res = resolver_tarifa_unitaria_equivalencia(df_eq, ingrediente, ud_receta)
+            if not res:
+                return 0.0, "Sin equivalencia", 1.0, 0.0
+            return res["coste_receta"], res["proveedor"], res["rendimiento"], res["precio_unit"]
 
         # Calcular métricas por plato
         platos_lista = sorted(list(df_rec["Plato"].dropna().unique()))
@@ -4199,18 +4267,18 @@ elif seccion_activa == "🛒 Asistente de Compras y Pedidos":
             try: dict_minimos[(c, m)] = float(r["Stock_Minimo"] or 0.0)
             except: dict_minimos[(c, m)] = 0.0
             
-        # Diccionario de proveedor habitual y unidad de compra
+        # Diccionario de proveedor habitual y unidad de compra (priorizando tarifa unitaria real, nunca cajas ni ceros)
         info_proveedor = {}
-        for _, r in df_eq.iterrows():
-            m = r["Producto_Maestro_Blitz"].strip().upper()
-            if m and m not in info_proveedor:
-                try: p_act = float(r["Precio_Actual"] or 0.0)
-                except: p_act = 0.0
+        for m in df_eq["Producto_Maestro_Blitz"].dropna().astype(str).str.strip().str.upper().unique():
+            if not m:
+                continue
+            res_p = resolver_tarifa_unitaria_equivalencia(df_eq, m)
+            if res_p:
                 info_proveedor[m] = {
-                    "proveedor": r.get("Proveedor", "Varios"),
-                    "ud_compra": r.get("Unidad_Compra", "UNIDADES"),
-                    "factor": float(r.get("Factor_Multiplicador", "1.0") or 1.0),
-                    "precio": p_act
+                    "proveedor": res_p["proveedor"],
+                    "ud_compra": res_p["ud_compra"],
+                    "factor": 1.0 if res_p["factor"] == 1.0 else res_p["factor"],
+                    "precio": res_p["precio_unit"]
                 }
                 
         # FILTROS (solo centros fijos con almacén)
@@ -4471,40 +4539,55 @@ elif seccion_activa == "📈 Evolución y Comparativa de Precios":
             st.subheader("⚖️ Comparador de Proveedores (¿Quién vende más barato?)")
             st.info("Compara el coste del mismo artículo entre diferentes proveedores para optimizar tus márgenes de compra.")
             
-            # Buscar artículos con más de un proveedor en equivalencias
+            # Buscar artículos con más de un proveedor válido (precio > 0) comparando unidad homogénea
             df_eq_val = df_eq.copy()
             df_eq_val["Precio_Actual"] = pd.to_numeric(df_eq_val["Precio_Actual"], errors='coerce').fillna(0.0)
+            df_eq_pos = df_eq_val[df_eq_val["Precio_Actual"] > 0].copy()
             
-            articulos_agrupados = df_eq_val.groupby("Producto_Maestro_Blitz").filter(lambda x: len(x["Proveedor"].unique()) > 1)
+            articulos_agrupados = df_eq_pos.groupby("Producto_Maestro_Blitz").filter(lambda x: len(x["Proveedor"].unique()) > 1)
             maestros_multi = sorted(list(articulos_agrupados["Producto_Maestro_Blitz"].dropna().unique()))
             
             if maestros_multi:
                 sel_multi = st.selectbox("Selecciona un artículo con varios proveedores:", maestros_multi, key="sel_multi_proveedor")
                 
-                sub_multi = df_eq_val[df_eq_val["Producto_Maestro_Blitz"] == sel_multi].copy()
+                sub_raw = df_eq_pos[df_eq_pos["Producto_Maestro_Blitz"] == sel_multi].copy()
+                filas_comp = []
+                for prov_k, grp_p in sub_raw.groupby("Proveedor", sort=False):
+                    res_comp = resolver_tarifa_unitaria_equivalencia(grp_p, sel_multi)
+                    if res_comp and res_comp["precio_unit"] > 0:
+                        filas_comp.append({
+                            "Proveedor": prov_k,
+                            "Sinonimo_Proveedor": grp_p.iloc[0].get("Sinonimo_Proveedor", ""),
+                            "Precio_Actual": round(res_comp["precio_unit"], 4),
+                            "Unidad_Compra": res_comp["ud_compra"],
+                            "Rendimiento": res_comp["rendimiento"],
+                            "Unidad_Receta": grp_p.iloc[0].get("Unidad_Receta", ""),
+                        })
+                sub_multi = pd.DataFrame(filas_comp)
                 
-                # Gráfico comparativo
-                st.bar_chart(sub_multi.set_index("Proveedor")[["Precio_Actual"]].rename(columns={"Precio_Actual": "Precio Actual (€)"}))
-                
-                # Tabla comparativa y cálculo de ahorro
-                p_menor = sub_multi["Precio_Actual"].min()
-                prov_menor = sub_multi[sub_multi["Precio_Actual"] == p_menor]["Proveedor"].iloc[0]
-                p_mayor = sub_multi["Precio_Actual"].max()
-                prov_mayor = sub_multi[sub_multi["Precio_Actual"] == p_mayor]["Proveedor"].iloc[0]
-                
-                ahorro_abs = p_mayor - p_menor
-                ahorro_pct = (ahorro_abs / p_mayor * 100) if p_mayor > 0 else 0.0
-                
-                if ahorro_abs > 0:
-                    st.success(f"💡 **Oportunidad de Ahorro:** Comprando a **{prov_menor}** ({p_menor:.2f} €) en lugar de **{prov_mayor}** ({p_mayor:.2f} €) ahorras **{ahorro_abs:.2f} € por unidad ({ahorro_pct:.1f}%)**.")
+                if not sub_multi.empty:
+                    # Gráfico comparativo
+                    st.bar_chart(sub_multi.set_index("Proveedor")[["Precio_Actual"]].rename(columns={"Precio_Actual": "Precio Actual (€)"}))
                     
-                st.dataframe(
-                    sub_multi[["Proveedor", "Sinonimo_Proveedor", "Precio_Actual", "Unidad_Compra", "Rendimiento", "Unidad_Receta"]],
-                    use_container_width=True,
-                    column_config={
-                        "Precio_Actual": st.column_config.NumberColumn("Precio Actual", format="%.2f €")
-                    }
-                )
+                    # Tabla comparativa y cálculo de ahorro
+                    p_menor = sub_multi["Precio_Actual"].min()
+                    prov_menor = sub_multi[sub_multi["Precio_Actual"] == p_menor]["Proveedor"].iloc[0]
+                    p_mayor = sub_multi["Precio_Actual"].max()
+                    prov_mayor = sub_multi[sub_multi["Precio_Actual"] == p_mayor]["Proveedor"].iloc[0]
+                    
+                    ahorro_abs = p_mayor - p_menor
+                    ahorro_pct = (ahorro_abs / p_mayor * 100) if p_mayor > 0 else 0.0
+                    
+                    if ahorro_abs > 0:
+                        st.success(f"💡 **Oportunidad de Ahorro:** Comprando a **{prov_menor}** ({p_menor:.2f} €) en lugar de **{prov_mayor}** ({p_mayor:.2f} €) ahorras **{ahorro_abs:.2f} € por unidad ({ahorro_pct:.1f}%)**.")
+                        
+                    st.dataframe(
+                        sub_multi[["Proveedor", "Sinonimo_Proveedor", "Precio_Actual", "Unidad_Compra", "Rendimiento", "Unidad_Receta"]],
+                        use_container_width=True,
+                        column_config={
+                            "Precio_Actual": st.column_config.NumberColumn("Precio Actual", format="%.2f €")
+                        }
+                    )
             else:
                 st.info("Actualmente tus productos están asignados a un único proveedor principal en el diccionario. Conforme agregues opciones de otros distribuidores para un mismo producto maestro, aparecerán automáticamente en esta comparativa.")
                 
