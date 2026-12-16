@@ -3342,5 +3342,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Food Truck Pequeña",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Ángel Linares",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "16/12/2026",
+    "numero_albaran": "2026/W151/8681",
+    "numero_secundario": "W151/4795",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 53.66,
+    "archivo": "Escaneado_ 20261216-1214.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
