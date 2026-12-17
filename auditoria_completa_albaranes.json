@@ -3454,5 +3454,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "15/12/2026",
+    "numero_albaran": "16.739",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 79.5,
+    "archivo": "Escaneado_ 20261217-1510.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
