@@ -1,9 +1,9 @@
 {
   "ronda_sur": {
     "centro": "Blitz Ronda Sur",
-    "fecha": "13/12/2026 a las 23:25",
-    "recogida_aceite": "Sí",
-    "observaciones": "Papel de impresora \nQuedan 4x cajas cerradas cerradas + 30discos.\nBolsitas rojas para limpiar.",
+    "fecha": "20/12/2026 a las 22:52",
+    "recogida_aceite": "No",
+    "observaciones": "Papel de impresora \n\nBolsitas rojas para limpiar.",
     "items": [
       {
         "producto": "BONIATO",
@@ -20,19 +20,25 @@
       {
         "producto": "PATATAS FRITAS",
         "unidad": "CAJAS",
-        "cantidad": 15,
+        "cantidad": 10,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "BACON DADOS 10 KG",
+        "producto": "ALITAS POLLO TEX-MEX 2 BOLSAS",
         "unidad": "CAJAS",
-        "cantidad": 2,
-        "proveedor": "LUCAS CABALLERO"
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "NUGGETS POLLO",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
       },
       {
         "producto": "BACON LONCHAS 6 KG",
         "unidad": "CAJAS",
-        "cantidad": 2,
+        "cantidad": 4,
         "proveedor": "MORALES"
       },
       {
@@ -42,22 +48,52 @@
         "proveedor": "PACO ROSA"
       },
       {
+        "producto": "CARNE BURGUER 90 GRS (VIERNES)",
+        "unidad": "CAJAS",
+        "cantidad": 7,
+        "proveedor": "PACO ROSA"
+      },
+      {
         "producto": "LECHUGA",
         "unidad": "BOLSAS",
         "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "MERMELADA DE CECINA",
-        "unidad": "BOTE",
-        "cantidad": 4,
-        "proveedor": "RISCALES"
+        "producto": "MAYONESA BIBERON 770 ML",
+        "unidad": "BOTELLAS",
+        "cantidad": 2,
+        "proveedor": "MAKRO"
       },
       {
-        "producto": "PAN POTATO ROLL 80 GRS 18 UNIDADES",
+        "producto": "MAYONESA BOTE",
+        "unidad": "BOTE",
+        "cantidad": 2,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "MAYONESA TRUFADA 6 UND",
         "unidad": "CAJAS",
-        "cantidad": 22,
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "PAN POTATO ROJO 18 UNIDADES",
+        "unidad": "CAJAS",
+        "cantidad": 12,
         "proveedor": "CIELO BOCA"
+      },
+      {
+        "producto": "PULLED PORK 500 GRS 12 BOLSAS",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "QUESO AHUMADO LONCHAS 12 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "LUCAS CABALLERO"
       },
       {
         "producto": "QUESO CHEDDAR LONCHAS 8 UND",
@@ -72,16 +108,10 @@
         "proveedor": "JASA"
       },
       {
-        "producto": "SALCHICHA FRANKFURT 10 UND",
+        "producto": "SALSA BURGUER 6 UND",
         "unidad": "CAJAS",
         "cantidad": 1,
-        "proveedor": "JASA"
-      },
-      {
-        "producto": "SALSA CHEDDAR 3 UND",
-        "unidad": "CAJAS",
-        "cantidad": 1,
-        "proveedor": "JASA"
+        "proveedor": "LUCAS CABALLERO"
       },
       {
         "producto": "SALSA MAYO-CEBOLLA CAR-AJO 395 ML  10 UND",
@@ -92,14 +122,8 @@
       {
         "producto": "SALSA RANCHERA 6 UND",
         "unidad": "CAJAS",
-        "cantidad": 1,
+        "cantidad": 2,
         "proveedor": "PEDRO DIAZ"
-      },
-      {
-        "producto": "SALSA SMOKE BACON 6 UND",
-        "unidad": "CAJAS",
-        "cantidad": 1,
-        "proveedor": "JASA"
       },
       {
         "producto": "CEBOLLINO 125 GRS",
@@ -112,18 +136,6 @@
         "unidad": "CUBO",
         "cantidad": 1,
         "proveedor": "MORALES"
-      },
-      {
-        "producto": "QUESO CREMA",
-        "unidad": "BOTE",
-        "cantidad": 2,
-        "proveedor": "MORALES"
-      },
-      {
-        "producto": "ACEITE FREIDORA",
-        "unidad": "GARRAFAS",
-        "cantidad": 2,
-        "proveedor": "MANZANO"
       },
       {
         "producto": "AGUA 1´5 LITROS 6 UND",
@@ -144,33 +156,27 @@
         "proveedor": "3 BIO"
       },
       {
-        "producto": "CARTÓN BARQUETAS ENTRANTES POSTRES",
-        "unidad": "CAJAS",
-        "cantidad": 4,
-        "proveedor": "3 BIO"
-      },
-      {
         "producto": "CARTÓN CONCHAS HAMBURGUESAS",
         "unidad": "CAJAS",
-        "cantidad": 4,
+        "cantidad": 2,
         "proveedor": "3 BIO"
       },
       {
-        "producto": "CHIPOTLE",
-        "unidad": "BOTE",
+        "producto": "CEBOLLA CARAMELIZADA 10 UND",
+        "unidad": "CAJA",
         "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "COCA-COLA 500 ML 24 UND",
-        "unidad": "PAQUETE",
-        "cantidad": 2,
-        "proveedor": "ESPUMOSOS"
+        "producto": "CEBOLLA CRISPY",
+        "unidad": "BOLSAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
       },
       {
         "producto": "COCA-COLA BOTE NORMAL 24 UND",
         "unidad": "PAQUETE",
-        "cantidad": 1,
+        "cantidad": 2,
         "proveedor": "ESPUMOSOS"
       },
       {
@@ -182,8 +188,14 @@
       {
         "producto": "CUBIERTOS SET 50 UND",
         "unidad": "BOLSAS",
-        "cantidad": 2,
+        "cantidad": 4,
         "proveedor": "MAKRO"
+      },
+      {
+        "producto": "KETCHUP MONODOSIS 1200 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "MORALES"
       },
       {
         "producto": "MAYONESA MONODOSIS 200 UND",
@@ -192,15 +204,33 @@
         "proveedor": "JASA"
       },
       {
+        "producto": "MOSTAZA MONODOSIS 200 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "PANKO",
+        "unidad": "BOLSAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "PEPINILLO RODAJA 370GRS",
+        "unidad": "BOTE",
+        "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
         "producto": "SERVILLETAS",
         "unidad": "UNIDADES",
         "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "SIROPE CHOCOLATE BLANCO",
-        "unidad": "BOTELLAS",
-        "cantidad": 1,
+        "producto": "TOMATE CONFITADO 2 UND",
+        "unidad": "BOTE",
+        "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
@@ -210,15 +240,33 @@
         "proveedor": "MAKRO"
       },
       {
+        "producto": "FREGONA 2 MOCHOS",
+        "unidad": "BOLSAS",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
+      },
+      {
         "producto": "GUANTES NITRILO TALLA L",
         "unidad": "UNIDADES",
-        "cantidad": 3,
+        "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
         "producto": "GUANTES NITRILO TALLA M",
         "unidad": "UNIDADES",
-        "cantidad": 3,
+        "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "PAPEL ALUMINIO",
+        "unidad": "ROLLOS",
+        "cantidad": 5,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "PAPEL HIGIENICO",
+        "unidad": "ROLLOS",
+        "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
@@ -231,6 +279,12 @@
         "producto": "ROLLO PAPEL COCINA 6 UND",
         "unidad": "PAQUETE",
         "cantidad": 2,
+        "proveedor": "MAKRO"
+      },
+      {
+        "producto": "BAYETAS",
+        "unidad": "BOLSA",
+        "cantidad": 1,
         "proveedor": "MAKRO"
       }
     ]
