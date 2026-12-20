@@ -291,9 +291,9 @@
   },
   "juan_borbon": {
     "centro": "Blitz Juan de Borbón",
-    "fecha": "13/12/2026 a las 22:51",
+    "fecha": "20/12/2026 a las 23:29",
     "recogida_aceite": "Sí",
-    "observaciones": "(Carne congelada 3 cajas)",
+    "observaciones": "Menos de media caja (te mandé la foto)\nPapel para impresora \nBolsitas rosas de limpieza",
     "items": [
       {
         "producto": "BONIATO",
@@ -314,58 +314,70 @@
         "proveedor": "MAKRO"
       },
       {
-        "producto": "CROQUETAS JAMON 4 KG",
-        "unidad": "CAJAS",
-        "cantidad": 1,
-        "proveedor": "NICOLAS Y VALERO"
-      },
-      {
-        "producto": "NUGGETS POLLO",
+        "producto": "ALITAS POLLO TEX-MEX 2 BOLSAS",
         "unidad": "CAJAS",
         "cantidad": 1,
         "proveedor": "JASA"
       },
       {
-        "producto": "TEQUEÑOS DE QUESO",
-        "unidad": "BOLSAS",
-        "cantidad": 5,
-        "proveedor": "MACANAO"
+        "producto": "BACON DADOS 10 KG",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "LUCAS CABALLERO"
+      },
+      {
+        "producto": "BACON LONCHAS 6 KG",
+        "unidad": "CAJAS",
+        "cantidad": 3,
+        "proveedor": "MORALES"
       },
       {
         "producto": "CARNE BURGUER 90 GRS (MIÉRCOLES)",
         "unidad": "CAJAS",
-        "cantidad": 3,
+        "cantidad": 4,
         "proveedor": "PACO ROSA"
       },
       {
         "producto": "CARNE BURGUER 90 GRS (VIERNES)",
         "unidad": "CAJAS",
-        "cantidad": 7,
+        "cantidad": 8,
         "proveedor": "PACO ROSA"
       },
       {
-        "producto": "LECHUGA",
-        "unidad": "BOLSAS",
+        "producto": "CEBOLLA MORADA",
+        "unidad": "KG",
         "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "MAYONESA BIBERON 770 ML",
-        "unidad": "BOTELLAS",
-        "cantidad": 3,
+        "producto": "CHORIZO CRIOLLO 20 UND",
+        "unidad": "CAJAS",
+        "cantidad": 2,
+        "proveedor": "JASA"
+      },
+      {
+        "producto": "LECHUGA",
+        "unidad": "BOLSAS",
+        "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
         "producto": "MERMELADA DE CECINA",
         "unidad": "BOTE",
-        "cantidad": 1,
+        "cantidad": 4,
         "proveedor": "RISCALES"
       },
       {
-        "producto": "PAN POTATO ROLL 80 GRS 18 UNIDADES",
+        "producto": "PAN POTATO ROJO 18 UNIDADES",
         "unidad": "CAJAS",
         "cantidad": 20,
         "proveedor": "CIELO BOCA"
+      },
+      {
+        "producto": "PULLED PORK 500 GRS 12 BOLSAS",
+        "unidad": "CAJAS",
+        "cantidad": 1,
+        "proveedor": "JASA"
       },
       {
         "producto": "QUESO AHUMADO LONCHAS 12 UND",
@@ -392,68 +404,14 @@
         "proveedor": "JASA"
       },
       {
-        "producto": "SALSA MAYO-CEBOLLA CAR-AJO 395 ML  10 UND",
+        "producto": "SALSA RANCHERA 6 UND",
         "unidad": "CAJAS",
-        "cantidad": 3,
-        "proveedor": "JASA"
-      },
-      {
-        "producto": "ZANAHORIA RALLADA 3 UND",
-        "unidad": "PACK",
-        "cantidad": 1,
-        "proveedor": "MAKRO"
-      },
-      {
-        "producto": "GUACAMOLE",
-        "unidad": "BOTE",
         "cantidad": 2,
-        "proveedor": "MAKRO"
+        "proveedor": "PEDRO DIAZ"
       },
       {
-        "producto": "QUESO CREMA",
-        "unidad": "BOTE",
-        "cantidad": 2,
-        "proveedor": "MORALES"
-      },
-      {
-        "producto": "BOLSA ASA PERSONALIZADA",
-        "unidad": "CAJA",
-        "cantidad": 4,
-        "proveedor": "3 BIO"
-      },
-      {
-        "producto": "CARTÓN BARQUETAS ENTRANTES POSTRES",
-        "unidad": "CAJAS",
-        "cantidad": 3,
-        "proveedor": "3 BIO"
-      },
-      {
-        "producto": "CEBOLLA CARAMELIZADA 10 UND",
-        "unidad": "CAJA",
-        "cantidad": 1,
-        "proveedor": "MAKRO"
-      },
-      {
-        "producto": "KIKOS",
-        "unidad": "BOLSAS",
-        "cantidad": 1,
-        "proveedor": "JASA"
-      },
-      {
-        "producto": "PEPINILLO RODAJA 370GRS",
-        "unidad": "BOTE",
-        "cantidad": 2,
-        "proveedor": "MAKRO"
-      },
-      {
-        "producto": "TOMATE CONFITADO 2 UND",
-        "unidad": "BOTE",
-        "cantidad": 2,
-        "proveedor": "MAKRO"
-      },
-      {
-        "producto": "ESTROPAJO SCOTCH BRITE",
-        "unidad": "PAQUETES",
+        "producto": "CEBOLLINO 125 GRS",
+        "unidad": "BANDEJAS",
         "cantidad": 1,
         "proveedor": "MAKRO"
       },
@@ -464,32 +422,32 @@
         "proveedor": "MAKRO"
       },
       {
-        "producto": "GUANTES NITRILO TALLA M",
+        "producto": "GUANTES NITRILO TALLA L",
         "unidad": "UNIDADES",
         "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "PAPEL ALUMINIO",
-        "unidad": "ROLLOS",
-        "cantidad": 8,
+        "producto": "LAVAVAJILLAS MANUAL 10 UND",
+        "unidad": "CAJAS",
+        "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "PIEDRA POMEZ",
-        "unidad": "UNIDADES",
+        "producto": "NANA´S",
+        "unidad": "PAQUETES",
         "cantidad": 1,
         "proveedor": "MAKRO"
       },
       {
         "producto": "ROLLO PAPEL COCINA 6 UND",
         "unidad": "PAQUETE",
-        "cantidad": 1,
+        "cantidad": 2,
         "proveedor": "MAKRO"
       },
       {
-        "producto": "BAYETAS",
-        "unidad": "BOLSA",
+        "producto": "DESENGRASANTE PLANCHA",
+        "unidad": "GARRAFA",
         "cantidad": 1,
         "proveedor": "MAKRO"
       }
