@@ -1,1 +1,3 @@
 Id_Traspaso,Fecha,Hora,Origen,Destino,Articulo,Cantidad,Unidad,Precio_Unitario,Total_Euros,Proveedor,Semana_Operativa,Notas
+TR-261220-181450,20/12/2026,18:14:50,📍 Blitz Juan de Borbón,📍 Blitz Ronda Sur,CARNE BURGUER 90 GRS,2.00,CAJAS,109.73,219.46,La Vaca Rosa,2026-M12-Sem3,
+TR-261220-181450,20/12/2026,18:14:50,📍 Blitz Juan de Borbón,📍 Blitz Ronda Sur,CHORIZO CRIOLLO,10.00,UNIDADES,0.56,5.58,Joaquín Ayora,2026-M12-Sem3,
