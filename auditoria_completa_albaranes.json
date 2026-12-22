@@ -3580,5 +3580,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Aceites Manzano",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "20/12/2026",
+    "numero_albaran": "16.955",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 119.25,
+    "archivo": "Escaneado_20261222-1022 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
