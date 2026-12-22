@@ -3594,5 +3594,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Riscales",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "21/12/2026",
+    "numero_albaran": "NE26028822",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 55.8,
+    "archivo": "Escaneado_20261222-1022.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
