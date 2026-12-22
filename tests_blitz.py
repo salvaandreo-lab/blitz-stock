@@ -816,6 +816,12 @@ def test_16_modulo_facturas_y_cruce(src):
     assert mf.numeros_equivalentes("F0018-026-51-07/0021788", "F0018-026-51-07/0021999") is False
     assert mf.numeros_equivalentes("0/0(016)0052/(2026)047436", "047436") is True
     assert mf.numeros_equivalentes("0162625352/9-271497673", "9-271497673") is True
+    assert mf.numeros_equivalentes("1212", "1212") is False
+    vr_enr = mf._enriquecer_con_texto_pdf(
+        [{"proveedor": "La Vaca Rosa", "cif_proveedor": "B-05504725", "numero_factura": "1212"}],
+        "B75760785\n1212\n727 72 90 61\n1 007960\n1\n11/12/2026\nAlbarán:\n1-006037\ncarnespacorosa.com",
+    )
+    assert vr_enr[0]["numero_factura"] == "1-007960", f"Debía sustituir 1212 por 1-007960: {vr_enr}"
     res_morales_39256 = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
         "numero_factura": "M 18479/26",
