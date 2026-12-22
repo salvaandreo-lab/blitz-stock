@@ -745,6 +745,17 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
     if not filas:
         filas = [cabecera]
 
+    prov_nuevo = str(res_cruce.get("proveedor", "") or "").strip()
+    num_nuevo = str(res_cruce.get("numero_factura", "") or "").strip()
+    if len(filas) > 1 and prov_nuevo and num_nuevo:
+        idx_id = filas[0].index("Id_Factura") if "Id_Factura" in filas[0] else 0
+        idx_prov = filas[0].index("Proveedor") if "Proveedor" in filas[0] else 3
+        idx_num = filas[0].index("Num_Factura") if "Num_Factura" in filas[0] else 5
+        for row_ex in filas[1:]:
+            if len(row_ex) > max(idx_id, idx_prov, idx_num):
+                if proveedores_equivalentes(prov_nuevo, row_ex[idx_prov]) and numeros_equivalentes(num_nuevo, row_ex[idx_num]):
+                    return row_ex[idx_id]
+
     ahora = datetime.datetime.now()
     id_fac = f"FAC-{ahora.strftime('%y%m%d%H%M%S')}-{ahora.microsecond // 1000:03d}"
     conciliados_str = "; ".join(res_cruce.get("ids_conciliados") or [])
@@ -752,9 +763,9 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
         id_fac,
         ahora.strftime("%d/%m/%Y"),
         res_cruce.get("fecha_factura", ""),
-        res_cruce.get("proveedor", ""),
+        prov_nuevo,
         res_cruce.get("centro", ""),
-        res_cruce.get("numero_factura", ""),
+        num_nuevo,
         f"{float(res_cruce.get('base_imponible_factura', 0.0)):.2f}",
         f"{float(res_cruce.get('total_factura', 0.0)):.2f}",
         f"{float(res_cruce.get('base_albaranes_app', 0.0)):.2f}",

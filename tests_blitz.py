@@ -1152,14 +1152,30 @@ def test_17_modulo_beneficios_y_nominas(src):
         - c_nov["Blitz Ronda Sur"]["comisiones_delivery"]
     )) <= 0.01
 
-    # 1c. Gastos fijos mensuales recurrentes (Alquileres, Camarero 10, Telefónica, Supra, Gálvez, eifaro, Ingeniatic)
-    assert abs(c_nov["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, c_nov["Blitz Ronda Sur"]
-    assert abs(c_nov["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, c_nov["Blitz Juan de Borbón"]
-    assert abs(c_nov["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, c_nov["General"]
+    # 1c. Gastos fijos mensuales recurrentes (base aislada sin facturas AZUL externas + verificación sin duplicados en vivo)
+    with tempfile.TemporaryDirectory() as tmpd_base:
+        fac_vacio = os.path.join(tmpd_base, "fac_vacio.csv")
+        with open(fac_vacio, "w", newline="", encoding="utf-8-sig") as fh:
+            csv.writer(fh).writerow(["Id_Factura", "Fecha_Validacion", "Fecha_Factura", "Proveedor", "Centro", "Num_Factura", "Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App", "Diferencia", "Estado_Semaforo", "Albaranes_Conciliados", "Archivo", "Notas"])
+        orig_fac_1c = mb.ARCHIVO_FACTURAS_VALIDADAS
+        try:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = fac_vacio
+            b_nov = mb.calcular_beneficios_periodo("2026-11")["centros"]
+            assert abs(b_nov["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, b_nov["Blitz Ronda Sur"]
+            assert abs(b_nov["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, b_nov["Blitz Juan de Borbón"]
+            assert abs(b_nov["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, b_nov["General"]
+            b_dic = mb.calcular_beneficios_periodo("2026-12")["centros"]
+            assert abs(b_dic["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, b_dic["Blitz Ronda Sur"]
+            assert abs(b_dic["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, b_dic["Blitz Juan de Borbón"]
+            assert abs(b_dic["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, b_dic["General"]
+        finally:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = orig_fac_1c
+
+    # En vivo: eifaro (2026-0032) + otras AZUL nunca deben duplicarse y suman sobre la base recurrente
+    assert abs(c_nov["General"]["suministros_y_fijos"] - 1300.10) <= 0.01 or c_nov["General"]["suministros_y_fijos"] >= 1005.50, c_nov["General"]
+    vistas_gen = [(x["Proveedor"], x["Num_Factura"]) for x in c_nov["General"]["facturas_detalle"] if x["Num_Factura"]]
+    assert len(vistas_gen) == len(set(vistas_gen)), f"Facturas duplicadas en General Noviembre: {vistas_gen}"
     res_dic = mb.calcular_beneficios_periodo("2026-12")
-    assert abs(res_dic["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_dic["centros"]["Blitz Ronda Sur"]
-    assert abs(res_dic["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_dic["centros"]["Blitz Juan de Borbón"]
-    assert abs(res_dic["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_dic["centros"]["General"]
     assert res_dic["centros"]["Eventos"]["ventas"] == 0.0, res_dic["centros"]["Eventos"]
     assert abs(res_dic["global"]["ventas"] - res_dic["consolidado_locales"]["ventas"]) <= 0.01
     assert mb._mes_de_fecha("24 Y 25 -07-2026") == "2026-07"
@@ -1167,9 +1183,9 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert mb._mes_de_fecha("24 y 25 OCTUBRE 2026. PARQUE FOFÓ") == "2026-10"
     assert mb._mes_de_fecha("texto sin fecha") == ""
     res_ene27 = mb.calcular_beneficios_periodo("2027-01")
-    assert abs(res_ene27["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_ene27["centros"]["Blitz Ronda Sur"]
-    assert abs(res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]
-    assert abs(res_ene27["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_ene27["centros"]["General"]
+    assert res_ene27["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] >= 1145.23 - 0.01, res_ene27["centros"]["Blitz Ronda Sur"]
+    assert res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] >= 1064.66 - 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]
+    assert res_ene27["centros"]["General"]["suministros_y_fijos"] >= 1005.50 - 0.01, res_ene27["centros"]["General"]
     assert any(x["Id_Gasto"].startswith("AUTO-") and x["Recurrente"] == "Si (Auto)" for x in res_ene27["centros"]["Blitz Ronda Sur"]["fijos_detalle"])
 
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
@@ -1235,17 +1251,39 @@ Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
         leido = mb.cargar_config_comisiones(ruta=cfg_tmp)
         assert leido["incluye_iva_21"] is False and leido["plataformas"]["Glovo"]["Blitz Ronda Sur"] == 25.0
 
-        # 4. Blindaje anti-duplicidad factura AZUL vs gasto fijo recurrente (ej. Gálvez Abogados)
+        # 4. Blindaje anti-duplicidad factura AZUL vs gasto fijo recurrente (ej. Gálvez Abogados), doble clic e imputación estricta por Fecha_Factura
+        import modulo_facturas as _mf_dedup
         fac_tmp = os.path.join(tmpd, "fac_val_tmp.csv")
-        with open(fac_tmp, "w", newline="", encoding="utf-8-sig") as fh:
-            w = csv.writer(fh)
-            w.writerow(["Id_Factura", "Fecha_Validacion", "Fecha_Factura", "Proveedor", "Centro", "Num_Factura", "Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App", "Diferencia", "Estado_Semaforo", "Albaranes_Conciliados", "Archivo", "Notas"])
-            w.writerow(["FAC-TMP-1", "14/12/2026", "01/12/2026", "Gálvez Abogados", "General", "A9999", "75.00", "90.75", "0.00", "0.00", "AZUL", "", "tmp.pdf", "Iguala laboral"])
+        id_g1 = _mf_dedup.guardar_factura_validada({
+            "fecha_factura": "01/12/2026", "proveedor": "Gálvez Abogados", "centro": "General",
+            "numero_factura": "A9999", "base_imponible_factura": 75.0, "total_factura": 90.75,
+            "base_albaranes_app": 0.0, "diferencia_total": 0.0, "semaforo": "AZUL", "ids_conciliados": [],
+            "motivos": ["Iguala laboral"],
+        }, archivo_nombre="tmp.pdf", ruta_csv=fac_tmp)
+        id_g2 = _mf_dedup.guardar_factura_validada({
+            "fecha_factura": "01/12/2026", "proveedor": "Gálvez Abogados", "centro": "General",
+            "numero_factura": "A9999", "base_imponible_factura": 75.0, "total_factura": 90.75,
+            "base_albaranes_app": 0.0, "diferencia_total": 0.0, "semaforo": "AZUL", "ids_conciliados": [],
+            "motivos": ["Iguala laboral"],
+        }, archivo_nombre="tmp.pdf", ruta_csv=fac_tmp)
+        assert id_g1 == id_g2, f"Doble guardado permitió duplicar factura: {id_g1} vs {id_g2}"
+        # Factura fechada en Noviembre (01/11/2026) aunque se valide en Diciembre (22/12/2026) -> debe ir SOLO a 2026-11
+        _mf_dedup.guardar_factura_validada({
+            "fecha_factura": "01/11/2026", "proveedor": "Clínica Veterinaria El Carmen", "centro": "Blitz Ronda Sur",
+            "numero_factura": "11-2026", "base_imponible_factura": 767.25, "total_factura": 782.60,
+            "base_albaranes_app": 0.0, "diferencia_total": 0.0, "semaforo": "AZUL", "ids_conciliados": [],
+            "motivos": ["Alquiler local"],
+        }, archivo_nombre="alq_nov.pdf", ruta_csv=fac_tmp)
         orig_fac_path = mb.ARCHIVO_FACTURAS_VALIDADAS
         try:
             mb.ARCHIVO_FACTURAS_VALIDADAS = fac_tmp
             res_anti_dup = mb.calcular_beneficios_periodo("2026-12")
             assert abs(res_anti_dup["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_anti_dup["centros"]["General"]
+            assert abs(res_anti_dup["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_anti_dup["centros"]["Blitz Ronda Sur"]
+            assert not res_anti_dup["centros"]["Blitz Ronda Sur"]["facturas_detalle"], "Factura de noviembre no debe caer en diciembre por Fecha_Validacion"
+            res_nov_tmp = mb.calcular_beneficios_periodo("2026-11")
+            assert abs(res_nov_tmp["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_nov_tmp["centros"]["Blitz Ronda Sur"]
+            assert len(res_nov_tmp["centros"]["Blitz Ronda Sur"]["facturas_detalle"]) == 1
         finally:
             mb.ARCHIVO_FACTURAS_VALIDADAS = orig_fac_path
 

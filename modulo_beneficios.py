@@ -773,8 +773,9 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                 if c == "Eventos":
                     compras_eventos_por_mes[ym] = compras_eventos_por_mes.get(ym, 0.0) + bi
 
-    # 3. Facturas validadas de suministros / gastos fijos (AZUL)
+    # 3. Facturas validadas de suministros / gastos fijos (AZUL), siempre por Fecha_Factura (nunca Fecha_Validacion)
     if os.path.isfile(ARCHIVO_FACTURAS_VALIDADAS):
+        facturas_vistas = set()
         with open(ARCHIVO_FACTURAS_VALIDADAS, "r", encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
                 if not _es_factura_fijo_o_suministro(r):
@@ -782,14 +783,22 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                 ym = _mes_de_fecha(r.get("Fecha_Factura", ""))
                 if not ym or ym not in meses_filtrados:
                     continue
+                prov_c = normalizar_proveedor_factura(r.get("Proveedor", ""))
+                num_raw = str(r.get("Num_Factura", "") or "").strip()
+                num_k = re.sub(r"[^a-z0-9]", "", num_raw.lower())
+                if num_k:
+                    clave_f = (_norm_txt(prov_c), num_k)
+                    if clave_f in facturas_vistas:
+                        continue
+                    facturas_vistas.add(clave_f)
                 c = normalizar_centro_beneficios(r.get("Centro", ""))
                 bi = round(_num_es(r.get("Base_Imponible_Factura")), 2)
                 cat = _categoria_factura_fija(r)
                 item_fac = {
                     "Mes": ym,
                     "Fecha": r.get("Fecha_Factura", ""),
-                    "Proveedor": normalizar_proveedor_factura(r.get("Proveedor", "")),
-                    "Num_Factura": r.get("Num_Factura", ""),
+                    "Proveedor": prov_c,
+                    "Num_Factura": num_raw,
                     "Categoria": cat,
                     "Base_Imponible": bi,
                     "Total_Factura": round(_num_es(r.get("Total_Factura")), 2),
