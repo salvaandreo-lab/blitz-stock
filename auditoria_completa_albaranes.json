@@ -3552,5 +3552,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "OBRAMAT",
+    "cliente_centro": "Blitz Ronda Sur",
+    "fecha": "22/12/2026",
+    "numero_albaran": "F0018-026-51-07/0021788",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 5.22,
+    "archivo": "Escaneado_20261222-1022 (2).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Ronda Sur",
+    "hash_md5": ""
   }
 ]
