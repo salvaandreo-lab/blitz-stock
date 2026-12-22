@@ -228,11 +228,28 @@ def _variantes_num(num_str):
         comp_sa = re.sub(r"[^a-z0-9]", "", s_sin_ano)
         if len(comp_sa) >= 4:
             variantes.add(comp_sa)
-    tokens = [re.sub(r"[^a-z0-9]", "", t) for t in re.split(r"[\s\-/]+", s_sin_ano or s) if t]
-    for idx_t, tok in enumerate(tokens):
-        if tok in _ANOS_EXCLUIDOS:
-            continue
-        if len(tok) >= 5 or (idx_t == len(tokens) - 1 and len(tok) >= 4):
+    # Aislar segmento final tras '/' para no confundir prefijos de tienda/serie (ej. Makro (016)0052 o OBRAMAT F0018)
+    s_base = s_sin_ano or s
+    partes_slash = [p.strip() for p in s_base.split("/") if p.strip()]
+    seg_final = partes_slash[-1] if partes_slash else s_base
+    comp_seg = re.sub(r"[^a-z0-9]", "", seg_final)
+    if len(comp_seg) >= 4 and comp_seg not in _ANOS_EXCLUIDOS:
+        variantes.add(comp_seg)
+        sin_c_seg = comp_seg.lstrip("0")
+        if len(sin_c_seg) >= 4 and sin_c_seg not in _ANOS_EXCLUIDOS:
+            variantes.add(sin_c_seg)
+        m_yr_pref = re.match(r"^(202[4-9])(\d{4,})$", comp_seg)
+        if m_yr_pref:
+            cola_num = m_yr_pref.group(2)
+            variantes.add(cola_num)
+            sin_c_cola = cola_num.lstrip("0")
+            if len(sin_c_cola) >= 4 and sin_c_cola not in _ANOS_EXCLUIDOS:
+                variantes.add(sin_c_cola)
+    tokens = [re.sub(r"[^a-z0-9]", "", t) for t in re.split(r"[\s\-]+", seg_final) if t]
+    tokens = [t for t in tokens if t and t not in _ANOS_EXCLUIDOS]
+    if tokens:
+        tok = tokens[-1]
+        if len(tok) >= 4:
             variantes.add(tok)
             sin_c = tok.lstrip("0")
             if len(sin_c) >= 4 and sin_c not in _ANOS_EXCLUIDOS:
@@ -1844,17 +1861,17 @@ def render_modulo_facturas():
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.rerun()
 
-            if n_verde > 0:
-                if st.button(f"✅ Validar TODAS las Verdes del tirón ({n_verde})", type="primary", use_container_width=True, key="btn_save_todas_verdes"):
+            if (n_verde + n_azul) > 0:
+                if st.button(f"✅ Validar TODAS las Verdes y Azules del tirón ({n_verde + n_azul})", type="primary", use_container_width=True, key="btn_save_todas_verdes"):
                     ids_guardados_lote = []
                     rutas_del_lote = []
-                    restantes_lote = [item_l for item_l in res_list if item_l.get("semaforo") != "VERDE"]
+                    restantes_lote = [item_l for item_l in res_list if item_l.get("semaforo") not in ("VERDE", "AZUL")]
                     origenes_restantes = {
                         item_l.get("archivo_origen") or str(item_l.get("archivo") or "").split(" [Doc ")[0]
                         for item_l in restantes_lote
                     }
                     for item_l in res_list:
-                        if item_l.get("semaforo") == "VERDE":
+                        if item_l.get("semaforo") in ("VERDE", "AZUL"):
                             id_gl = guardar_factura_validada(item_l, archivo_nombre=item_l.get("archivo", ""))
                             ids_guardados_lote.append(id_gl)
                             if item_l.get("es_cola") and item_l.get("archivo"):
@@ -1881,7 +1898,7 @@ def render_modulo_facturas():
                     st.session_state["resultados_validacion_facturas"] = restantes_lote
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.session_state["factura_guardada_flash"] = (
-                        f"💾 Guardadas **{len(ids_guardados_lote)} facturas VERDES** en `Registro_Facturas_Validadas.csv` y casilla liberada."
+                        f"💾 Guardadas **{len(ids_guardados_lote)} facturas (Verdes/Azules)** en `Registro_Facturas_Validadas.csv` y casilla liberada."
                     )
                     st.rerun()
 

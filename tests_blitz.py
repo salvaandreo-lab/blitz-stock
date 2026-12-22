@@ -808,9 +808,14 @@ def test_16_modulo_facturas_y_cruce(src):
     assert "REGLA MORALES" in mf_src and "Operación del día" in mf_src
     assert "gemini-flash-latest" not in mf_src and "gemini-3.6-flash" in mf_src
 
-    # 4. Morales sufijo anual (/26), Macanao sin colisión de año y Balance histórico (pág 1-10 Morales real)
+    # 4. Morales sufijo anual (/26), Macanao sin colisión de año, prefijos tienda Makro/OBRAMAT y Balance histórico
     assert mf.numeros_equivalentes("MA-39256/26", "MA-39256") is True
     assert mf.numeros_equivalentes("2026/3398", "2026/3214") is False
+    assert mf.numeros_equivalentes("0/0(016)0052/(2026)047436", "0/0(016)0052/(2026)049351") is False
+    assert mf.numeros_equivalentes("0/0(016)0052/(2026)048485", "0/0(016)0052/(2026)049351") is False
+    assert mf.numeros_equivalentes("F0018-026-51-07/0021788", "F0018-026-51-07/0021999") is False
+    assert mf.numeros_equivalentes("0/0(016)0052/(2026)047436", "047436") is True
+    assert mf.numeros_equivalentes("0162625352/9-271497673", "9-271497673") is True
     res_morales_39256 = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
         "numero_factura": "M 18479/26",
