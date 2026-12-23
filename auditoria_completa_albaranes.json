@@ -3762,5 +3762,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Cielo de Boca",
+    "cliente_centro": "Food Truck Grande",
+    "fecha": "23/12/2026",
+    "numero_albaran": "A26/28483",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 408.6,
+    "archivo": "Escaneado_20261223-1402.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Food Truck Grande",
+    "hash_md5": ""
   }
 ]
