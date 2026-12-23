@@ -900,7 +900,7 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                         if not ud_val:
                             ud_val = "CAJA"
             elif es_makro_prov and not todas_tachadas and imp_neto > 0.0 and c > 0.0 and p > 0.0:
-                # En Makro, si Formato era '2 FRASCO' / '3 FRASCO' / '2 BOLSA' e IA solo extrajo Unidades (ej. 3 en 3/3),
+                # En Makro, si Formato era '2 FRASCO' / '3 FRASCO' / '2 BOLSA' / '4 RETRACTIL' e IA solo extrajo Unidades (ej. 3 en 3/3),
                 # Importe total = Unidades * N_Formato * Importe unitario (ej. 3 * 2 * 1.90 = 11.40 €).
                 diff_mak = abs(c * p - imp_neto)
                 if diff_mak > max(0.15, imp_neto * 0.02):
@@ -913,6 +913,10 @@ def procesar_articulos_albaran_ia(articulos_crudos, prov_nombre):
                             sub_neto = c
                         if p_sub <= 0.0:
                             p_sub = round(p, 3)
+                    elif str(ud_val or "").strip().upper() in ("KG", "KGS", "KILO", "KILOS"):
+                        cand_kg = round(imp_neto / p, 2)
+                        if 0.15 <= cand_kg <= 80.0 and abs(cand_kg * p - imp_neto) <= 0.05:
+                            c = cand_kg
                 if abs(c * p - imp_neto) > 0.005:
                     p = round(imp_neto / c, 4)
             if imp_neto > 0.0:
@@ -2675,7 +2679,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                         10. REGLA DE NÚMERO DE PÁGINA (ESPECIAL MAKRO Y COCA-COLA): En proveedores como MAKRO, COCA-COLA (y en cualquier otro albarán), busca en la esquina superior derecha la numeración de página. MAKRO suele poner 'Página: 1/2', 'Página: 2/2', etc. COCA-COLA suele poner en el cuadro superior derecho 'Página: 1/2', 'Página: 2/2', etc. Extrae el número de página actual (pagina_actual) como entero y el total de páginas (total_paginas) como entero. Si solo hay 1 página o no indica nada, pon pagina_actual: 1 y total_paginas: 1.
                         11. REGLA DE MÚLTIPLES IMÁGENES / PÁGINAS ADJUNTAS: Si se proporcionan 2 o más imágenes juntas, verifica PRIMERO que todas correspondan al MISMO proveedor y al MISMO número de albarán. Si corresponden al mismo documento, combina y extrae TODOS los artículos de todas las páginas en 'articulos' y pon "paginas_coinciden": true.
                         12. REGLA ANTI-MEZCLA OBLIGATORIA: Si se proporcionan 2 o más imágenes juntas pero alguna pertenece a un PROVEEDOR DISTINTO (ej. Coca-Cola y La Vaca Rosa) o a un NÚMERO DE ALBARÁN DISTINTO, pon OBLIGATORIAMENTE "paginas_coinciden": false, explica los documentos distintos en "motivo_desajuste" (ej. "Hoja 1 es de COCA-COLA Nº 4539017000 y Hoja 2 es de LA VACA ROSA Nº 1-005392"), y extrae ÚNICAMENTE los artículos de la primera imagen sin mezclar productos de las demás.
-                        13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO extrae SIEMPRE "importe_neto_linea" = columna 'Importe total' (0.0 si pone 0,00 €). Si la columna 'Formato' empieza por '1 ' (ej. '1 BOLSA', '1 FRASCO', '1 RETRACTIL'), "cantidad" = Unidades entregadas (ej. en '40/40' pon 40) y "precio_final" = 'Importe unitario (neto)'. PERO si 'Formato' lleva un multiplicador > 1 (ej. '2 FRASCO', '3 FRASCO', '2 BOLSA'), 'Importe unitario (neto)' es el precio de 1 unidad suelta y 'Importe total' = Unidades × N_Formato × Importe unitario (ej. 3/3 con '2 FRASCO' a 1.90 € son 6 frascos = 11.40 €; 1/1 con '3 FRASCO' a 1.08 € son 3 frascos = 3.23 €; 1/1 con '2 BOLSA' a 1.60 € son 2 bolsas = 3.20 €). Pon OBLIGATORIAMENTE "cantidad" = Unidades × N_Formato (6, 3, 2...), "subunidades_neto" = ese total (6, 3, 2...), "precio_neto_subunidad" = Importe unitario (neto), y "precio_final" = importe_neto_linea / cantidad, verificando SIEMPRE que cantidad * precio_final ≈ Importe total. Si la línea está bajo 'ARTÍCULOS NO ENTREGADOS' con '0/8' e 'Importe total' = '0,00 €', pon "cantidad": 0.0, "importe_neto_linea": 0.0, "tachado": true y "motivo_tachado": "No entregado (0/8, ya 0.00 € en albarán)".
+                        13. REGLA MAKRO (UNIDADES VS FORMATO E IMPORTE UNITARIO VS TOTAL): En albaranes de MAKRO extrae SIEMPRE "importe_neto_linea" = columna 'Importe total' (0.0 si pone 0,00 €). Si la columna 'Formato' empieza por '1 ' (ej. '1 BOLSA', '1 FRASCO', '1 RETRACTIL', '1 KILO'), "cantidad" = Unidades entregadas (ej. en '40/40' pon 40; si Unidades trae peso decimal tipo '1,46/1,35' con '1 KILO', pon 1.46 y "unidad": "KG") y "precio_final" = 'Importe unitario (neto)'. PERO si 'Formato' lleva un multiplicador > 1 (ej. '2 FRASCO', '3 FRASCO', '2 BOLSA', '4 RETRACTIL', '2 RETRACTIL'), 'Importe unitario (neto)' es el precio de 1 unidad suelta y 'Importe total' = Unidades × N_Formato × Importe unitario (ej. 3/3 con '2 FRASCO' a 1.90 € son 6 frascos = 11.40 €; 1/1 con '4 RETRACTIL' a 1.33 € son 4 retractiles = 5.30 €; 1/1 con '2 BOLSA' a 1.60 € son 2 bolsas = 3.19 €). Pon OBLIGATORIAMENTE "cantidad" = Unidades × N_Formato (6, 4, 3, 2...), "subunidades_neto" = ese total (6, 4, 3, 2...), "precio_neto_subunidad" = Importe unitario (neto), y "precio_final" = importe_neto_linea / cantidad, verificando SIEMPRE que cantidad * precio_final ≈ Importe total. Si la línea está bajo 'ARTÍCULOS NO ENTREGADOS' con '0/8' e 'Importe total' = '0,00 €', pon "cantidad": 0.0, "importe_neto_linea": 0.0, "tachado": true y "motivo_tachado": "No entregado (0/8, ya 0.00 € en albarán)".
                         14. REGLA DE FECHA REAL Y CLIENTE (PROHIBIDO INVENTAR O CONFUNDIR CÓDIGOS): En MAKRO el código '16/785321' bajo 'Datos del cliente' es el CÓDIGO DE CLIENTE, JAMÁS una fecha. Busca la fecha real en 'Fecha de entrega: DD/MM/AAAA' (o 'Fecha de pedido' si no hay entrega) mirando TODAS las páginas adjuntas (la página 1 suele traer la fecha aunque se haya puesto detrás). Si el documento NO trae fecha legible en ninguna hoja, devuelve "fecha_albaran": "" (NUNCA pongas la fecha de hoy). NUNCA pongas 'BLITZ FOOD', 'BLITZ BURGER' ni el nombre del destinatario como 'proveedor'.
                         15. REGLA DE LÍNEAS TACHADAS O MODIFICADAS A MANO (CRÍTICO PARA CONCILIAR FACTURAS): Si ves una línea de artículo TACHADA a bolígrafo/lápiz o con anotación manual de incidencia/no entrega (como 'E.P', 'NO', 'FALTA', cantidad corregida a mano o tachada), EXTRÁELA igualmente en 'articulos' poniendo OBLIGATORIAMENTE "tachado": true y "motivo_tachado": "<descripción corta, ej. 'Línea tachada a bolígrafo (E.P)'>". Si el artículo está normal y sin tachaduras pon "tachado": false y "motivo_tachado": "".
                         16. REGLA ESPECIAL COCA-COLA EUROPACIFIC PARTNERS (SUBUNIDADES/NETO — PROHIBIDO USAR EL PRECIO BRUTO DE ARRIBA): En los albaranes de COCA-COLA, el 'PRECIO' e 'IMPORTE' de la primera fila de cada artículo son BRUTOS sin descuentos (ej. 18.24 / 145.92, ¡JAMÁS usarlos!). Cada artículo incluye debajo 'Dto. Base', 'Punto Verde' y una última línea llamada 'SUBUNIDADES/NETO' con 3 números: subunidades servidas, precio neto unitario tras descuentos, e importe neto total de la línea (ej.: 'SUBUNIDADES/NETO   192   0,348   66,81'). Extrae SIEMPRE: "cantidad" = las cajas/bultos de la primera fila (ej. 8.0), "unidad": "CAJA", "subunidades_neto": 192, "precio_neto_subunidad": 0.348, "importe_neto_linea": 66.81, y "precio_final" = importe_neto_linea / cantidad (precio NETO de 1 caja con descuento y Punto Verde incluidos, ej. 66.81 / 8 = 8.3513). Para otros proveedores que no tengan fila SUBUNIDADES/NETO, pon 0 en esos 3 campos opcionales.
@@ -3236,12 +3240,12 @@ if seccion_activa == "📡 Radar de Albaranes":
                                 else:
                                     _ya_en_subuds = (
                                         factor > 1.0
-                                        and ud_leida in ["BOTELLA", "BOTELLAS", "BOTE", "BOTES", "FRASCO", "FRASCOS", "BOLSA", "BOLSAS", "PAQUETE", "PAQUETES", "UNIDAD", "UNIDADES", "UD", "UDS"]
+                                        and ud_leida in ["BOTELLA", "BOTELLAS", "BOTE", "BOTES", "FRASCO", "FRASCOS", "BOLSA", "BOLSAS", "PAQUETE", "PAQUETES", "RETRACTIL", "RETRACTILES", "UNIDAD", "UNIDADES", "UD", "UDS"]
                                         and float(articulo.get("subunidades_neto", 0) or 0) > 0
                                         and abs(cant_float - float(articulo.get("subunidades_neto", 0) or 0)) < 0.01
                                     )
                                     val_calc = cant_float if _ya_en_subuds else (cant_float * factor)
-                                    unidades_discretas = ["CAJAS", "BANDEJAS", "BOLSAS", "BOTELLAS", "ESTUCHE", "BOTE", "GARRAFA", "ROLLOS", "UNIDADES", "TARRINA", "TARRINAS", "FRASCO", "FRASCOS", "CUBO", "BRIK", "PAQUETES", "PQ"]
+                                    unidades_discretas = ["CAJAS", "BANDEJAS", "BOLSAS", "BOTELLAS", "ESTUCHE", "BOTE", "GARRAFA", "ROLLOS", "UNIDADES", "TARRINA", "TARRINAS", "FRASCO", "FRASCOS", "CUBO", "BRIK", "PAQUETES", "PQ", "RETRACTIL", "RETRACTILES"]
                                     if uinv in unidades_discretas:
                                         val_calc = int(round(val_calc))
                                     else:
@@ -3459,7 +3463,14 @@ if seccion_activa == "📡 Radar de Albaranes":
                     with col_b2:
                         accion_archivar = st.button("⚠️ Forzar Archivo (No es duplicado)", type="secondary", disabled=not confirmar_forzar, key=f"btn_forzar_{archivo_actual}", use_container_width=True)
                 else:
-                    accion_archivar = st.button("✅ Archivar Albarán", type="primary", key=f"btn_arch_normal_{archivo_actual}", use_container_width=True)
+                    confirmar_descuadre = True
+                    if _base_doc_ia > 0.0 and abs(_diff_bi) > 0.50:
+                        confirmar_descuadre = st.checkbox(
+                            f"🔐 El total calculado ({total_bi_preview:.2f} €) descuadra {_diff_bi:+.2f} € respecto al documento ({_base_esperada:.2f} €). Confirmo que he revisado las líneas antes de archivar",
+                            value=False,
+                            key=f"chk_confirmar_descuadre_{archivo_actual}",
+                        )
+                    accion_archivar = st.button("✅ Archivar Albarán", type="primary", disabled=not confirmar_descuadre, key=f"btn_arch_normal_{archivo_actual}", use_container_width=True)
 
                 if accion_archivar and not st.session_state.get("fecha_albaran_valida", True):
                     st.error("🛑 Corrige la Fecha del Documento (DD/MM/AAAA) antes de archivar para evitar errores en consumos.")
@@ -3499,7 +3510,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                                         val_calc = round(cant * factor, 2)
                                 else:
                                     val_calc = cant * factor
-                                    unidades_discretas = ["CAJAS", "BANDEJAS", "BOLSAS", "BOTELLAS", "ESTUCHE", "BOTE", "GARRAFA", "ROLLOS", "UNIDADES", "TARRINA", "TARRINAS", "FRASCO", "FRASCOS", "CUBO", "BRIK", "PAQUETES", "PQ"]
+                                    unidades_discretas = ["CAJAS", "BANDEJAS", "BOLSAS", "BOTELLAS", "ESTUCHE", "BOTE", "GARRAFA", "ROLLOS", "UNIDADES", "TARRINA", "TARRINAS", "FRASCO", "FRASCOS", "CUBO", "BRIK", "PAQUETES", "PQ", "RETRACTIL", "RETRACTILES"]
                                     if uinv in unidades_discretas:
                                         val_calc = int(round(val_calc))
                                     else:

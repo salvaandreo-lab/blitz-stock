@@ -1631,7 +1631,18 @@ def test_22_makro_multiformato_no_entregados_424_45(src, ns):
     zan_edit["cantidad"] = 2.0
     assert calc_sub(zan_edit) == round(2.0 * float(zan["precio_final"]), 2)
 
-    assert '"FRASCO"' in src and '"BOLSA"' in src and "no_facturado_origen" in src
+    assert '"FRASCO"' in src and '"BOLSA"' in src and '"RETRACTIL"' in src and "no_facturado_origen" in src
+    assert "chk_confirmar_descuadre_" in src, "Falta bloqueo/confirmación ante descuadre > 0.50 € vs documento"
+
+    # Recuperación de 4 RETRACTIL (B.BAS NEG ARO 85X105) y peso variable (REPOLLO RIZADO 1,46/1,35) de Makro 9-265686909
+    crudos_909 = [
+        {"nombre": "B.BAS NEG ARO 85X105 100L 10U", "cantidad": 1.0, "unidad": "RETRACTIL", "precio_final": 1.33, "importe_neto_linea": 5.30, "tachado": False},
+        {"nombre": "REPOLLO RIZADO MC CJ/KG", "cantidad": 1.0, "unidad": "KG", "precio_final": 1.86, "importe_neto_linea": 2.72, "tachado": False},
+    ]
+    proc_909 = procesar(crudos_909, "MAKRO")
+    by_909 = {a["nombre"]: a for a in proc_909}
+    assert by_909["B.BAS NEG ARO 85X105 100L 10U"]["cantidad"] == 4.0 and calc_sub(by_909["B.BAS NEG ARO 85X105 100L 10U"]) == 5.30, by_909
+    assert by_909["REPOLLO RIZADO MC CJ/KG"]["cantidad"] == 1.46 and calc_sub(by_909["REPOLLO RIZADO MC CJ/KG"]) == 2.72, by_909
 
 
 def test_23_modulo_proveedores_dinamico(src, ns):
