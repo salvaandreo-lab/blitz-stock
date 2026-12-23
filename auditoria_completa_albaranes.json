@@ -3734,5 +3734,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Food Truck Grande",
+    "fecha": "23/12/2026",
+    "numero_albaran": "1 008186",
+    "numero_secundario": "1-006405",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 667.06,
+    "archivo": "Escaneado_ 20261223-1058.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Food Truck Grande",
+    "hash_md5": ""
   }
 ]
