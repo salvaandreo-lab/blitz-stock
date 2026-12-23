@@ -3804,5 +3804,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Joaquín Ayora",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "22/12/2026",
+    "numero_albaran": "ALV261228222",
+    "numero_secundario": "Ped: PV261233514",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 253.64,
+    "archivo": "Escaneado_ 20261223-1859-02.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
