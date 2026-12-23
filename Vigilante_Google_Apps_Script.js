@@ -105,10 +105,12 @@ function vigilarAlbaranes() {
           continue;
         }
 
-        // 4. Evitar duplicar avisos si el vigilante local ya subió el archivo exacto a GitHub
-        const originalPath = `${folderName}/${fileName}`;
-        if (comprobarExisteEnGithub(originalPath, CONFIG)) {
-          Logger.log(`Ya presente en GitHub (omitido para no duplicar Telegram): ${originalPath}`);
+        // 4. Evitar duplicar avisos SOLO si el contenido exacto ya está en GitHub; si es otro escaneo en el mismo minuto, renombrar
+        const blob = file.getBlob();
+        const bytes = blob.getBytes();
+        const resolucionPre = resolverDestinoUnicoGithub(folderName, fileName, bytes, CONFIG);
+        if (resolucionPre.status === "duplicate") {
+          Logger.log(`Ya presente en GitHub con mismo contenido (omitido): ${resolucionPre.path}`);
           processedIds.push(fileId);
           continue;
         }
@@ -116,15 +118,16 @@ function vigilarAlbaranes() {
         const lock = LockService.getScriptLock();
         lock.waitLock(10000);
         try {
-          let githubPath = originalPath;
-          let nombreFinal = fileName;
-          if (comprobarExisteEnGithub(githubPath, CONFIG)) {
+          const resolucion = resolverDestinoUnicoGithub(folderName, fileName, bytes, CONFIG);
+          if (resolucion.status === "duplicate") {
             processedIds.push(fileId);
             continue;
           }
+          const githubPath = resolucion.path;
+          const nombreFinal = resolucion.nombre;
 
           Logger.log(`Nuevo albarán detectado: ${nombreFinal} en ${centroNombre}`);
-          const subido = subirAGithub(file, githubPath, `Nuevo albarán en ${centroNombre}: ${nombreFinal}`, CONFIG);
+          const subido = subirAGithub(blob, githubPath, `Nuevo albarán en ${centroNombre}: ${nombreFinal}`, CONFIG);
           if (subido) {
             enviarTelegram(centroNombre, nombreFinal, CONFIG);
             Logger.log(`Subido con éxito a GitHub: ${githubPath}`);
@@ -146,7 +149,7 @@ function vigilarAlbaranes() {
   props.setProperty("PROCESSED_FILE_IDS", processedIds.join(","));
 }
 
-function comprobarExisteEnGithub(path, CONFIG) {
+function obtenerInfoGithub(path, CONFIG) {
   const cleanPath = path.split("/").map(encodeURIComponent).join("/");
   const url = `https://api.github.com/repos/${CONFIG.GITHUB_REPO}/contents/${cleanPath}`;
   const options = {
@@ -162,15 +165,74 @@ function comprobarExisteEnGithub(path, CONFIG) {
     const resp = UrlFetchApp.fetch(url, options);
     const code = resp.getResponseCode();
     if (code === 401 || code === 403) {
-      notificarFalloCritico(`GitHub rechazó GITHUB_TOKEN (HTTP ${code}) en comprobarExisteEnGithub.`, CONFIG);
+      notificarFalloCritico(`GitHub rechazó GITHUB_TOKEN (HTTP ${code}) en obtenerInfoGithub.`, CONFIG);
     }
-    return code === 200;
+    if (code === 200) {
+      const data = JSON.parse(resp.getContentText() || "{}");
+      return {
+        exists: true,
+        size: Number(data.size || 0),
+        sha: String(data.sha || "")
+      };
+    }
+    return { exists: false, size: 0, sha: "" };
   } catch (e) {
     if (e && String(e.message || e).indexOf("GITHUB_TOKEN") !== -1) {
       throw e;
     }
-    return false;
+    return { exists: false, size: 0, sha: "" };
   }
+}
+
+function calcularGitBlobSha(bytes) {
+  const header = Utilities.newBlob(`blob ${bytes.length}\0`).getBytes();
+  const combinado = header.concat(bytes);
+  const digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_1, combinado);
+  return digest.map(b => ((b < 0 ? b + 256 : b).toString(16)).padStart(2, "0")).join("");
+}
+
+function _mismoContenidoGithub(info, bytes, shaCache) {
+  if (!info || !info.exists) return false;
+  if (info.size !== bytes.length) return false;
+  if (!info.sha) return true;
+  if (!shaCache.val) {
+    shaCache.val = calcularGitBlobSha(bytes);
+  }
+  return info.sha === shaCache.val;
+}
+
+function resolverDestinoUnicoGithub(folderName, fileName, bytes, CONFIG) {
+  const shaCache = { val: "" };
+  const originalPath = `${folderName}/${fileName}`;
+  const info0 = obtenerInfoGithub(originalPath, CONFIG);
+  if (!info0.exists) {
+    return { status: "upload", path: originalPath, nombre: fileName };
+  }
+  if (_mismoContenidoGithub(info0, bytes, shaCache)) {
+    return { status: "duplicate", path: originalPath, nombre: fileName };
+  }
+
+  const dotIdx = fileName.lastIndexOf(".");
+  const baseRaw = dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName;
+  const ext = dotIdx > 0 ? fileName.slice(dotIdx) : "";
+  const base = baseRaw.replace(/\s*\(\d+\)$/, "").trim() || baseRaw;
+
+  for (let k = 1; k <= 20; k++) {
+    const candNom = `${base} (${k})${ext}`;
+    const candPath = `${folderName}/${candNom}`;
+    const infoK = obtenerInfoGithub(candPath, CONFIG);
+    if (!infoK.exists) {
+      return { status: "upload", path: candPath, nombre: candNom };
+    }
+    if (_mismoContenidoGithub(infoK, bytes, shaCache)) {
+      return { status: "duplicate", path: candPath, nombre: candNom };
+    }
+  }
+  return { status: "upload", path: `${folderName}/${base}_${Date.now()}${ext}`, nombre: `${base}_${Date.now()}${ext}` };
+}
+
+function comprobarExisteEnGithub(path, CONFIG) {
+  return obtenerInfoGithub(path, CONFIG).exists;
 }
 
 function subirAGithub(fileOrBlob, path, commitMessage, CONFIG) {

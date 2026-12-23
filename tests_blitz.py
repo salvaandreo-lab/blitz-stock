@@ -754,7 +754,13 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
     import sync_repo as sr_chk
     with open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8") as f_p:
         p_src_chk = f_p.read()
-    assert "def _archivos_ya_registrados" in open(os.path.join(BASE_DIR, "sync_repo.py"), encoding="utf-8").read()
+    sync_src_chk = open(os.path.join(BASE_DIR, "sync_repo.py"), encoding="utf-8").read()
+    js_src_chk = open(os.path.join(BASE_DIR, "Vigilante_Google_Apps_Script.js"), encoding="utf-8").read()
+    assert "def _archivos_ya_registrados" in sync_src_chk and "def git_blob_sha" in sync_src_chk and "def obtener_info_github" in sync_src_chk
+    assert "os.path.getsize(ruta_local) != int(gh_size)" in sync_src_chk, "descargar_archivos_de_github debe refrescar si cambia el tamaño en GitHub"
+    assert sr_chk.git_blob_sha(b"hola") != sr_chk.git_blob_sha(b"hola2")
+    assert "resolverDestinoUnicoGithub" in js_src_chk and "calcularGitBlobSha" in js_src_chk, "Apps Script debe comparar SHA/tamaño en colisiones de nombre"
+    assert "def _resolver_nombre_libre_colision" in notif_txt and "shas_gh" in notif_txt, "notificaciones.py debe resolver colisiones mismo minuto por SHA"
     reg_chk = sr_chk._archivos_ya_registrados()
     assert "Escaneado_ 20261210-1207.jpg" in reg_chk, "Falta archivo partido con '+' en _archivos_ya_registrados"
     idx_sync_btn = p_src_chk.index('st.button("🔄 Sincronizar Albaranes"')

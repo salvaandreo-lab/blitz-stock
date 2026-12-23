@@ -56,23 +56,66 @@ def _log_vigilante(msg):
         pass
 
 
+def _resolver_nombre_libre_colision(carpeta, nom_archivo, nombres_ocupados_gh):
+    """Genera un nombre libre estilo '(1)', '(2)' si otro archivo distinto ocupa nom_archivo."""
+    base, ext = os.path.splitext(nom_archivo)
+    base_limpio = re.sub(r"\s*\(\d+\)$", "", base).strip() or base
+    for k in range(1, 50):
+        cand = f"{base_limpio} ({k}){ext}"
+        if cand not in nombres_ocupados_gh and not os.path.exists(os.path.join(carpeta, cand)):
+            return cand
+    return f"{base_limpio}_{int(time.time())}{ext}"
+
+
 def procesar_nuevo_albaran(ruta_completa, notificar=True):
+    carpeta_dir = os.path.dirname(ruta_completa)
     nom_archivo = os.path.basename(ruta_completa)
-    nom_carpeta = os.path.basename(os.path.dirname(ruta_completa))
+    nom_carpeta = os.path.basename(carpeta_dir)
     centro = MAPA_CENTROS.get(nom_carpeta, nom_carpeta)
     rel_path = os.path.join(nom_carpeta, nom_archivo)
     
     print(f"\n[ALBARÁN DETECTADO] {nom_archivo} en {centro}")
     _log_vigilante(f"Detectado {rel_path}")
+
+    ya_en_nube = False
+    try:
+        import sync_repo
+        with open(ruta_completa, "rb") as _f_b:
+            local_bytes = _f_b.read()
+        info_gh = sync_repo.obtener_info_github(rel_path)
+        if info_gh.get("exists"):
+            local_sha = sync_repo.git_blob_sha(local_bytes)
+            if info_gh.get("size") == len(local_bytes) and info_gh.get("sha") == local_sha:
+                ya_en_nube = True
+            else:
+                # Colisión de mismo nombre (p.ej. 2 hojas escaneadas en el mismo minuto HH:MM)
+                url_dir = f"https://api.github.com/repos/{sync_repo.REPO}/contents/{nom_carpeta}"
+                req_d = urllib.request.Request(url_dir, headers=sync_repo.headers, method="GET")
+                en_gh_map = {}
+                try:
+                    with urllib.request.urlopen(req_d, timeout=8) as r_d:
+                        items_d = json.loads(r_d.read().decode("utf-8"))
+                    if isinstance(items_d, list):
+                        en_gh_map = {it.get("name"): it.get("sha") for it in items_d if it.get("type") == "file"}
+                except Exception:
+                    pass
+                if local_sha in set(en_gh_map.values()):
+                    ya_en_nube = True
+                else:
+                    nuevo_nom = _resolver_nombre_libre_colision(carpeta_dir, nom_archivo, set(en_gh_map.keys()))
+                    nueva_ruta = os.path.join(carpeta_dir, nuevo_nom)
+                    try:
+                        os.rename(ruta_completa, nueva_ruta)
+                        _log_vigilante(f"Colisión mismo nombre resuelta: {nom_archivo} -> {nuevo_nom}")
+                        ruta_completa = nueva_ruta
+                        nom_archivo = nuevo_nom
+                        rel_path = os.path.join(nom_carpeta, nom_archivo)
+                    except Exception as e_ren:
+                        _log_vigilante(f"No se pudo renombrar colisión {nom_archivo}: {e_ren}")
+    except Exception:
+        pass
     
     if notificar:
-        # Evitar doble Telegram si Google Apps Script ya subió exactamente este archivo a GitHub
-        ya_en_nube = False
-        try:
-            from sync_repo import existe_en_github
-            ya_en_nube = existe_en_github(rel_path)
-        except Exception:
-            pass
         if not ya_en_nube:
             # 1. ENVIAR AVISO INMEDIATO A TELEGRAM (HTML escapado y UTF-8)
             mensaje = (
@@ -135,20 +178,43 @@ def sincronizar_pendientes_con_github():
         for carpeta, locales in carpetas_con_archivos:
             nom_carpeta = os.path.basename(carpeta)
             url = f"https://api.github.com/repos/{sync_repo.REPO}/contents/{nom_carpeta}"
-            en_gh = set()
+            en_gh = {}
             try:
                 req = urllib.request.Request(url, headers=sync_repo.headers, method="GET")
                 with urllib.request.urlopen(req, timeout=8) as r:
                     items = json.loads(r.read().decode("utf-8"))
                 if isinstance(items, list):
-                    en_gh = {it.get("name") for it in items if it.get("type") == "file"}
+                    en_gh = {it.get("name"): str(it.get("sha") or "") for it in items if it.get("type") == "file"}
             except urllib.error.HTTPError as e:
                 if e.code != 404:
                     continue
             except Exception:
                 continue
 
-            faltantes = [f for f in locales if f not in en_gh]
+            shas_gh = set(en_gh.values())
+            faltantes = []
+            for f in list(locales):
+                if f not in en_gh:
+                    faltantes.append(f)
+                    continue
+                ruta_f = os.path.join(carpeta, f)
+                try:
+                    with open(ruta_f, "rb") as _fb:
+                        sha_loc = sync_repo.git_blob_sha(_fb.read())
+                except Exception:
+                    continue
+                if sha_loc != en_gh[f] and sha_loc not in shas_gh:
+                    # Archivo distinto en disco con el mismo nombre que otro ya en GitHub -> renombrar y subir sin machacar
+                    nuevo_f = _resolver_nombre_libre_colision(carpeta, f, set(en_gh.keys()))
+                    try:
+                        os.rename(ruta_f, os.path.join(carpeta, nuevo_f))
+                        _log_vigilante(f"Resuelta colisión en reconciliación: {nom_carpeta}/{f} -> {nuevo_f}")
+                        en_gh[nuevo_f] = sha_loc
+                        shas_gh.add(sha_loc)
+                        faltantes.append(nuevo_f)
+                    except Exception:
+                        pass
+
             if not faltantes:
                 continue
 

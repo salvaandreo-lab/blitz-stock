@@ -106,17 +106,49 @@ def enviar_telegram_seguro(texto, parse_mode="HTML", timeout=6):
     return ok_total
 
 
-def existe_en_github(file_name):
-    """Comprueba de forma segura si un archivo ya existe en el repositorio GitHub."""
+def git_blob_sha(data_bytes):
+    """Calcula el SHA-1 exacto de un blob Git para comparar contenidos con GitHub API."""
+    import hashlib
+    if data_bytes is None:
+        return ""
+    header = f"blob {len(data_bytes)}\0".encode("ascii")
+    return hashlib.sha1(header + data_bytes).hexdigest()
+
+
+def obtener_info_github(file_name):
+    """Obtiene metadatos ({exists, size, sha}) de un archivo en GitHub."""
     clean_path = file_name.replace("\\", "/").strip().lstrip("/")
     quoted_path = "/".join(urllib.parse.quote(part) for part in clean_path.split("/"))
     url = f"https://api.github.com/repos/{REPO}/contents/{quoted_path}"
     try:
         req = urllib.request.Request(url, headers=headers, method="GET")
         with urllib.request.urlopen(req, timeout=6) as resp:
-            return resp.status == 200
+            if resp.status != 200:
+                return {"exists": False}
+            data = json.loads(resp.read().decode("utf-8"))
+            if isinstance(data, dict):
+                return {
+                    "exists": True,
+                    "size": int(data.get("size") or 0),
+                    "sha": str(data.get("sha") or ""),
+                    "name": str(data.get("name") or ""),
+                }
+            return {"exists": True, "size": 0, "sha": ""}
     except Exception:
+        return {"exists": False}
+
+
+def existe_en_github(file_name, local_bytes=None):
+    """Comprueba de forma segura si un archivo (y opcionalmente su contenido exacto) ya existe en GitHub."""
+    info = obtener_info_github(file_name)
+    if not info.get("exists"):
         return False
+    if local_bytes is not None:
+        if info.get("size") != len(local_bytes):
+            return False
+        if info.get("sha") and info.get("sha") != git_blob_sha(local_bytes):
+            return False
+    return True
 
 
 def actualizar_json_con_merge(file_name, patch_fn, commit_msg=None):
@@ -597,7 +629,11 @@ def descargar_archivos_de_github(carpetas_relativas):
                         archivos_en_github.add(nom)
                         dl_url = it.get("download_url")
                         ruta_local = os.path.join(local_folder, nom)
-                        if not os.path.isfile(ruta_local):
+                        gh_size = it.get("size")
+                        debe_descargar = (not os.path.isfile(ruta_local)) or (
+                            gh_size is not None and os.path.getsize(ruta_local) != int(gh_size)
+                        )
+                        if debe_descargar:
                             req_dl = urllib.request.Request(dl_url, headers=headers)
                             with urllib.request.urlopen(req_dl, timeout=12) as r_dl:
                                 data = r_dl.read()

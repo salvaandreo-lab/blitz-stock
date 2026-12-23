@@ -102,6 +102,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - `panel.py` debe descargar siempre `Registro_Albaranes_Compras.csv` **antes** de `descargar_archivos_de_github()`, y `sync_repo.descargar_archivos_de_github()` debe omitir cualquier archivo ya presente en `_archivos_ya_registrados()` para evitar falsos avisos de *"albaranes nuevos"*.
    - Mantener `RETRACTIL` / `RETRACTILES` en la Regla 13, `_ya_en_subuds` y `unidades_discretas`, recuperación de peso decimal `KG` (`1,46/1,35`) en `procesar_articulos_albaran_ia()`, y la confirmación obligatoria `chk_confirmar_descuadre_` cuando el total calculado difiere en más de `±0,50 €` respecto a `base_imponible_documento`. Validado por `test_15` y `test_22`.
 
+24. **Anti-Colisión de Hojas Multipágina Escaneadas en el Mismo Minuto (`sync_repo.py`, `notificaciones.py`, `Vigilante_Google_Apps_Script.js`):**
+   - Nunca comprobar existencia en GitHub solo por nombre de ruta cuando dos hojas (`1/2` y `2/2`) se escanean en el mismo minuto (`HH:MM`) y reciben el mismo nombre base (`Escaneado_YYYYMMDD-HHMM.jpg`).
+   - `Vigilante_Google_Apps_Script.js` (`resolverDestinoUnicoGithub` + `calcularGitBlobSha`), `notificaciones.py` (`procesar_nuevo_albaran` + `sincronizar_pendientes_con_github` + `_resolver_nombre_libre_colision`), y `sync_repo.py` (`obtener_info_github` + `git_blob_sha`) deben comparar `size` y Git blob `sha`, renombrando automáticamente el segundo archivo a `... (1).jpg`, `... (2).jpg` si su contenido difiere, y `descargar_archivos_de_github()` debe re-descargar si el `size` en GitHub difiere del archivo local. Validado por `test_15`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
