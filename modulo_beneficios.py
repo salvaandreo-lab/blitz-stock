@@ -611,7 +611,14 @@ def _mes_de_fecha(fecha_str, fallback_texto=""):
     return ""
 
 
+def _es_factura_delivery_comision(row_fv):
+    prov_n = _norm_txt(normalizar_proveedor_factura(row_fv.get("Proveedor", "")))
+    return any(k in prov_n for k in ("just eat", "justeat", "glovo", "uber eats", "ubereats", "uber portier"))
+
+
 def _es_factura_fijo_o_suministro(row_fv):
+    if _es_factura_delivery_comision(row_fv):
+        return False
     sem = str(row_fv.get("Estado_Semaforo", "") or "").strip().upper()
     if sem == "AZUL":
         return True

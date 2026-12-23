@@ -839,6 +839,16 @@ def test_16_modulo_facturas_y_cruce(src):
     assert res_mak_visor["archivos_albaranes"][0]["archivo"] == "Escaneado_ 20261210-1207.jpg"
     raw_alb_vis, orig_alb_vis = mf.recuperar_archivo_albaran("Escaneado_ 20261210-1207.jpg", centro="Blitz Juan de Borbón")
     assert raw_alb_vis and len(raw_alb_vis) > 10000 and orig_alb_vis, "No recuperó la imagen del albarán 9-265686909"
+    res_azul_tel = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Telefónica",
+        "numero_factura": "TA7PB0187773",
+        "fecha_factura": "19/12/2026",
+        "centro": "Blitz Juan de Borbón",
+        "sin_albaran": True,
+        "base_imponible_total": 46.20,
+        "total_factura": 55.90,
+    }, compras=compras, validadas=[])
+    assert res_azul_tel["semaforo"] == "AZUL" and "📍 Blitz Juan de Borbón" in res_azul_tel["resumen_albaranes"], res_azul_tel
     res_morales_39256 = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
         "numero_factura": "M 18479/26",
@@ -1302,12 +1312,20 @@ Cotización Adicional MEI 2.862,19 0,15 4,29 2.862,19 0,75 21,47"""
             "base_albaranes_app": 0.0, "diferencia_total": 0.0, "semaforo": "AZUL", "ids_conciliados": [],
             "motivos": ["Alquiler local"],
         }, archivo_nombre="alq_nov.pdf", ruta_csv=fac_tmp)
+        # Factura de plataforma delivery (ej. Just-Eat Spain S.L.U.) validada en AZUL NO debe duplicarse en suministros_y_fijos
+        _mf_dedup.guardar_factura_validada({
+            "fecha_factura": "06/12/2026", "proveedor": "Just-Eat Spain S.L.U.", "centro": "Blitz Juan de Borbón",
+            "numero_factura": "OF-ES-26-0004232016", "base_imponible_factura": 115.11, "total_factura": 139.28,
+            "base_albaranes_app": 0.0, "diferencia_total": 0.0, "semaforo": "AZUL", "ids_conciliados": [],
+            "motivos": ["Comisión delivery"],
+        }, archivo_nombre="je_dic.pdf", ruta_csv=fac_tmp)
         orig_fac_path = mb.ARCHIVO_FACTURAS_VALIDADAS
         try:
             mb.ARCHIVO_FACTURAS_VALIDADAS = fac_tmp
             res_anti_dup = mb.calcular_beneficios_periodo("2026-12")
             assert abs(res_anti_dup["centros"]["General"]["suministros_y_fijos"] - 1005.50) <= 0.01, res_anti_dup["centros"]["General"]
             assert abs(res_anti_dup["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_anti_dup["centros"]["Blitz Ronda Sur"]
+            assert abs(res_anti_dup["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] - 1064.66) <= 0.01, res_anti_dup["centros"]["Blitz Juan de Borbón"]
             assert not res_anti_dup["centros"]["Blitz Ronda Sur"]["facturas_detalle"], "Factura de noviembre no debe caer en diciembre por Fecha_Validacion"
             res_nov_tmp = mb.calcular_beneficios_periodo("2026-11")
             assert abs(res_nov_tmp["centros"]["Blitz Ronda Sur"]["suministros_y_fijos"] - 1145.23) <= 0.01, res_nov_tmp["centros"]["Blitz Ronda Sur"]

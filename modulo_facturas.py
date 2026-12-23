@@ -487,11 +487,16 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             if (tipo_gasto and tipo_gasto.lower() != "mercancía" and tipo_gasto.lower() != "mercancia")
             else _tipo_dyn_map.get(prov_fac, _TIPO_GASTO_POR_PROVEEDOR.get(prov_fac, "Suministro / Gasto fijo"))
         )
+        centro_azul = centro_fac or "Desconocido"
+        _pn_deliv = _norm_txt(prov_fac)
+        motivos_azul = [f"{etq_tipo} sin albarán asociado (no requiere cruce en Radar de Albaranes)."]
+        if any(k in _pn_deliv for k in ("just eat", "justeat", "glovo", "uber eats", "ubereats", "uber portier")):
+            motivos_azul.append("Comisión de plataforma delivery (ya calculada automáticamente sobre ventas en Beneficios; validarla aquí no la duplicará).")
         return {
             "proveedor": prov_fac,
             "numero_factura": num_fac,
             "fecha_factura": fecha_fac,
-            "centro": centro_fac or "Desconocido",
+            "centro": centro_azul,
             "es_abono": False,
             "sin_albaran": True,
             "tipo_gasto": etq_tipo,
@@ -500,7 +505,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             "base_albaranes_app": 0.0,
             "diferencia_total": 0.0,
             "semaforo": "AZUL",
-            "motivos": [f"{etq_tipo} sin albarán asociado (no requiere cruce en Radar de Albaranes)."],
+            "motivos": motivos_azul,
             "detalles": [{
                 "Albarán Factura": "-",
                 "Albarán App": "N/A (Sin albarán)",
@@ -508,12 +513,12 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
                 "Base Factura (€)": bi_fac,
                 "Base App (€)": 0.0,
                 "Diferencia (€)": 0.0,
-                "Centro App": centro_fac or "Desconocido",
+                "Centro App": centro_azul,
                 "Estado": "🔵 Suministro / Gasto fijo sin albarán",
                 "Notas / Incidencia": etq_tipo,
             }],
             "ids_conciliados": [],
-            "resumen_albaranes": "Suministro / Gasto fijo sin albarán",
+            "resumen_albaranes": f"Suministro / Gasto fijo sin albarán · 📍 {centro_azul}",
             "ya_validada": False,
         }
 
@@ -2114,12 +2119,20 @@ def render_modulo_facturas():
                         etiq_est = "REVISAR DIFERENCIA"
                 else:
                     etiq_est = "BLOQUEADA / FALTA ALBARÁN"
-                res_albs_txt = r.get("resumen_albaranes") or "Sin albarán emparejado"
-                titulo_exp = (
-                    f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
-                    f"({r['fecha_factura'] or '-'}) ➔ {res_albs_txt} · {r['base_imponible_factura']:.2f} € vs {r['base_albaranes_app']:.2f} € "
-                    f"(Dif: {r['diferencia_total']:+.2f} €)"
-                )
+                if sem == "AZUL":
+                    centro_lbl_az = str(r.get("centro") or "Desconocido").strip()
+                    res_albs_txt = f"Suministro / Gasto fijo sin albarán · 📍 {centro_lbl_az}"
+                    titulo_exp = (
+                        f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
+                        f"({r['fecha_factura'] or '-'}) ➔ {res_albs_txt} · {r['base_imponible_factura']:.2f} €"
+                    )
+                else:
+                    res_albs_txt = r.get("resumen_albaranes") or "Sin albarán emparejado"
+                    titulo_exp = (
+                        f"{icono} {etiq_est} | {r['proveedor']} · Fac. {r['numero_factura'] or 'S/N'} "
+                        f"({r['fecha_factura'] or '-'}) ➔ {res_albs_txt} · {r['base_imponible_factura']:.2f} € vs {r['base_albaranes_app']:.2f} € "
+                        f"(Dif: {r['diferencia_total']:+.2f} €)"
+                    )
                 with st.expander(titulo_exp, expanded=(sem not in ("VERDE", "AZUL") or len(res_list) <= 3)):
                     if sem == "AZUL":
                         st.info(f"🔵 {' | '.join(r.get('motivos') or ['Suministro / gasto fijo sin albarán asociado.'])}")
