@@ -2319,8 +2319,8 @@ if seccion_activa == "📡 Radar de Albaranes":
         import importlib
         import sync_repo
         importlib.reload(sync_repo)
-        sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
         sync_repo.descargar_csvs_maestros(ttl_segundos=25)
+        sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
     except Exception as e_sync_ini:
         print(f"Error sincronizando al inicio: {e_sync_ini}")
 
@@ -2335,8 +2335,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                     import importlib
                     import sync_repo
                     importlib.reload(sync_repo)
-                    nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
                     sync_repo.descargar_csvs_maestros(force=True)
+                    nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
                     if nuevos:
                         st.success(f"¡{len(nuevos)} albarán(es) nuevo(s) descargado(s)!")
                     else:
@@ -2433,8 +2433,8 @@ if seccion_activa == "📡 Radar de Albaranes":
                     import importlib
                     import sync_repo
                     importlib.reload(sync_repo)
-                    nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
                     sync_repo.descargar_csvs_maestros(force=True)
+                    nuevos = sync_repo.descargar_archivos_de_github(["Entrada_Juan_Borbon", "Entrada_Ronda_Sur", "Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Albaranes_Pendientes"])
                     if nuevos:
                         st.success(f"¡Se han descargado {len(nuevos)} albarán(es) nuevo(s)!")
                     else:

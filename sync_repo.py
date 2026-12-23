@@ -552,11 +552,31 @@ def delete_file_from_github(file_name, commit_msg=None):
             return False
     return False
 
+def _archivos_ya_registrados():
+    """Lee los nombres de archivo ya archivados en Registro_Albaranes_Compras.csv."""
+    import csv
+    reg = set()
+    p_comp = os.path.join(BASE_DIR, "Registro_Albaranes_Compras.csv")
+    if os.path.isfile(p_comp):
+        try:
+            with open(p_comp, "r", encoding="utf-8-sig") as f_r:
+                for row in csv.DictReader(f_r):
+                    arch = str(row.get("Archivo", "") or "").strip()
+                    for part in arch.split("+"):
+                        ps = part.strip()
+                        if ps:
+                            reg.add(ps)
+        except Exception:
+            pass
+    return reg
+
+
 def descargar_archivos_de_github(carpetas_relativas):
-    """Sincroniza bidireccionalmente: descarga albaranes nuevos de GitHub y limpia del disco local lo que ya fue archivado/borrado."""
+    """Sincroniza bidireccionalmente: descarga albaranes nuevos de GitHub (omitiendo los ya archivados) y limpia del disco local lo que ya fue archivado/borrado."""
     descargados = []
     carpeta_procesados = os.path.join(BASE_DIR, "Albaranes_Procesados")
     os.makedirs(carpeta_procesados, exist_ok=True)
+    ya_registrados = _archivos_ya_registrados()
 
     for carpeta in carpetas_relativas:
         clean_folder = carpeta.replace("\\", "/").strip().strip("/")
@@ -572,6 +592,8 @@ def descargar_archivos_de_github(carpetas_relativas):
                 for it in items:
                     if it.get("type") == "file":
                         nom = it.get("name")
+                        if nom in ya_registrados:
+                            continue
                         archivos_en_github.add(nom)
                         dl_url = it.get("download_url")
                         ruta_local = os.path.join(local_folder, nom)
