@@ -3790,5 +3790,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Ronda Sur",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Lucas Caballero",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "22/12/2026",
+    "numero_albaran": "12042",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 244.76,
+    "archivo": "Escaneado_ 20261223-1902 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
