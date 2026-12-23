@@ -761,6 +761,13 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
     assert sr_chk.git_blob_sha(b"hola") != sr_chk.git_blob_sha(b"hola2")
     assert "resolverDestinoUnicoGithub" in js_src_chk and "calcularGitBlobSha" in js_src_chk, "Apps Script debe comparar SHA/tamaño en colisiones de nombre"
     assert "def _resolver_nombre_libre_colision" in notif_txt and "shas_gh" in notif_txt, "notificaciones.py debe resolver colisiones mismo minuto por SHA"
+    with tempfile.TemporaryDirectory() as tmp_col:
+        f_col = mod_n._resolver_nombre_libre_colision(tmp_col, "Escaneado_20261223-1858.jpg", {"Escaneado_20261223-1858.jpg"})
+        assert f_col == "Escaneado_20261223-1858 (1).jpg", f"Nombre inesperado: {f_col}"
+        with open(os.path.join(tmp_col, f_col), "wb") as fp_c:
+            fp_c.write(b"pag2")
+        f_col2 = mod_n._resolver_nombre_libre_colision(tmp_col, "Escaneado_20261223-1858 (1).jpg", {"Escaneado_20261223-1858.jpg"})
+        assert f_col2 == "Escaneado_20261223-1858 (2).jpg", f"Nombre inesperado col2: {f_col2}"
     reg_chk = sr_chk._archivos_ya_registrados()
     assert "Escaneado_ 20261210-1207.jpg" in reg_chk, "Falta archivo partido con '+' en _archivos_ya_registrados"
     idx_sync_btn = p_src_chk.index('st.button("🔄 Sincronizar Albaranes"')
