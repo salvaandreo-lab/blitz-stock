@@ -3748,5 +3748,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Food Truck Grande",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Morales",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "22/12/2026",
+    "numero_albaran": "MA-45533",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 81.0,
+    "archivo": "Escaneado_ 20261223-0935.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
