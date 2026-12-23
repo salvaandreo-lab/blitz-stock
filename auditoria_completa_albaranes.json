@@ -3706,5 +3706,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": ""
+  },
+  {
+    "proveedor": "Cielo de Boca",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "23/12/2026",
+    "numero_albaran": "A26/ 19,060",
+    "numero_secundario": "A26/28315",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 227.0,
+    "archivo": "Escaneado_ 20261223-1206.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": ""
   }
 ]
