@@ -1034,6 +1034,18 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
         elif "MACANAO" in up:
             it["proveedor"] = "Macanao"
             it["sin_albaran"] = False
+        elif "MAKRO" in up or "A-28/647451" in up or "A28647451" in up:
+            it["proveedor"] = "Makro"
+            it["sin_albaran"] = False
+            pedidos_mk = list(dict.fromkeys(re.findall(r"N[ÚU]MERO\s+DE\s+PEDIDO\s+([0-9]+-[0-9]{6,})", up)))
+            if len(pedidos_mk) == 1:
+                ped_real = pedidos_mk[0]
+                it["numero_albaran_vinculado"] = ped_real
+                albs_mk = it.get("albaranes_incluidos")
+                if isinstance(albs_mk, list) and len(albs_mk) == 1 and isinstance(albs_mk[0], dict):
+                    n_cur = str(albs_mk[0].get("num_albaran") or "").strip()
+                    if not n_cur or not re.match(r"^\d+-\d{6,}$", n_cur) or n_cur.startswith("052-"):
+                        albs_mk[0]["num_albaran"] = ped_real
         elif any(k in up for k in ("CAMARERO 10", "CAMARERO10", "DIGITAL RESTAURANT", "B-87965752", "B87965752")):
             it["proveedor"] = "Camarero 10"
             it["sin_albaran"] = True
@@ -1107,6 +1119,7 @@ REGLAS:
 - REGLA LUCAS CABALLERO SL: El "numero_factura" se forma con SERIE/FACTURA (ej. 26/8378 o 26/8377), NUNCA uses el código de CLIENTE (430005427). En facturas resumen con varios albaranes (ej. 10.035, 10.300, 10.829), cada bloque de albarán empieza con su Nº de albarán/fecha y suele acabar en la línea 'GENERICO' o al empezar el siguiente albarán. Suma EXACTAMENTE la columna IMPORTE neto (sin IVA) de las filas de cada albarán sin mezclar artículos entre albaranes distintos ni usar el total con IVA, comprobando que la suma de sus bases imponibles cuadre exactamente con "base_imponible_total".
 - REGLA NICOLÁS Y VALERO: El albarán figura dentro de Descripción como "Alb.: A26/67.530 (03/11/2026)" o "Alb.: C26/3.433". Al pie suelen sumar 1,82 € + IVA por embalajes/logística/punto verde en "Base Imponible" (ej. 120,40 + 1,82 = 122,22 €): usa la Base Imponible final del cuadro inferior como base del albarán si solo hay 1 albarán. "PASEO FLORENCIA" es Blitz Ronda Sur y "ORTIZ DE ZARATE" es Blitz Juan de Borbón.
 - REGLA LA VACA ROSA: Si aparece carnespacorosa.com o C.I.F. B-05504725, pon SIEMPRE "proveedor": "La Vaca Rosa" (un único nombre). El "numero_factura" real es el código largo tipo "1 007960" o "1-007960" (NUNCA uses el código de cliente "1212" junto a B75760785).
+- REGLA MAKRO: El "numero_albaran_vinculado" (y "num_albaran" en "albaranes_incluidos") es SIEMPRE el código que aparece tras "*** Número de pedido" (ej. 9-263250569 o 9-265686909); NUNCA pongas el código entre paréntesis de la cabecera tipo (052-230846) ni 016/608.
 - REGLA MACANAO: Comercializadora Macanao S.L. (proveedor "Macanao") es proveedor de alimentación y SÍ lleva albarán (pon SIEMPRE "sin_albaran": false y "tipo_gasto": "Mercancía", NUNCA lo marques como gasto fijo). Sus facturas (ej. 2026/A/3340, 2026/A/3341) NO imprimen el número de albarán previo (ej. 2026/3398, 2026/3399); pon "albaranes_incluidos": [] si no figura albarán. En cabecera suele aparecer "FLORENCIA" -> "centro": "Blitz Ronda Sur" o "BORBON" -> "centro": "Blitz Juan de Borbón".
 - REGLA ACEITES MANZANO: El nombre "Aceites Manzano" suele ir en logo gráfico y no en texto; si aparece el artículo "25L.FAMOSOL" / código "0325005" o cliente "C05335" / "C05341", pon SIEMPRE "proveedor": "Aceites Manzano". Si dice "(R.S)" o "C05335", pon "centro": "Blitz Ronda Sur"; si dice "(J-B)" o "C05341", pon "centro": "Blitz Juan de Borbón". Extrae cada bloque "ALBARAN Nº XXXXX FECHA DD/MM/AAAA" dentro de "albaranes_incluidos" con su importe base neto exacto (ej. 119.25 o 79.50) e ignora el valor "10,000" junto a "COSTE PUNTO VERDE:".
 - REGLA SUMINISTROS Y GASTOS FIJOS SIN ALBARÁN: Si la factura es de suministro energético/agua/telecomunicaciones/prevención/asesoría/alquiler/servicio fijo (ej. Iris Energía Eficiente, Iberdrola, Aguas de Murcia / Emuasa, Gálvez Abogados, Avanta Prevención Integral, gas, luz, agua, teléfono, reconocimientos médicos) que nunca lleva albarán de entrega de mercancía, pon "sin_albaran": true, "tipo_gasto": "Suministros" (o "Gasto fijo / Asesoría" si es asesoría/abogados, o "Personal / Prevención" si es prevención/reconocimientos médicos, o "Gasto fijo") y deja "albaranes_incluidos": []. Asigna "centro": "Blitz Juan de Borbón" si aparece "ORTIZ DE ZARA" / "ORTIZ DE ZARATE" / "JUAN DE BORBON" en punto de suministro o entrega, "Blitz Ronda Sur" si aparece "PASEO FLORENCIA" / "RONDA SUR", y "General" si viene solo a la sede social BLITZ FOOD S.L. (Avda. Tierno Galván 7 / Edif. Limcamar) sin especificar local.

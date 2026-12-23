@@ -849,6 +849,15 @@ def test_16_modulo_facturas_y_cruce(src):
         "total_factura": 55.90,
     }, compras=compras, validadas=[])
     assert res_azul_tel["semaforo"] == "AZUL" and "📍 Blitz Juan de Borbón" in res_azul_tel["resumen_albaranes"], res_azul_tel
+    mk_enr = mf._enriquecer_con_texto_pdf(
+        [{
+            "proveedor": "Makro", "numero_factura": "0/0(016)0052/(2026)047739",
+            "numero_albaran_vinculado": "052-230846",
+            "albaranes_incluidos": [{"num_albaran": "052-230846", "fecha": "03/12/2026", "base_imponible": 435.14}],
+        }],
+        "Makro Distribucion Mayorista, S.A.\nFactura 0/0(016)0052/(2026)047739 (052-230846)\n*** Número de pedido 9-263250569\nPaseo de Florencia 4",
+    )
+    assert mk_enr[0]["numero_albaran_vinculado"] == "9-263250569" and mk_enr[0]["albaranes_incluidos"][0]["num_albaran"] == "9-263250569", mk_enr
     res_morales_39256 = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
         "numero_factura": "M 18479/26",
