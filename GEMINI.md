@@ -89,6 +89,19 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Mantener `Proveedores.csv` sincronizado con GitHub (`sync_repo.descargar_csvs_maestros` + `copia_seguridad.py`) con sus 13 columnas (`Proveedor`, `CIF`, `Alias`, `Categoria`, `Tipo_Proveedor`, `Periodicidad`, `Subtipo_Gasto`, `Centro_Defecto`, `Tolerancia_Euros`, `Correo`, `Contacto`, `Telefono`, `Notas`).
    - En `normalizar_cif()`, ignorar siempre el CIF propio del cliente (`B75760785`), y respetar las reglas dinámicas en `panel.py` y `modulo_facturas.py` (`Suministros / Gasto Fijo` ➔ `🔵 AZUL`, `Alimentación / Mercancía` ➔ albarán obligatorio). Validado por `test_23_modulo_proveedores_dinamico`.
 
+21. **Facturas Anti-Colisión, Anti-Duplicados, Centro en `🔵 AZUL` y Visor de Albaranes (`modulo_facturas.py`):**
+   - En `_variantes_num()`, aislar siempre el último segmento tras `/` para no colisionar por prefijos de tienda/serie (Makro `(016)0052`, OBRAMAT `F0018`) e ignorar siempre el código de cliente `1212` de La Vaca Rosa junto a `16785321`/`16750420`/`B75760785`.
+   - En `_enriquecer_con_texto_pdf()`, rescatar deterministamente el nº real `1 00XXXX` en La Vaca Rosa (nunca `1212`) y el `Número de pedido 9-XXXX` en Makro (nunca `(052-XXXXXX)`).
+   - En `guardar_factura_validada()`, deduplicar por `(Proveedor, Num_Factura)` para impedir dobles filas por doble clic, mostrar `📍 <Centro / General>` al final del resumen en `🔵 AZUL`, y mantener la casilla bajo demanda `chk_ver_alb_` + `recuperar_archivo_albaran()` (local + historial de commits GitHub) junto a las notas completas de tachados. Validado por `test_16_modulo_facturas_y_cruce`.
+
+22. **Imputación Estricta por `Fecha_Factura` y Cero Doble Conteo Delivery (`modulo_beneficios.py`):**
+   - Todas las facturas (`🟢 VERDE`, `🔵 AZUL`, `🟡 AMARILLO`, `🔴 ROJO`) se asignan únicamente por `Fecha_Factura` / fecha del albarán (jamás `Fecha_Validacion`), con deduplicación adicional al leer `Registro_Facturas_Validadas.csv`.
+   - Mantener `_es_factura_delivery_comision()` para que las facturas `🔵 AZUL` de `Just Eat`, `Glovo` o `Uber Eats` nunca se sumen en `Suministros y Fijos` encima de `🛵 COMISIONES DELIVERY`. Validado por `test_17_modulo_beneficios_y_nominas`.
+
+23. **Radar Sin Descarga Fantasma y Blindaje Makro `RETRACTIL` / Pesos / Descuadre (`sync_repo.py` + `panel.py`):**
+   - `panel.py` debe descargar siempre `Registro_Albaranes_Compras.csv` **antes** de `descargar_archivos_de_github()`, y `sync_repo.descargar_archivos_de_github()` debe omitir cualquier archivo ya presente en `_archivos_ya_registrados()` para evitar falsos avisos de *"albaranes nuevos"*.
+   - Mantener `RETRACTIL` / `RETRACTILES` en la Regla 13, `_ya_en_subuds` y `unidades_discretas`, recuperación de peso decimal `KG` (`1,46/1,35`) en `procesar_articulos_albaran_ia()`, y la confirmación obligatoria `chk_confirmar_descuadre_` cuando el total calculado difiere en más de `±0,50 €` respecto a `base_imponible_documento`. Validado por `test_15` y `test_22`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

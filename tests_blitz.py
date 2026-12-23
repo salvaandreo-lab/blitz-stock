@@ -750,6 +750,19 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
         assert os.path.exists(ini_file), "desktop.ini nunca debe borrarse"
         assert os.path.exists(csv_file), "Archivos CSV nunca deben borrarse"
 
+    # Anti-descarga fantasma: CSVs maestros antes de descargar fotos y filtro _archivos_ya_registrados
+    import sync_repo as sr_chk
+    with open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8") as f_p:
+        p_src_chk = f_p.read()
+    assert "def _archivos_ya_registrados" in open(os.path.join(BASE_DIR, "sync_repo.py"), encoding="utf-8").read()
+    reg_chk = sr_chk._archivos_ya_registrados()
+    assert "Escaneado_ 20261210-1207.jpg" in reg_chk, "Falta archivo partido con '+' en _archivos_ya_registrados"
+    idx_sync_btn = p_src_chk.index('st.button("🔄 Sincronizar Albaranes"')
+    bloque_sync = p_src_chk[idx_sync_btn:idx_sync_btn + 700]
+    assert bloque_sync.index("descargar_csvs_maestros") < bloque_sync.index("descargar_archivos_de_github"), (
+        "panel.py debe descargar Registro_Albaranes_Compras.csv antes de descargar fotos"
+    )
+
 
 def test_16_modulo_facturas_y_cruce(src):
     import modulo_facturas as mf
@@ -757,6 +770,14 @@ def test_16_modulo_facturas_y_cruce(src):
     assert 'btn_nav_facturas' in src and 'seccion_activa == "🧾 Facturas"' in src
     compras = mf.cargar_albaranes_compras()
     assert len(compras) > 0
+    val_live = mf.cargar_facturas_validadas()
+    vistas_val = set()
+    for fv in val_live:
+        nv = str(fv.get("Num_Factura") or "").strip().lower()
+        pv = str(fv.get("Proveedor") or "").strip().lower()
+        if nv:
+            assert (pv, nv) not in vistas_val, f"Factura duplicada en Registro_Facturas_Validadas.csv: {(pv, nv)}"
+            vistas_val.add((pv, nv))
 
     # 1. Factura real que cuadra con 1 007729 (La Vaca Rosa, 333.50 €) -> VERDE
     res_ok = mf.cruzar_factura_contra_albaranes({
