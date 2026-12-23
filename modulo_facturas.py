@@ -547,6 +547,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     suma_bases_factura_lineas = 0.0
     ids_encontrados = []
     etiquetas_emparejados = []
+    archivos_emparejados = []
 
     for alb in albs_in:
         n_alb = str(alb.get("num_albaran", "") or "").strip()
@@ -648,6 +649,18 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
             })
         else:
             ids_encontrados.append(match["id_albaran"] or match["num_albaran"])
+            raw_arch_m = str(match.get("archivo") or "").strip()
+            if raw_arch_m:
+                partes_arch_m = [p.strip() for p in raw_arch_m.split("+") if p.strip()]
+                for idx_pa, part_fn in enumerate(partes_arch_m):
+                    archivos_emparejados.append({
+                        "id_albaran": match["id_albaran"],
+                        "num_albaran": match["num_albaran"] or match["id_albaran"],
+                        "centro": match["centro"],
+                        "archivo": part_fn,
+                        "pagina": idx_pa + 1,
+                        "total_paginas": len(partes_arch_m),
+                    })
             etiq_app = f"Alb. {match['num_albaran']}" if match["num_albaran"] else f"Balance {match['id_albaran']}"
             if match.get("fecha"):
                 etiq_app += f" ({match['fecha']})"
@@ -743,6 +756,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         "motivos": motivos,
         "detalles": detalles_cruce,
         "ids_conciliados": ids_encontrados,
+        "archivos_albaranes": archivos_emparejados,
         "resumen_albaranes": resumen_albs,
         "ya_validada": ya_validada,
     }
@@ -795,6 +809,181 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
     with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
         csv.writer(f).writerows(filas)
     return id_fac
+
+
+def _carpetas_candidatas_albaran(centro=""):
+    """Ordena carpetas de entrada de GitHub según el centro del albarán para minimizar llamadas API."""
+    c_low = str(centro or "").lower()
+    todas = [
+        "Entrada_Juan_Borbon",
+        "Entrada_Ronda_Sur",
+        "Entrada_FoodTruck_1",
+        "Entrada_FoodTruck_2",
+        "Albaranes_Pendientes",
+    ]
+    if "borb" in c_low:
+        prefer = ["Entrada_Juan_Borbon", "Entrada_Ronda_Sur"]
+    elif "ronda" in c_low:
+        prefer = ["Entrada_Ronda_Sur", "Entrada_Juan_Borbon"]
+    elif "event" in c_low or "food" in c_low:
+        prefer = ["Entrada_FoodTruck_1", "Entrada_FoodTruck_2", "Entrada_Juan_Borbon", "Entrada_Ronda_Sur"]
+    else:
+        prefer = todas
+    return list(dict.fromkeys(prefer + todas))
+
+
+def recuperar_archivo_albaran(nombre_archivo, centro=""):
+    """
+    Recupera los bytes de un albarán archivado (imagen o PDF):
+    1) Busca en disco local (Albaranes_Procesados / Entrada_* / Albaranes_Descartados).
+    2) Si no está en disco (ej. Streamlit Cloud), rescata el blob original desde el historial de GitHub.
+    Devuelve (bytes, origen_texto) o (None, "").
+    """
+    nom = str(nombre_archivo or "").strip()
+    if not nom:
+        return None, ""
+
+    cache_ss = {}
+    try:
+        if st is not None and hasattr(st, "session_state") and getattr(getattr(st, "runtime", None), "exists", lambda: False)():
+            cache_ss = st.session_state.setdefault("_visor_albaranes_cache", {})
+    except Exception:
+        cache_ss = {}
+    if nom in cache_ss:
+        return cache_ss[nom]
+
+    carpetas_loc = [
+        "Albaranes_Procesados",
+        "Entrada_Juan_Borbon",
+        "Entrada_Ronda_Sur",
+        "Entrada_FoodTruck_1",
+        "Entrada_FoodTruck_2",
+        "Albaranes_Pendientes",
+        "Albaranes_Descartados",
+    ]
+    for fld in carpetas_loc:
+        p_loc = os.path.join(BASE_DIR, fld, nom)
+        if os.path.isfile(p_loc):
+            try:
+                with open(p_loc, "rb") as f_b:
+                    res_loc = (f_b.read(), f"Archivo local ({fld})")
+                cache_ss[nom] = res_loc
+                return res_loc
+            except Exception:
+                pass
+
+    try:
+        import base64
+        import urllib.parse
+        import requests
+        from sync_repo import REPO, headers
+    except Exception:
+        return None, ""
+
+    if not headers or not headers.get("Authorization"):
+        return None, ""
+
+    for fld in _carpetas_candidatas_albaran(centro):
+        path_gh = f"{fld}/{nom}"
+        q_path = urllib.parse.quote(path_gh)
+        try:
+            r_c = requests.get(
+                f"https://api.github.com/repos/{REPO}/commits?path={q_path}&per_page=5",
+                headers=headers,
+                timeout=10,
+            )
+            if r_c.status_code != 200:
+                continue
+            commits = r_c.json()
+            if not isinstance(commits, list) or not commits:
+                continue
+            for c_info in commits:
+                sha = str(c_info.get("sha") or "").strip()
+                if not sha:
+                    continue
+                r_obj = requests.get(
+                    f"https://api.github.com/repos/{REPO}/contents/{q_path}?ref={sha}",
+                    headers=headers,
+                    timeout=10,
+                )
+                if r_obj.status_code != 200:
+                    continue
+                d_obj = r_obj.json()
+                raw_bytes = None
+                if isinstance(d_obj, dict) and d_obj.get("content"):
+                    raw_bytes = base64.b64decode(d_obj["content"])
+                elif isinstance(d_obj, dict) and d_obj.get("download_url"):
+                    r_dl = requests.get(d_obj["download_url"], headers=headers, timeout=15)
+                    if r_dl.status_code == 200:
+                        raw_bytes = r_dl.content
+                if raw_bytes:
+                    res_gh = (raw_bytes, f"Historial GitHub ({fld} · {sha[:7]})")
+                    cache_ss[nom] = res_gh
+                    return res_gh
+        except Exception:
+            continue
+
+    cache_ss[nom] = (None, "")
+    return None, ""
+
+
+def _render_visor_albaranes_cruce(res_cruce, compras=None):
+    """Muestra al pulsar las fotos o páginas PDF del albarán o albaranes emparejados."""
+    arch_items = list(res_cruce.get("archivos_albaranes") or [])
+    if not arch_items and res_cruce.get("ids_conciliados"):
+        if compras is None:
+            compras = cargar_albaranes_compras()
+        by_id = {c["id_albaran"]: c for c in compras if c.get("id_albaran")}
+        for id_c in res_cruce.get("ids_conciliados") or []:
+            c_row = by_id.get(id_c)
+            if c_row and c_row.get("archivo"):
+                partes = [p.strip() for p in str(c_row["archivo"]).split("+") if p.strip()]
+                for idx_p, part_fn in enumerate(partes):
+                    arch_items.append({
+                        "id_albaran": c_row["id_albaran"],
+                        "num_albaran": c_row["num_albaran"] or c_row["id_albaran"],
+                        "centro": c_row["centro"],
+                        "archivo": part_fn,
+                        "pagina": idx_p + 1,
+                        "total_paginas": len(partes),
+                    })
+
+    if not arch_items:
+        st.info("ℹ️ Este apunte procede de una carga histórica de Balance Excel sin foto/PDF asociado.")
+        return
+
+    for idx_it, it in enumerate(arch_items):
+        nom_f = it.get("archivo", "")
+        pag_txt = f" · Pág {it['pagina']}/{it['total_paginas']}" if it.get("total_paginas", 1) > 1 else ""
+        etiq = f"Alb. {it.get('num_albaran') or it.get('id_albaran')} ({it.get('centro') or '-'}){pag_txt} — `{nom_f}`"
+        with st.spinner(f"Cargando imagen de {nom_f}..."):
+            raw_b, origen = recuperar_archivo_albaran(nom_f, centro=it.get("centro", ""))
+        if not raw_b:
+            st.warning(f"⚠️ No se pudo localizar la imagen `{nom_f}` ni en disco ni en el historial de GitHub.")
+            continue
+        st.caption(f"📄 {etiq} · Origen: {origen}")
+        if nom_f.lower().endswith(".pdf"):
+            try:
+                import fitz
+                doc = fitz.open(stream=raw_b, filetype="pdf")
+                for p_i, page in enumerate(doc):
+                    pix = page.get_pixmap(dpi=150)
+                    st.image(pix.tobytes("png"), caption=f"{nom_f} (Pág. {p_i + 1}/{len(doc)})", use_container_width=True)
+            except Exception as e_pdf:
+                st.warning(f"No se pudo renderizar el PDF `{nom_f}`: {e_pdf}")
+            st.download_button(
+                f"⬇️ Descargar {nom_f}",
+                data=raw_b,
+                file_name=nom_f,
+                mime="application/pdf",
+                key=f"dl_alb_{res_cruce.get('numero_factura')}_{idx_it}_{nom_f}",
+            )
+        else:
+            try:
+                img = ImageOps.exif_transpose(Image.open(io.BytesIO(raw_b)))
+                st.image(img, use_container_width=True)
+            except Exception:
+                st.image(raw_b, use_container_width=True)
 
 
 def _obtener_api_key():
@@ -1945,6 +2134,23 @@ def render_modulo_facturas():
 
                     if r["detalles"] and pd is not None:
                         st.dataframe(pd.DataFrame(r["detalles"]), use_container_width=True, hide_index=True)
+                        notas_det = [
+                            f"**{d.get('Albarán Factura') or d.get('Albarán App')}:** {d.get('Notas / Incidencia')}"
+                            for d in r["detalles"]
+                            if d.get("Notas / Incidencia") and d.get("Notas / Incidencia") not in ("OK", "Falta archivar en Radar de Albaranes") and not str(d.get("Estado", "")).startswith("🔵")
+                        ]
+                        if notas_det:
+                            for nd in notas_det:
+                                st.caption(f"📝 {nd}")
+
+                    if r.get("archivos_albaranes") or r.get("ids_conciliados"):
+                        if st.checkbox(
+                            "👁️ Ver albarán(es) escaneado(s)",
+                            value=False,
+                            key=f"chk_ver_alb_{idx_r}_{r['archivo']}",
+                            help="Muestra la foto o PDF original del albarán emparejado (desde local o historial GitHub).",
+                        ):
+                            _render_visor_albaranes_cruce(r)
 
                     col_act1, col_act2 = st.columns(2)
                     with col_act1:

@@ -822,6 +822,23 @@ def test_16_modulo_facturas_y_cruce(src):
         "B75760785\n1212\n727 72 90 61\n1 007960\n1\n11/12/2026\nAlbarán:\n1-006037\ncarnespacorosa.com",
     )
     assert vr_enr[0]["numero_factura"] == "1-007960", f"Debía sustituir 1212 por 1-007960: {vr_enr}"
+    # Visor bajo demanda de albaranes emparejados (multipágina Makro + prioridad carpetas por centro)
+    assert "chk_ver_alb_" in mf_src and "def recuperar_archivo_albaran" in mf_src
+    assert mf._carpetas_candidatas_albaran("Blitz Juan de Borbón")[0] == "Entrada_Juan_Borbon"
+    assert mf._carpetas_candidatas_albaran("Blitz Ronda Sur")[0] == "Entrada_Ronda_Sur"
+    res_mak_visor = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Makro",
+        "numero_factura": "0/0(016)0052/(2026)048485",
+        "fecha_factura": "10/12/2026",
+        "centro": "Blitz Juan de Borbón",
+        "base_imponible_total": 282.48,
+        "total_factura": 317.17,
+        "albaranes_incluidos": [{"num_albaran": "9-265686909", "fecha": "10/12/2026", "base_imponible": 282.48}],
+    }, compras=compras, validadas=[])
+    assert len(res_mak_visor.get("archivos_albaranes") or []) == 2, f"Debía traer las 2 páginas de 9-265686909: {res_mak_visor}"
+    assert res_mak_visor["archivos_albaranes"][0]["archivo"] == "Escaneado_ 20261210-1207.jpg"
+    raw_alb_vis, orig_alb_vis = mf.recuperar_archivo_albaran("Escaneado_ 20261210-1207.jpg", centro="Blitz Juan de Borbón")
+    assert raw_alb_vis and len(raw_alb_vis) > 10000 and orig_alb_vis, "No recuperó la imagen del albarán 9-265686909"
     res_morales_39256 = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Frigorificos Morales S.A.",
         "numero_factura": "M 18479/26",
