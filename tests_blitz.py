@@ -32,6 +32,9 @@ def _cargar_funciones_panel():
         "_fmt_precio_unit",
         "preparar_imagen_ia",
         "calcular_hash_archivo",
+        "_ano_explicito_numero_alb",
+        "_ano_fecha_albaran",
+        "_fechas_compatibles_albaran",
         "_extraer_variantes_numero_albaran",
         "_numeros_albaran_equivalentes",
         "_proveedores_equivalentes",
@@ -82,10 +85,12 @@ def _cargar_funciones_panel():
 
 
 def test_01_sintaxis_modulos():
-    for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "modulo_facturas.py", "gestion_pedidos_centros.py", "sync_repo.py"]:
-        ruta = os.path.join(BASE_DIR, nombre)
-        assert os.path.isfile(ruta), f"Falta archivo crítico: {nombre}"
-        py_compile.compile(ruta, doraise=True)
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp_pyc:
+        for nombre in ["panel.py", "notificaciones.py", "modulo_consumos.py", "modulo_facturas.py", "gestion_pedidos_centros.py", "sync_repo.py"]:
+            ruta = os.path.join(BASE_DIR, nombre)
+            assert os.path.isfile(ruta), f"Falta archivo crítico: {nombre}"
+            py_compile.compile(ruta, cfile=os.path.join(tmp_pyc, f"{nombre}c"), doraise=True)
 
 
 def test_02_bloques_protegidos_intactos(src):
@@ -292,6 +297,37 @@ def test_05_detector_duplicados_5_niveles(ns):
         src_p = fp_chk.read()
     assert "chk_force_dup_" in src_p and "disabled=not confirmar_forzar" in src_p
     assert "registrar_en_auditoria_albaran(" in src_p
+
+    # Reinicio de numeración en 2027 desde 0 / números bajos (1, 15, 0001) y separación de años por fecha
+    assert ns["_numeros_albaran_equivalentes"]("1", "0001")
+    assert ns["_numeros_albaran_equivalentes"]("15", "0015")
+    assert ns["_numeros_albaran_equivalentes"]("MA-5", "MA-005")
+    assert not ns["_numeros_albaran_equivalentes"]("15/26", "15/27")
+    assert not ns["_fechas_compatibles_albaran"]("05/01/2027", "05/01/2026")
+    assert ns["_fechas_compatibles_albaran"]("02/01/2027", "30/12/2026")
+    es_dup_2027, _, _ = verificar(
+        ruta_origen="",
+        proveedor="Lucas Caballero",
+        num_albaran="10350",
+        centro="Blitz Juan de Borbón",
+        total_bi=54.00,
+        fecha_doc="15/01/2027",
+        pagina_actual=1,
+        total_paginas=1,
+    )
+    assert es_dup_2027 is False, "Un albarán de 2027 con nº repetido de 2026 no debe bloquearse como duplicado."
+    # Un nº corto ("1") no debe hacer falso match dentro de "Nº 1500" en notas
+    es_dup_corto, _, _ = verificar(
+        ruta_origen="",
+        proveedor="Lucas Caballero",
+        num_albaran="1",
+        centro="Blitz Juan de Borbón",
+        total_bi=12.00,
+        fecha_doc="20/11/2026",
+        pagina_actual=1,
+        total_paginas=1,
+    )
+    assert es_dup_corto is False, f"Un nº corto ('1') disparó falso match en notas ({es_dup_corto})."
 
 
 def test_06_diccionario_y_palabras_clave(ns):
@@ -1342,6 +1378,69 @@ def test_16_modulo_facturas_y_cruce(src):
     src_mf = open(os.path.join(BASE_DIR, "modulo_facturas.py"), "r", encoding="utf-8").read()
     for token_mf in ("_sync_facturas_csv_con_aviso", ".descartadas.json", "html.escape", "sel_centro_fac_", "626506194", "hist_fac_sel_edit"):
         assert token_mf in src_mf, f"Falta protección '{token_mf}' en modulo_facturas.py"
+
+    # 21. Reinicio en 2027 desde 0 / números bajos (1, 15, 0001, MA-5) y desempate por año/fecha
+    assert mf.numeros_equivalentes("1", "0001")
+    assert mf.numeros_equivalentes("15", "0015")
+    assert mf.numeros_equivalentes("MA-5", "MA-005")
+    assert mf.numeros_equivalentes("A27/5", "A27/005")
+    assert not mf.numeros_equivalentes("A26/5", "A27/5")
+    assert not mf._factura_en_texto_pdf("15", "FECHA: 15/01/2027 TOTAL 15,00 EUR", "FECHA15012027TOTAL1500EUR")
+    assert mf._factura_en_texto_pdf("15", "FACTURA Nº 15 FECHA 15/01/2027", "FACTURAN15FECHA15012027")
+
+    compras_26_27 = [
+        {
+            "id_albaran": "ALB-26-15", "num_albaran": "15", "numeros_busqueda": ["15"],
+            "proveedor": "Riscales", "fecha": "05/01/2026", "centro": "Blitz Ronda Sur",
+            "semana": "", "base_imponible": 120.00, "notas": "", "tiene_tachado": False, "archivo": "",
+        },
+        {
+            "id_albaran": "ALB-27-15", "num_albaran": "0015", "numeros_busqueda": ["0015"],
+            "proveedor": "Riscales", "fecha": "05/01/2027", "centro": "Blitz Ronda Sur",
+            "semana": "", "base_imponible": 85.00, "notas": "", "tiene_tachado": False, "archivo": "",
+        },
+        {
+            "id_albaran": "ALB-26-980", "num_albaran": "980", "numeros_busqueda": ["980"],
+            "proveedor": "Riscales", "fecha": "29/12/2026", "centro": "Blitz Ronda Sur",
+            "semana": "", "base_imponible": 60.00, "notas": "", "tiene_tachado": False, "archivo": "",
+        },
+    ]
+    res_27_bajo = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Riscales",
+        "numero_factura": "1",
+        "fecha_factura": "05/01/2027",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 85.00,
+        "total_factura": 93.50,
+        "albaranes_incluidos": [{"num_albaran": "15", "fecha": "05/01/2027", "base_imponible": 85.00}],
+    }, compras=compras_26_27, validadas=[{
+        "Proveedor": "Riscales", "Num_Factura": "1", "Fecha_Factura": "05/01/2026", "Albaranes_Conciliados": "ALB-26-15",
+    }])
+    assert res_27_bajo["semaforo"] == "VERDE" and res_27_bajo["ids_conciliados"] == ["ALB-27-15"], res_27_bajo
+
+    # Si aún falta el albarán de 2027, nunca debe empatar con el de 2026 de igual número
+    res_27_falta = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Riscales",
+        "numero_factura": "2",
+        "fecha_factura": "05/01/2027",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 85.00,
+        "total_factura": 93.50,
+        "albaranes_incluidos": [{"num_albaran": "15", "fecha": "05/01/2027", "base_imponible": 85.00}],
+    }, compras=[compras_26_27[0]], validadas=[])
+    assert res_27_falta["semaforo"] == "ROJO" and res_27_falta["base_albaranes_app"] == 0.0, res_27_falta
+
+    # Albarán de fin de diciembre (29/12/2026) facturado en primeros días de enero (03/01/2027) sigue cruzando en VERDE
+    res_cruce_fin = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Riscales",
+        "numero_factura": "3",
+        "fecha_factura": "03/01/2027",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 60.00,
+        "total_factura": 66.00,
+        "albaranes_incluidos": [{"num_albaran": "980", "fecha": "29/12/2026", "base_imponible": 60.00}],
+    }, compras=compras_26_27, validadas=[])
+    assert res_cruce_fin["semaforo"] == "VERDE" and res_cruce_fin["ids_conciliados"] == ["ALB-26-980"], res_cruce_fin
 
 
 def test_17_modulo_beneficios_y_nominas(src):

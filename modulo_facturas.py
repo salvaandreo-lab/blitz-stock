@@ -287,7 +287,7 @@ def _variantes_num(num_str):
 def numeros_equivalentes(num_a, num_b):
     a_raw = str(num_a or "").strip().lower()
     b_raw = str(num_b or "").strip().lower()
-    if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
+    if not a_raw or not b_raw:
         return False
     ano_a = _ano_explicito_num(a_raw)
     ano_b = _ano_explicito_num(b_raw)
@@ -297,7 +297,21 @@ def numeros_equivalentes(num_a, num_b):
     vars_b, comp_b = _variantes_num(b_raw)
     if not comp_a or not comp_b:
         return False
+    if comp_a in _ANOS_EXCLUIDOS or comp_b in _ANOS_EXCLUIDOS:
+        return a_raw == b_raw
     if a_raw == b_raw or (len(comp_a) >= 4 and comp_a == comp_b):
+        return True
+    # Soporte para numeraciones reiniciadas en 2027 desde 0/1 (ej. "1" vs "0001", "15" vs "0015", "MA-5" vs "MA-005")
+    def _norm_bajo_f(s_in):
+        s_t = re.sub(r"[/-](?:20)?(?:2[4-9]|3[0-5])$", "", s_in).strip()
+        s_t = re.sub(r"^([a-z]{0,3})(?:20)?(?:2[4-9]|3[0-5])[/-]", r"\1", s_t).strip()
+        c_t = re.sub(r"[^a-z0-9]", "", s_t)
+        m_b = re.match(r"^([a-z]{0,3})0*(\d{1,4})$", c_t)
+        return (m_b.group(1), m_b.group(2)) if m_b else (None, None)
+
+    pref_a, dig_a = _norm_bajo_f(a_raw)
+    pref_b, dig_b = _norm_bajo_f(b_raw)
+    if dig_a and dig_b and dig_a == dig_b and pref_a == pref_b:
         return True
     return bool(vars_a & vars_b)
 
@@ -331,7 +345,7 @@ def _indice_auditoria_secundarios():
                 if v:
                     for tok in re.split(r"[,;]+", v):
                         ts = tok.strip()
-                        if len(ts) >= 3:
+                        if ts:
                             nums.append(ts)
             if not nums:
                 continue
@@ -341,12 +355,16 @@ def _indice_auditoria_secundarios():
                 if ap:
                     por_archivo.setdefault(ap, []).extend(nums)
             p_canon = _norm_txt(normalizar_proveedor_factura(item.get("proveedor", "") or ""))
+            f_aud = str(item.get("fecha", "") or "").strip()
             if p_canon:
                 bucket = por_prov_var.setdefault(p_canon, {})
                 for na in nums:
-                    vars_a, _ = _variantes_num(na)
-                    for vk in vars_a:
-                        bucket.setdefault(vk, []).append((na, nums))
+                    vars_a, comp_a = _variantes_num(na)
+                    keys_b = set(vars_a)
+                    if comp_a:
+                        keys_b.add(comp_a.lstrip("0") or comp_a)
+                    for vk in keys_b:
+                        bucket.setdefault(vk, []).append((na, f_aud, nums))
     except Exception:
         pass
     return por_archivo, por_prov_var
@@ -377,9 +395,16 @@ def cargar_albaranes_compras(ruta_csv=None):
             if num_princ and aud_por_prov_var:
                 p_canon_r = _norm_txt(normalizar_proveedor_factura(prov_row))
                 bucket_r = aud_por_prov_var.get(p_canon_r) or {}
-                vars_r, _ = _variantes_num(num_princ)
-                for vk in vars_r:
-                    for na, nums_aud in bucket_r.get(vk, ()):
+                vars_r, comp_r = _variantes_num(num_princ)
+                keys_r = set(vars_r)
+                if comp_r:
+                    keys_r.add(comp_r.lstrip("0") or comp_r)
+                ano_r_aud = _ano_fecha_str(r.get("Fecha", ""))
+                for vk in keys_r:
+                    for na, f_aud, nums_aud in bucket_r.get(vk, ()):
+                        ano_aud_it = _ano_fecha_str(f_aud)
+                        if ano_r_aud and ano_aud_it and ano_r_aud != ano_aud_it:
+                            continue
                         if numeros_equivalentes(num_princ, na):
                             nums_extra.extend(nums_aud)
             # Deduplicar preservando orden
@@ -627,15 +652,35 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         match = None
         match_por_balance = False
         match_por_macanao = False
+        dt_alb_ref = _parse_fecha_fac(alb.get("fecha") or fecha_fac)
+        ano_alb_ref = dt_alb_ref.year if dt_alb_ref else _ano_fecha_str(alb.get("fecha") or fecha_fac)
+        cands_exact = []
+        cand_nums = [n for n in ([n_alb] + lista_alt) if n]
         for comp in compras:
             if comp["id_albaran"] in ids_encontrados:
                 continue
             if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                 continue
-            cand_nums = [n for n in ([n_alb] + lista_alt) if n]
-            if any(numeros_equivalentes(c_n, comp_n) for c_n in cand_nums for comp_n in comp["numeros_busqueda"]):
-                match = comp
-                break
+            if not any(numeros_equivalentes(c_n, comp_n) for c_n in cand_nums for comp_n in comp["numeros_busqueda"]):
+                continue
+            dt_comp = _parse_fecha_fac(comp.get("fecha"))
+            ano_comp = dt_comp.year if dt_comp else _ano_fecha_str(comp.get("fecha"))
+            if dt_alb_ref is not None and dt_comp is not None:
+                dias_sep = abs((dt_alb_ref - dt_comp).days)
+                if dt_alb_ref.year != dt_comp.year and dias_sep > 75:
+                    continue
+            elif ano_alb_ref is not None and ano_comp is not None and ano_alb_ref != ano_comp:
+                continue
+            cands_exact.append((comp, dt_comp))
+        if cands_exact:
+            cands_exact.sort(
+                key=lambda item_c: (
+                    1 if item_c[0]["id_albaran"].lower() in albaranes_conciliados_prev else 0,
+                    abs((dt_alb_ref - item_c[1]).days) if (dt_alb_ref is not None and item_c[1] is not None) else 9999,
+                    round(abs(item_c[0]["base_imponible"] - bi_linea_fac), 2),
+                )
+            )
+            match = cands_exact[0][0]
 
         # Fallback controlado solo para filas antiguas de Balance semanal sin Nº de albarán (Octubre / Sem1 Nov)
         if match is None and bi_linea_fac > 0:
@@ -1642,7 +1687,11 @@ def _factura_en_texto_pdf(num_factura, txt_all, txt_alnum):
     if not nv:
         return False
     na = re.sub(r"[^A-Z0-9]", "", nv)
-    if nv in txt_all or (len(na) >= 4 and na in txt_alnum):
+    if len(na) < 4:
+        nv_esc = re.escape(nv)
+        nv_sin0 = re.escape(nv.lstrip("0") or nv)
+        return bool(re.search(rf"(?:FACTURA|FRA\.?|N[ºO°])\s*[:#\-]?\s*(?:{nv_esc}|0*{nv_sin0})(?![0-9A-Z])", txt_all))
+    if nv in txt_all or na in txt_alnum:
         return True
     toks = re.findall(r"[A-Z0-9]{2,}", nv)
     if any(len(t) >= 4 for t in toks) and all(re.search(r"\b" + re.escape(t) + r"\b", txt_all) for t in toks):

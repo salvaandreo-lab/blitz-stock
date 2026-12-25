@@ -328,18 +328,79 @@ def calcular_hash_archivo(ruta):
     except Exception:
         return ""
 
+def _ano_explicito_numero_alb(num_str):
+    s = str(num_str or "").strip().lower()
+    if not s:
+        return None
+    m4 = re.findall(r"(?:^|[^0-9])(202[4-9]|203[0-5])(?:$|[^0-9])", s)
+    if m4:
+        return int(m4[-1])
+    m2_sep = re.findall(r"[/-](2[4-9]|3[0-5])$", s)
+    if m2_sep:
+        return 2000 + int(m2_sep[-1])
+    m2_pref = re.match(r"^[a-z]{0,3}(2[4-9]|3[0-5])[/-]", s)
+    if m2_pref:
+        return 2000 + int(m2_pref.group(1))
+    return None
+
+
+def _ano_fecha_albaran(fecha_str, archivo_str="", id_str=""):
+    for txt in (fecha_str,):
+        s = str(txt or "").strip()
+        m4 = re.search(r"(202[4-9]|203[0-5])", s)
+        if m4:
+            return int(m4.group(1))
+        m2 = re.search(r"^\d{1,2}[./-]\d{1,2}[./-](2[4-9]|3[0-5])$", s)
+        if m2:
+            return 2000 + int(m2.group(1))
+    m_arch = re.search(r"(?:^|[^0-9])(202[4-9]|203[0-5])(?:\d{4}|[^0-9]|$)", str(archivo_str or ""))
+    if m_arch:
+        return int(m_arch.group(1))
+    m_id = re.match(r"^(?:alb|bal|tr)[_-]?(2[4-9]|3[0-5])\d{4}", str(id_str or "").strip().lower())
+    if m_id:
+        return 2000 + int(m_id.group(1))
+    return None
+
+
+def _fechas_compatibles_albaran(fecha_a, fecha_b, arch_a="", arch_b="", id_a="", id_b=""):
+    """Devuelve False si dos registros pertenecen claramente a distintos años (>60 días de diferencia o año distinto)."""
+    dt_a = None
+    dt_b = None
+    for s_raw, setter in ((fecha_a, "a"), (fecha_b, "b")):
+        s = str(s_raw or "").strip().replace(".", "/").replace("-", "/")
+        for fmt in ("%d/%m/%Y", "%Y/%m/%d", "%d/%m/%y"):
+            try:
+                parsed = datetime.datetime.strptime(s, fmt).date()
+                if setter == "a":
+                    dt_a = parsed
+                else:
+                    dt_b = parsed
+                break
+            except ValueError:
+                continue
+    if dt_a is not None and dt_b is not None:
+        if dt_a.year != dt_b.year and abs((dt_a - dt_b).days) > 60:
+            return False
+        return True
+    ano_a = _ano_fecha_albaran(fecha_a, arch_a, id_a)
+    ano_b = _ano_fecha_albaran(fecha_b, arch_b, id_b)
+    if ano_a is not None and ano_b is not None and ano_a != ano_b:
+        return False
+    return True
+
+
 def _extraer_variantes_numero_albaran(num_str):
     """Genera variantes comparables (completa y sin prefijo corto de serie) de un nº de albarán."""
     s = str(num_str or "").strip().lower()
     if not s:
         return set(), ""
     compact = re.sub(r'[^a-z0-9]', '', s)
-    if compact in ("16785321", "16750420", "785321", "750420", "b75760785", "esb75760785"):
+    if compact in ("16785321", "16750420", "785321", "750420", "b75760785", "esb75760785", "1212"):
         return set(), ""
     variantes = set()
     if len(compact) >= 4:
         variantes.add(compact)
-    s_sin_ano = re.sub(r'[/-](?:20)?2[4-9]$', '', s).strip()
+    s_sin_ano = re.sub(r'[/-](?:20)?(?:2[4-9]|3[0-5])$', '', s).strip()
     if s_sin_ano and s_sin_ano != s:
         comp_sa = re.sub(r'[^a-z0-9]', '', s_sin_ano)
         if len(comp_sa) >= 4:
@@ -366,19 +427,39 @@ def _extraer_variantes_numero_albaran(num_str):
 
 
 def _numeros_albaran_equivalentes(num_a, num_b):
-    """Comprueba si dos números de albarán/factura corresponden al mismo documento aunque varíe la serie o guiones."""
+    """Comprueba si dos números de albarán/factura corresponden al mismo documento aunque varíe la serie, ceros o guiones (protegiendo cambio de año)."""
     a_raw = str(num_a or "").strip().lower()
     b_raw = str(num_b or "").strip().lower()
-    if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
+    if not a_raw or not b_raw:
+        return False
+    ano_a = _ano_explicito_numero_alb(a_raw)
+    ano_b = _ano_explicito_numero_alb(b_raw)
+    if ano_a is not None and ano_b is not None and ano_a != ano_b:
         return False
     vars_a, comp_a = _extraer_variantes_numero_albaran(a_raw)
     vars_b, comp_b = _extraer_variantes_numero_albaran(b_raw)
     if not comp_a or not comp_b:
         return False
+    if comp_a in ("2024", "2025", "2026", "2027", "2028", "2029", "2030") or comp_b in ("2024", "2025", "2026", "2027", "2028", "2029", "2030"):
+        return a_raw == b_raw
     if a_raw == b_raw:
         return True
     if comp_a and comp_b and len(comp_a) >= 4 and comp_a == comp_b:
         return True
+    # Soporte para numeraciones bajas de inicio de año (ej. "1" vs "0001", "15" vs "0015", "MA-5" vs "MA-005", "A27/5" vs "A27/005")
+    def _norm_bajo(s_in):
+        s_t = re.sub(r'[/-](?:20)?(?:2[4-9]|3[0-5])$', '', s_in).strip()
+        s_t = re.sub(r'^([a-z]{0,3})(?:20)?(?:2[4-9]|3[0-5])[/-]', r'\1', s_t).strip()
+        c_t = re.sub(r'[^a-z0-9]', '', s_t)
+        m_b = re.match(r'^([a-z]{0,3})0*(\d{1,4})$', c_t)
+        return (m_b.group(1), m_b.group(2)) if m_b else (None, None)
+
+    pref_a, dig_a = _norm_bajo(a_raw)
+    pref_b, dig_b = _norm_bajo(b_raw)
+    if dig_a and dig_b and dig_a == dig_b and (pref_a == pref_b or (not pref_a or not pref_b) and len(dig_a) <= 4 and (not pref_a and not pref_b)):
+        if len(a_raw) >= 1 and len(b_raw) >= 1:
+            if pref_a == pref_b:
+                return True
     return bool(vars_a & vars_b)
 
 
@@ -479,7 +560,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
     nums_candidatos = []
     for _nc in ([num_albaran] + list(numeros_extra or [])):
         _nc_s = str(_nc or "").strip()
-        if _nc_s and len(_nc_s) >= 2 and _nc_s not in nums_candidatos:
+        if _nc_s and _nc_s not in nums_candidatos:
             nums_candidatos.append(_nc_s)
     vars_buscadas = set()
     for _nc in nums_candidatos:
@@ -501,16 +582,23 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     r_bi = str(row.get('Base_Imponible', '0')).strip()
                     r_centro = str(row.get('Centro', '')).strip()
 
-                    # Coincidencia de Nº de Albarán/Factura y Proveedor (tolerando serie '1 ', '-', '/', ceros y alias)
-                    if nums_candidatos and _proveedores_equivalentes(proveedor, row.get('Proveedor', '')):
+                    mismo_anio_compatible = _fechas_compatibles_albaran(
+                        fecha_doc,
+                        r_fecha,
+                        arch_a=os.path.basename(ruta_origen) if ruta_origen else "",
+                        arch_b=row.get('Archivo', ''),
+                        id_b=row.get('Id_Albaran', ''),
+                    )
+
+                    # Coincidencia de Nº de Albarán/Factura y Proveedor (tolerando serie '1 ', '-', '/', ceros y alias, separando años)
+                    if mismo_anio_compatible and nums_candidatos and _proveedores_equivalentes(proveedor, row.get('Proveedor', '')):
                         coincide_num = False
                         for _nc in nums_candidatos:
                             _nc_low = _nc.lower()
+                            _nc_sin0 = _nc_low.lstrip("0") or _nc_low
                             if (
                                 (r_num and _numeros_albaran_equivalentes(_nc, r_num))
-                                or (f"nº {_nc_low}" in r_notas)
-                                or (f"nº: {_nc_low}" in r_notas)
-                                or (f"alb. {_nc_low}" in r_notas)
+                                or bool(re.search(rf'(?:n[ºo°]|alb\.?)\s*:?\s*0*{re.escape(_nc_sin0)}(?![a-z0-9])', r_notas))
                             ):
                                 coincide_num = True
                                 break
@@ -537,11 +625,11 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                     # 3. Coincidencia por Importe exacto + Proveedor + Centro
                     try:
                         bi_float = float(r_bi)
-                        if abs(bi_float - total_bi) < 0.05 and total_bi > 5.0:
+                        if mismo_anio_compatible and abs(bi_float - total_bi) < 0.05 and total_bi > 5.0:
                             if _proveedores_equivalentes(proveedor, row.get('Proveedor', '')) and (centro_norm in normalizar_texto(r_centro) or normalizar_texto(r_centro) in centro_norm):
                                 if total_paginas > 1 and pagina_actual > 1:
                                     pass
-                                elif num_norm and len(num_norm) >= 2:
+                                elif num_norm and len(num_norm) >= 1:
                                     # Cualquier proveedor con Nº de Albarán claro que no coincide: aviso preventivo, sin bloqueo
                                     det_num = f" (**{num_albaran}** frente a **{row.get('Num_Albaran')}**)" if r_num else f" (el Nº **{num_albaran}** no figura en ese registro)"
                                     aviso_posible = (
@@ -633,7 +721,7 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                 if len(prods_coincidentes) >= 2 or (len(prods_albaran) == 1 and len(prods_coincidentes) >= 1):
                     if not (total_paginas > 1 and pagina_actual > 1):
                         ejemplos = ", ".join(list(prods_coincidentes)[:3])
-                        if num_norm and len(num_norm) >= 2:
+                        if num_norm and len(num_norm) >= 1:
                             # Si el albarán tiene Nº claro y NO ha coincidido en Nivel 2/compras, no bloquear como duplicado seguro
                             if aviso_posible is None:
                                 aviso_posible = (
@@ -670,9 +758,16 @@ def verificar_albaran_duplicado(ruta_origen, proveedor, num_albaran, centro, tot
                         if val_n:
                             for sub_n in re.split(r'[,;]+', val_n):
                                 sub_s = sub_n.strip()
-                                if sub_s and len(sub_s) >= 2:
+                                if sub_s:
                                     it_nums.append(sub_s)
                     if not (nums_candidatos and it_nums):
+                        continue
+                    if not _fechas_compatibles_albaran(
+                        fecha_doc,
+                        item.get("fecha", ""),
+                        arch_a=os.path.basename(ruta_origen) if ruta_origen else "",
+                        arch_b=item.get("archivo", ""),
+                    ):
                         continue
                     same_prov = _proveedores_equivalentes(proveedor, item.get("proveedor", ""))
                     if same_prov and any(_numeros_albaran_equivalentes(_nc, _in) for _nc in nums_candidatos for _in in it_nums):
