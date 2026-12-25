@@ -622,17 +622,37 @@ def _es_factura_fijo_o_suministro(row_fv):
     sem = str(row_fv.get("Estado_Semaforo", "") or "").strip().upper()
     if sem == "AZUL":
         return True
-    prov_n = _norm_txt(normalizar_proveedor_factura(row_fv.get("Proveedor", "")))
+    prov_canon = normalizar_proveedor_factura(row_fv.get("Proveedor", ""))
+    prov_n = _norm_txt(prov_canon)
+    try:
+        import modulo_proveedores as _mp
+        sin_dyn = _mp.obtener_reglas_dinamicas().get("sin_albaran_canons") or set()
+        if prov_n in sin_dyn:
+            return True
+        merc_dyn = _mp.obtener_reglas_dinamicas().get("mercancia_canons") or set()
+        if prov_n in merc_dyn:
+            return False
+    except Exception:
+        pass
     return prov_n in PROVEEDORES_SIN_ALBARAN or any(p in prov_n for p in PROVEEDORES_SIN_ALBARAN)
 
 
 def _categoria_factura_fija(row_fv):
     prov_canon = normalizar_proveedor_factura(row_fv.get("Proveedor", ""))
     notas = str(row_fv.get("Notas", "") or "").lower()
+    if "alquiler" in notas or "arrendamiento" in notas:
+        return "Alquiler"
     if "prevenc" in notas or "médic" in notas or "medic" in notas or prov_canon == "Avanta Prevención":
         return "Personal / Prevención"
     if "asesor" in notas or "abogad" in notas or prov_canon == "Gálvez Abogados":
         return "Seguros / Gestoría"
+    try:
+        import modulo_proveedores as _mp
+        sub_dyn = (_mp.obtener_reglas_dinamicas().get("tipo_gasto_map") or {}).get(prov_canon)
+        if sub_dyn and sub_dyn != "-":
+            return sub_dyn
+    except Exception:
+        pass
     return _TIPO_GASTO_POR_PROVEEDOR.get(prov_canon, "Suministros")
 
 
@@ -811,9 +831,19 @@ def calcular_beneficios_periodo(mes_sel="TODOS"):
                     "Total_Factura": round(_num_es(r.get("Total_Factura")), 2),
                     "Centro": c,
                 }
-                bloques[c]["suministros_facturas"] += bi
+                cat_low = cat.lower()
+                if "alquiler" in cat_low or "arrendamiento" in cat_low:
+                    bloques[c]["alquileres"] += bi
+                    _get_mes_dict(ym)[c]["alquileres"] += bi
+                elif any(k in cat_low for k in ("marketing", "asesor", "gestor", "seguro", "prevenc", "otros fijos")) or (
+                    "gasto fijo" in cat_low and "suministro" not in cat_low
+                ):
+                    bloques[c]["otros_fijos"] += bi
+                    _get_mes_dict(ym)[c]["otros_fijos"] += bi
+                else:
+                    bloques[c]["suministros_facturas"] += bi
+                    _get_mes_dict(ym)[c]["suministros_facturas"] += bi
                 bloques[c]["facturas_detalle"].append(item_fac)
-                _get_mes_dict(ym)[c]["suministros_facturas"] += bi
 
     # 4. Nóminas (Coste Total Empresa = Total Devengado + SS Empresa)
     meses_con_nominas = set()

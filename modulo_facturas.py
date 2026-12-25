@@ -8,6 +8,7 @@ import os
 import re
 import csv
 import io
+import html
 import time
 import json
 import ssl
@@ -212,6 +213,23 @@ def _parse_fecha_fac(valor):
         return None
 
 
+def _ano_explicito_num(num_str):
+    """Extrae el año explícito (2024..2030) si el código de factura/albarán lo incluye."""
+    s = str(num_str or "").strip().lower()
+    if not s:
+        return None
+    m4 = re.findall(r"(?:^|[^0-9])(202[4-9]|2030)(?:$|[^0-9])", s)
+    if m4:
+        return int(m4[-1])
+    m2_sep = re.findall(r"[/-](2[4-9]|30)$", s)
+    if m2_sep:
+        return 2000 + int(m2_sep[-1])
+    m2_pref = re.match(r"^[a-z]{0,3}(2[4-9]|30)[/-]", s)
+    if m2_pref:
+        return 2000 + int(m2_pref.group(1))
+    return None
+
+
 def _variantes_num(num_str):
     s = str(num_str or "").strip().lower()
     if not s:
@@ -223,7 +241,7 @@ def _variantes_num(num_str):
     if len(compact) >= 4:
         variantes.add(compact)
     # Quitar sufijo anual tipo '/26', '-26', '/2026' (ej. Morales MA-39256/26 <-> MA-39256)
-    s_sin_ano = re.sub(r"[/-](?:20)?2[4-9]$", "", s).strip()
+    s_sin_ano = re.sub(r"[/-](?:20)?(?:2[4-9]|30)$", "", s).strip()
     if s_sin_ano and s_sin_ano != s:
         comp_sa = re.sub(r"[^a-z0-9]", "", s_sin_ano)
         if len(comp_sa) >= 4:
@@ -238,7 +256,7 @@ def _variantes_num(num_str):
         sin_c_seg = comp_seg.lstrip("0")
         if len(sin_c_seg) >= 4 and sin_c_seg not in _ANOS_EXCLUIDOS:
             variantes.add(sin_c_seg)
-        m_yr_pref = re.match(r"^(202[4-9])(\d{4,})$", comp_seg)
+        m_yr_pref = re.match(r"^(202[4-9]|2030)(\d{4,})$", comp_seg)
         if m_yr_pref:
             cola_num = m_yr_pref.group(2)
             variantes.add(cola_num)
@@ -271,6 +289,10 @@ def numeros_equivalentes(num_a, num_b):
     b_raw = str(num_b or "").strip().lower()
     if not a_raw or not b_raw or len(a_raw) < 2 or len(b_raw) < 2:
         return False
+    ano_a = _ano_explicito_num(a_raw)
+    ano_b = _ano_explicito_num(b_raw)
+    if ano_a is not None and ano_b is not None and ano_a != ano_b:
+        return False
     vars_a, comp_a = _variantes_num(a_raw)
     vars_b, comp_b = _variantes_num(b_raw)
     if not comp_a or not comp_b:
@@ -294,11 +316,11 @@ def _extraer_nums_de_notas(notas):
 
 
 def _indice_auditoria_secundarios():
-    """Indexa números secundarios (y principales) por archivo/proveedor desde auditoria_completa_albaranes.json."""
+    """Indexa números secundarios (y principales) por archivo/proveedor desde auditoria_completa_albaranes.json (O(N))."""
     por_archivo = {}
-    por_num_prov = []
+    por_prov_var = {}
     if not os.path.isfile(ARCHIVO_AUDITORIA_ALBARANES):
-        return por_archivo, por_num_prov
+        return por_archivo, por_prov_var
     try:
         with open(ARCHIVO_AUDITORIA_ALBARANES, "r", encoding="utf-8") as f:
             data = json.load(f)
@@ -318,10 +340,16 @@ def _indice_auditoria_secundarios():
                 ap = a_part.strip()
                 if ap:
                     por_archivo.setdefault(ap, []).extend(nums)
-            por_num_prov.append((str(item.get("proveedor", "") or ""), nums))
+            p_canon = _norm_txt(normalizar_proveedor_factura(item.get("proveedor", "") or ""))
+            if p_canon:
+                bucket = por_prov_var.setdefault(p_canon, {})
+                for na in nums:
+                    vars_a, _ = _variantes_num(na)
+                    for vk in vars_a:
+                        bucket.setdefault(vk, []).append((na, nums))
     except Exception:
         pass
-    return por_archivo, por_num_prov
+    return por_archivo, por_prov_var
 
 
 def cargar_albaranes_compras(ruta_csv=None):
@@ -329,7 +357,7 @@ def cargar_albaranes_compras(ruta_csv=None):
     filas = []
     if not os.path.isfile(ruta):
         return filas
-    aud_por_arch, aud_por_num = _indice_auditoria_secundarios() if ruta == ARCHIVO_COMPRAS_ALBARANES else ({}, [])
+    aud_por_arch, aud_por_prov_var = _indice_auditoria_secundarios() if ruta == ARCHIVO_COMPRAS_ALBARANES else ({}, {})
     with open(ruta, "r", encoding="utf-8-sig") as f:
         for r in csv.DictReader(f):
             try:
@@ -346,10 +374,14 @@ def cargar_albaranes_compras(ruta_csv=None):
                 ap = a_part.strip()
                 if ap and ap in aud_por_arch:
                     nums_extra.extend(aud_por_arch[ap])
-            if num_princ:
-                for p_aud, nums_aud in aud_por_num:
-                    if proveedores_equivalentes(prov_row, p_aud) and any(numeros_equivalentes(num_princ, na) for na in nums_aud):
-                        nums_extra.extend(nums_aud)
+            if num_princ and aud_por_prov_var:
+                p_canon_r = _norm_txt(normalizar_proveedor_factura(prov_row))
+                bucket_r = aud_por_prov_var.get(p_canon_r) or {}
+                vars_r, _ = _variantes_num(num_princ)
+                for vk in vars_r:
+                    for na, nums_aud in bucket_r.get(vk, ()):
+                        if numeros_equivalentes(num_princ, na):
+                            nums_extra.extend(nums_aud)
             # Deduplicar preservando orden
             nums_unicos = []
             for nx in nums_extra:
@@ -382,6 +414,32 @@ def cargar_facturas_validadas(ruta_csv=None):
         for r in csv.DictReader(f):
             filas.append(dict(r))
     return filas
+
+
+def _ano_fecha_str(fecha_str):
+    s = str(fecha_str or "").strip()
+    m = re.search(r"(20\d{2})", s)
+    if m:
+        return int(m.group(1))
+    m2 = re.search(r"^\d{1,2}[./-]\d{1,2}[./-](\d{2})$", s)
+    if m2:
+        return 2000 + int(m2.group(1))
+    return None
+
+
+def _misma_factura_validada(prov_a, num_a, fecha_a, fv_dict):
+    num_a_s = str(num_a or "").strip()
+    num_b_s = str((fv_dict or {}).get("Num_Factura", "") or "").strip()
+    if not num_a_s or not num_b_s:
+        return False
+    if not (proveedores_equivalentes(prov_a, fv_dict.get("Proveedor", "")) and numeros_equivalentes(num_a_s, num_b_s)):
+        return False
+    if _ano_explicito_num(num_a_s) is None and _ano_explicito_num(num_b_s) is None:
+        ano_a = _ano_fecha_str(fecha_a)
+        ano_b = _ano_fecha_str(fv_dict.get("Fecha_Factura", ""))
+        if ano_a and ano_b and ano_a != ano_b:
+            return False
+    return True
 
 
 def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, tolerancia=TOLERANCIA_EUROS):
@@ -453,11 +511,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         tot_fac = 0.0
 
     # Comprobar si la propia factura ya estaba validada previamente
-    ya_validada = False
-    for fv in validadas:
-        if num_fac and proveedores_equivalentes(prov_fac, fv.get("Proveedor", "")) and numeros_equivalentes(num_fac, fv.get("Num_Factura", "")):
-            ya_validada = True
-            break
+    ya_validada = any(_misma_factura_validada(prov_fac, num_fac, fecha_fac, fv) for fv in validadas)
 
     # Caso especial: suministros / gastos fijos sin albarán asociado (ej. Iris Energía Eficiente)
     if es_sin_albaran and not es_abono and bi_fac > 0:
@@ -539,6 +593,9 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
 
     albaranes_conciliados_prev = set()
     for fv in validadas:
+        prov_fv = str(fv.get("Proveedor", "") or "").strip()
+        if prov_fv and not proveedores_equivalentes(prov_fac, prov_fv):
+            continue
         for tok in str(fv.get("Albaranes_Conciliados", "") or "").split(";"):
             t_clean = tok.strip()
             if t_clean:
@@ -571,6 +628,8 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
         match_por_balance = False
         match_por_macanao = False
         for comp in compras:
+            if comp["id_albaran"] in ids_encontrados:
+                continue
             if not proveedores_equivalentes(prov_fac, comp["proveedor"]):
                 continue
             cand_nums = [n for n in ([n_alb] + lista_alt) if n]
@@ -733,7 +792,7 @@ def cruzar_factura_contra_albaranes(factura_ia, compras=None, validadas=None, to
     if reconciliados_duplicados > 0:
         motivos.append("Algún albarán ya estaba marcado como conciliado en otra factura anterior.")
 
-    if ya_validada or faltantes > 0 or bi_fac <= 0:
+    if ya_validada or faltantes > 0 or (bi_fac <= 0 and not (es_abono and bi_fac < 0)):
         semaforo = "ROJO"
     elif es_abono or round(abs(diff_total), 2) > tol_eff or tachados > 0 or reconciliados_duplicados > 0 or (round(abs(diff_lineas_vs_cab), 2) > 0.10 and len(albs_in) > 1):
         semaforo = "AMARILLO"
@@ -783,13 +842,20 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
 
     prov_nuevo = str(res_cruce.get("proveedor", "") or "").strip()
     num_nuevo = str(res_cruce.get("numero_factura", "") or "").strip()
+    fecha_nueva = str(res_cruce.get("fecha_factura", "") or "").strip()
     if len(filas) > 1 and prov_nuevo and num_nuevo:
         idx_id = filas[0].index("Id_Factura") if "Id_Factura" in filas[0] else 0
+        idx_fecha = filas[0].index("Fecha_Factura") if "Fecha_Factura" in filas[0] else 2
         idx_prov = filas[0].index("Proveedor") if "Proveedor" in filas[0] else 3
         idx_num = filas[0].index("Num_Factura") if "Num_Factura" in filas[0] else 5
         for row_ex in filas[1:]:
             if len(row_ex) > max(idx_id, idx_prov, idx_num):
-                if proveedores_equivalentes(prov_nuevo, row_ex[idx_prov]) and numeros_equivalentes(num_nuevo, row_ex[idx_num]):
+                row_fv_cmp = {
+                    "Proveedor": row_ex[idx_prov],
+                    "Num_Factura": row_ex[idx_num],
+                    "Fecha_Factura": row_ex[idx_fecha] if len(row_ex) > idx_fecha else "",
+                }
+                if _misma_factura_validada(prov_nuevo, num_nuevo, fecha_nueva, row_fv_cmp):
                     return row_ex[idx_id]
 
     ahora = datetime.datetime.now()
@@ -798,7 +864,7 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
     filas.append([
         id_fac,
         ahora.strftime("%d/%m/%Y"),
-        res_cruce.get("fecha_factura", ""),
+        fecha_nueva,
         prov_nuevo,
         res_cruce.get("centro", ""),
         num_nuevo,
@@ -814,6 +880,58 @@ def guardar_factura_validada(res_cruce, archivo_nombre="", notas_extra="", ruta_
     with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
         csv.writer(f).writerows(filas)
     return id_fac
+
+
+def actualizar_factura_validada(id_factura, nuevo_centro=None, nuevas_notas=None, ruta_csv=None):
+    """Actualiza Centro y/o Notas de una factura ya guardada en Registro_Facturas_Validadas.csv."""
+    ruta = ruta_csv or ARCHIVO_FACTURAS_VALIDADAS
+    id_obj = str(id_factura or "").strip()
+    if not id_obj or not os.path.isfile(ruta) or os.path.getsize(ruta) == 0:
+        return False
+    with open(ruta, "r", newline="", encoding="utf-8-sig") as f:
+        filas = list(csv.reader(f))
+    if len(filas) <= 1:
+        return False
+    hdr = filas[0]
+    idx_id = hdr.index("Id_Factura") if "Id_Factura" in hdr else 0
+    idx_cen = hdr.index("Centro") if "Centro" in hdr else 4
+    idx_not = hdr.index("Notas") if "Notas" in hdr else 13
+    modificado = False
+    for row in filas[1:]:
+        if len(row) > idx_id and str(row[idx_id]).strip() == id_obj:
+            while len(row) <= max(idx_cen, idx_not):
+                row.append("")
+            if nuevo_centro is not None:
+                row[idx_cen] = str(nuevo_centro).strip()
+            if nuevas_notas is not None:
+                row[idx_not] = str(nuevas_notas).strip()
+            modificado = True
+            break
+    if not modificado:
+        return False
+    with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+        csv.writer(f).writerows(filas)
+    return True
+
+
+def eliminar_factura_validada(id_factura, ruta_csv=None):
+    """Elimina por Id_Factura una fila errónea de Registro_Facturas_Validadas.csv."""
+    ruta = ruta_csv or ARCHIVO_FACTURAS_VALIDADAS
+    id_obj = str(id_factura or "").strip()
+    if not id_obj or not os.path.isfile(ruta) or os.path.getsize(ruta) == 0:
+        return False
+    with open(ruta, "r", newline="", encoding="utf-8-sig") as f:
+        filas = list(csv.reader(f))
+    if len(filas) <= 1:
+        return False
+    hdr = filas[0]
+    idx_id = hdr.index("Id_Factura") if "Id_Factura" in hdr else 0
+    nuevas = [hdr] + [r for r in filas[1:] if not (len(r) > idx_id and str(r[idx_id]).strip() == id_obj)]
+    if len(nuevas) == len(filas):
+        return False
+    with open(ruta, "w", newline="", encoding="utf-8-sig") as f:
+        csv.writer(f).writerows(nuevas)
+    return True
 
 
 def _carpetas_candidatas_albaran(centro=""):
@@ -1076,7 +1194,11 @@ def _enriquecer_con_texto_pdf(items, texto_pdf):
                 if _cdef_pdf:
                     it["centro"] = _cdef_pdf
                 elif p_canon in ("Gálvez Abogados", "Avanta Prevención", "Ingeniatic", "eifaro (Fernando Méndez)") or (
-                    p_canon == "Telefónica" and ("PLAN CORPORATIVO" in up or "EXTENSIONES MOVILES" in up or "EXTENSIONES MÓVILES" in up)
+                    p_canon == "Telefónica"
+                    and any(
+                        tok_tel in up
+                        for tok_tel in ("PLAN CORPORATIVO", "EXTENSIONES MOVILES", "EXTENSIONES MÓVILES", "626506194", "630408511", "690315864")
+                    )
                 ):
                     it["centro"] = "General"
     return items
@@ -1174,6 +1296,22 @@ REGLAS:
                 resp = client.models.generate_content(model=mod, contents=[prompt, parte_o_texto])
                 txt = (resp.text or "").strip()
                 txt_clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", txt, flags=re.IGNORECASE | re.DOTALL).strip()
+                parsed_raw = None
+                try:
+                    parsed_raw = json.loads(txt_clean)
+                except Exception:
+                    dec = json.JSONDecoder()
+                    for pos_j, ch_j in enumerate(txt_clean):
+                        if ch_j in "{[":
+                            try:
+                                parsed_raw, _ = dec.raw_decode(txt_clean, pos_j)
+                                break
+                            except Exception:
+                                continue
+                if isinstance(parsed_raw, list) and parsed_raw:
+                    return _enriquecer_con_texto_pdf(parsed_raw, parte_o_texto)
+                if isinstance(parsed_raw, dict) and parsed_raw:
+                    return _enriquecer_con_texto_pdf([parsed_raw], parte_o_texto)
                 m_arr = re.search(r"\[.*\]", txt_clean, re.DOTALL)
                 m_obj = re.search(r"\{.*\}", txt_clean, re.DOTALL)
                 if m_arr and txt_clean.lstrip().startswith("["):
@@ -1198,6 +1336,55 @@ REGLAS:
                     continue
                 break
     raise RuntimeError(f"No se pudo analizar '{nombre_archivo}' con Gemini: {ultimo_err}")
+
+
+def _cargar_descartadas_cola():
+    """Lee la lista persistente de adjuntos descartados de Entrada_Facturas."""
+    res = set()
+    disc_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".descartadas.json")
+    if os.path.isfile(disc_path):
+        try:
+            with open(disc_path, "r", encoding="utf-8") as f_d:
+                data_d = json.load(f_d)
+            if isinstance(data_d, list):
+                res.update(str(x).strip() for x in data_d if str(x or "").strip())
+        except Exception:
+            pass
+    meta_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
+    if os.path.isfile(meta_path):
+        try:
+            with open(meta_path, "r", encoding="utf-8") as f_m:
+                data_m = json.load(f_m)
+            if isinstance(data_m, dict):
+                res.update(str(x).strip() for x in (data_m.get("discarded_files") or []) if str(x or "").strip())
+        except Exception:
+            pass
+    return res
+
+
+def _guardar_descartadas_cola(nuevas_descartadas):
+    """Persiste nuevos nombres descartados en Entrada_Facturas/.descartadas.json y .sync_meta.json."""
+    os.makedirs(CARPETA_ENTRADA_FACTURAS, exist_ok=True)
+    actuales = _cargar_descartadas_cola()
+    actuales.update(str(x).strip() for x in (nuevas_descartadas or []) if str(x or "").strip())
+    lista_ord = sorted(actuales)[-600:]
+    disc_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".descartadas.json")
+    try:
+        with open(disc_path, "w", encoding="utf-8") as f_d:
+            json.dump(lista_ord, f_d, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+    meta_path = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
+    try:
+        meta_m = json.load(open(meta_path, "r", encoding="utf-8")) if os.path.isfile(meta_path) else {}
+        if not isinstance(meta_m, dict):
+            meta_m = {}
+        meta_m["discarded_files"] = lista_ord
+        with open(meta_path, "w", encoding="utf-8") as f_m:
+            json.dump(meta_m, f_m)
+    except Exception:
+        pass
+    return set(lista_ord)
 
 
 def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
@@ -1247,6 +1434,32 @@ def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
         if not isinstance(datos, list):
             datos = []
 
+        info_desc_remoto = next(
+            (
+                item for item in datos
+                if isinstance(item, dict) and item.get("type") == "file" and item.get("name") == ".descartadas.json"
+            ),
+            None,
+        )
+        if info_desc_remoto:
+            p_desc_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, ".descartadas.json")
+            tam_desc = int(info_desc_remoto.get("size") or -1)
+            if (not os.path.isfile(p_desc_loc)) or (tam_desc >= 0 and os.path.getsize(p_desc_loc) != tam_desc):
+                try:
+                    raw_h_d = dict(headers)
+                    raw_h_d["Accept"] = "application/vnd.github.raw"
+                    r_desc = requests.get(info_desc_remoto["url"], headers=raw_h_d, timeout=15)
+                    if r_desc.status_code != 200 and info_desc_remoto.get("download_url"):
+                        r_desc = requests.get(info_desc_remoto["download_url"], timeout=15)
+                    if r_desc.status_code == 200:
+                        data_rem_d = r_desc.json()
+                        if isinstance(data_rem_d, list):
+                            _guardar_descartadas_cola(data_rem_d)
+                except Exception:
+                    pass
+
+        descartadas_set = _cargar_descartadas_cola()
+
         remotos = {
             item["name"]: item
             for item in datos
@@ -1262,9 +1475,16 @@ def sincronizar_entrada_facturas_desde_github(ttl_segundos=8, force=False):
             indice_val_gh = (set(), {}, {})
 
         for fname, info in remotos.items():
+            p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fname)
+            if fname in descartadas_set:
+                if os.path.isfile(p_loc):
+                    try:
+                        os.remove(p_loc)
+                    except Exception:
+                        pass
+                continue
             if _archivo_cola_ya_validado(b"", fname, indice_val_gh):
                 continue
-            p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fname)
             tam_remoto = int(info.get("size") or -1)
             necesita = (not os.path.isfile(p_loc)) or (tam_remoto >= 0 and os.path.getsize(p_loc) != tam_remoto)
             if not necesita:
@@ -1436,7 +1656,8 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
     if arch_sin_doc in exact_direct:
         return True
     base = _nombre_base_sin_prefijo(arch_sin_doc)
-    tiene_codigo_unico = bool(re.search(r"\d{4,}", base or ""))
+    base_sin_fechas = re.sub(r"(?:20\d{2}[01]\d[0-3]\d|[0-3]\d[01]\d20\d{2}|202[4-9]|203\d)", "", base or "")
+    tiene_codigo_unico = bool(re.search(r"\d{4,}", base_sin_fechas))
 
     if base and base in bases_direct:
         rows_b = bases_direct[base]
@@ -1467,7 +1688,7 @@ def _archivo_cola_ya_validado(fuente_bytes_o_ruta, nombre_archivo, indice_val):
                 doc = pymupdf.open(stream=fuente_bytes_o_ruta, filetype="pdf") if isinstance(fuente_bytes_o_ruta, (bytes, bytearray)) else pymupdf.open(fuente_bytes_o_ruta)
                 try:
                     n_pags = len(doc)
-                    if n_pags > 0:
+                    if n_pags > 0 and not (n_pags == 1 and len(nums_val) < 2):
                         pags_cubiertas = 0
                         for page in doc:
                             txt_p = (page.get_text("text") or "").upper()
@@ -1487,10 +1708,21 @@ def _purgar_cola_ya_validada(eliminar_nube=False):
     """Elimina de Entrada_Facturas (local y opcionalmente GitHub) archivos ya validados en Registro_Facturas_Validadas.csv."""
     if not os.path.isdir(CARPETA_ENTRADA_FACTURAS):
         return []
+    en_sesion_activas = set()
+    if st is not None:
+        try:
+            for item_act in (st.session_state.get("resultados_validacion_facturas") or []):
+                org_a = item_act.get("archivo_origen") or str(item_act.get("archivo") or "").split(" [Doc ")[0].strip()
+                if org_a:
+                    en_sesion_activas.add(org_a)
+        except Exception:
+            pass
     indice_val = _indice_validadas_cola()
     eliminados = []
     for fn in sorted(os.listdir(CARPETA_ENTRADA_FACTURAS)):
         if not fn.lower().endswith(EXTENSIONES_FACTURA):
+            continue
+        if fn in en_sesion_activas:
             continue
         p_loc = os.path.join(CARPETA_ENTRADA_FACTURAS, fn)
         if not os.path.isfile(p_loc):
@@ -1574,7 +1806,7 @@ def sincronizar_entrada_facturas_imap(
     seen_uids = set(meta.get("imap_seen_uids") or [])
     seen_keys = set(meta.get("imap_seen_keys") or [])
     uid_files = meta.get("imap_uid_files") if isinstance(meta.get("imap_uid_files"), dict) else {}
-    discarded_files = set(meta.get("discarded_files") or [])
+    discarded_files = _cargar_descartadas_cola()
     descargados = []
     correos_revisados = 0
 
@@ -1727,7 +1959,7 @@ def sincronizar_entrada_facturas_imap(
                     ya_val_archivo = _archivo_cola_ya_validado(cand_bytes, dest_name, indice_val)
                     dest_path = os.path.join(CARPETA_ENTRADA_FACTURAS, dest_name)
                     en_disco = os.path.isfile(dest_path) and os.path.getsize(dest_path) == len(cand_bytes)
-                    if ya_val_archivo or (not ignorar_vistos and dest_name in discarded_files):
+                    if ya_val_archivo or dest_name in discarded_files:
                         seen_keys.add(attach_key)
                         continue
                     if not en_disco:
@@ -1794,9 +2026,10 @@ def sincronizar_buzon_facturas_con_github(notificar_telegram=False):
     res_imap = sincronizar_entrada_facturas_imap(ttl_segundos=120, dias=45)
     _purgar_cola_ya_validada(eliminar_nube=True)
 
+    descartadas_set = _cargar_descartadas_cola()
     locales = sorted(
         f for f in os.listdir(CARPETA_ENTRADA_FACTURAS)
-        if f.lower().endswith(EXTENSIONES_FACTURA) and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
+        if f.lower().endswith(EXTENSIONES_FACTURA) and f not in descartadas_set and os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, f))
     ) if os.path.isdir(CARPETA_ENTRADA_FACTURAS) else []
 
     subidos = []
@@ -1819,7 +2052,7 @@ def sincronizar_buzon_facturas_con_github(notificar_telegram=False):
         try:
             txt_n = (
                 f"🧾 <b>¡NUEVA FACTURA EN CORREO ({len(nuevas)})!</b>\n\n"
-                + "\n".join(f"• <code>{fn}</code>" for fn in nuevas[:6])
+                + "\n".join(f"• <code>{html.escape(str(fn))}</code>" for fn in nuevas[:6])
                 + "\n\n👀 <i>Ya en Entrada_Facturas. Disponible en la pestaña 🧾 Facturas.</i>"
             )
             enviar_telegram_seguro(txt_n)
@@ -1827,6 +2060,27 @@ def sincronizar_buzon_facturas_con_github(notificar_telegram=False):
             pass
 
     return {"ok": res_imap.get("ok", True), "descargados": nuevas, "subidos_github": subidos, "error": res_imap.get("error", "")}
+
+
+def _sync_facturas_csv_con_aviso(archivos_subir, eliminar_rutas=None, commit_msg="Actualizar facturas validadas"):
+    """Sincroniza CSVs/cola de facturas con GitHub y registra aviso visible si falla."""
+    try:
+        from sync_repo import sync_files_batch
+        ok = sync_files_batch(
+            archivos_subir,
+            eliminar_rutas=eliminar_rutas or None,
+            commit_msg=commit_msg,
+        )
+        if not ok and st is not None:
+            st.session_state["facturas_sync_warning"] = (
+                "⚠️ Los cambios se guardaron en local, pero falló la sincronización con GitHub. "
+                "Revisa el token o pulsa de nuevo antes de cerrar."
+            )
+        return bool(ok)
+    except Exception as e_sy:
+        if st is not None:
+            st.session_state["facturas_sync_warning"] = f"⚠️ Error al sincronizar facturas con GitHub: {e_sy}"
+        return False
 
 
 def render_modulo_facturas():
@@ -1873,6 +2127,9 @@ def render_modulo_facturas():
         flash_fac = st.session_state.pop("factura_guardada_flash", "")
         if flash_fac:
             st.success(flash_fac)
+        warn_sync = st.session_state.pop("facturas_sync_warning", "")
+        if warn_sync:
+            st.warning(warn_sync)
         if cfg_imap["configured"] and not res_sync_imap.get("ok") and res_sync_imap.get("error"):
             st.warning(f"⚠️ Aviso al consultar correo IMAP (`{cfg_imap['user']}`): {res_sync_imap['error']}. Pulsa **🔄 Buzón** para reintentar.")
 
@@ -1937,16 +2194,7 @@ def render_modulo_facturas():
                     help="Descarta y borra SOLO las seleccionadas (requiere seleccionarlas y confirmar).",
                 ):
                     objetivos_rm = list(sel_cola)
-                    meta_p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, ".sync_meta.json")
-                    try:
-                        meta_rm = json.load(open(meta_p_rm, "r", encoding="utf-8")) if os.path.isfile(meta_p_rm) else {}
-                        disc_prev = set(meta_rm.get("discarded_files") or [])
-                        disc_prev.update(objetivos_rm)
-                        meta_rm["discarded_files"] = sorted(disc_prev)
-                        with open(meta_p_rm, "w", encoding="utf-8") as f_rmw:
-                            json.dump(meta_rm, f_rmw)
-                    except Exception:
-                        pass
+                    _guardar_descartadas_cola(objetivos_rm)
                     rutas_rm = []
                     for fn_rm in objetivos_rm:
                         p_rm = os.path.join(CARPETA_ENTRADA_FACTURAS, fn_rm)
@@ -1956,11 +2204,16 @@ def render_modulo_facturas():
                             except Exception:
                                 pass
                         rutas_rm.append(f"Entrada_Facturas/{fn_rm}")
-                    try:
-                        from sync_repo import sync_files_batch
-                        sync_files_batch([], eliminar_rutas=rutas_rm, commit_msg="Descartar adjuntos de Entrada_Facturas")
-                    except Exception:
-                        pass
+                    subir_desc = (
+                        ["Entrada_Facturas/.descartadas.json"]
+                        if os.path.isfile(os.path.join(CARPETA_ENTRADA_FACTURAS, ".descartadas.json"))
+                        else []
+                    )
+                    _sync_facturas_csv_con_aviso(
+                        subir_desc,
+                        eliminar_rutas=rutas_rm,
+                        commit_msg="Descartar adjuntos de Entrada_Facturas",
+                    )
                     st.rerun()
 
         items_a_procesar = []
@@ -2041,11 +2294,11 @@ def render_modulo_facturas():
                 st.session_state["resultados_validacion_facturas"] = resultados
                 st.session_state["facturas_omitidas_validadas"] = omitidas_validadas
                 if rutas_omitidas_cola:
-                    try:
-                        from sync_repo import sync_files_batch
-                        sync_files_batch([], eliminar_rutas=list(dict.fromkeys(rutas_omitidas_cola)), commit_msg="Retirar facturas ya validadas de Entrada_Facturas")
-                    except Exception:
-                        pass
+                    _sync_facturas_csv_con_aviso(
+                        [],
+                        eliminar_rutas=list(dict.fromkeys(rutas_omitidas_cola)),
+                        commit_msg="Retirar facturas ya validadas de Entrada_Facturas",
+                    )
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.rerun()
 
@@ -2099,15 +2352,11 @@ def render_modulo_facturas():
                                         rutas_del_lote.append(f"Entrada_Facturas/{base_arch}")
                     for fn_purg in _purgar_cola_ya_validada(eliminar_nube=False):
                         rutas_del_lote.append(f"Entrada_Facturas/{fn_purg}")
-                    try:
-                        from sync_repo import sync_files_batch
-                        sync_files_batch(
-                            ["Registro_Facturas_Validadas.csv"],
-                            eliminar_rutas=list(dict.fromkeys(rutas_del_lote)) or None,
-                            commit_msg=f"Validar lote de {len(ids_guardados_lote)} facturas OK",
-                        )
-                    except Exception:
-                        pass
+                    _sync_facturas_csv_con_aviso(
+                        ["Registro_Facturas_Validadas.csv"],
+                        eliminar_rutas=list(dict.fromkeys(rutas_del_lote)) or None,
+                        commit_msg=f"Validar lote de {len(ids_guardados_lote)} facturas OK",
+                    )
                     st.session_state["resultados_validacion_facturas"] = restantes_lote
                     st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.session_state["factura_guardada_flash"] = (
@@ -2147,6 +2396,23 @@ def render_modulo_facturas():
                         f"(Dif: {r['diferencia_total']:+.2f} €)"
                     )
                 with st.expander(titulo_exp, expanded=(sem not in ("VERDE", "AZUL") or len(res_list) <= 3)):
+                    centros_ops = ["Blitz Juan de Borbón", "Blitz Ronda Sur", "Eventos", "General", "Desconocido"]
+                    c_actual = str(r.get("centro") or "Desconocido").strip() or "Desconocido"
+                    if c_actual not in centros_ops:
+                        centros_ops = [c_actual] + centros_ops
+                    c_sel = st.selectbox(
+                        "📍 Centro de imputación (editable antes de guardar):",
+                        options=centros_ops,
+                        index=centros_ops.index(c_actual),
+                        key=f"sel_centro_fac_{idx_r}_{r['archivo']}",
+                    )
+                    if c_sel != c_actual:
+                        r["centro"] = c_sel
+                        if sem == "AZUL":
+                            r["resumen_albaranes"] = f"Suministro / Gasto fijo sin albarán · 📍 {c_sel}"
+                            if r.get("detalles"):
+                                r["detalles"][0]["Centro App"] = c_sel
+                        st.rerun()
                     if sem == "AZUL":
                         st.info(f"🔵 {' | '.join(r.get('motivos') or ['Suministro / gasto fijo sin albarán asociado.'])}")
                     elif r["motivos"]:
@@ -2215,15 +2481,11 @@ def render_modulo_facturas():
                                         rutas_del_cola.append(f"Entrada_Facturas/{base_arch_s}")
                             for fn_purg in _purgar_cola_ya_validada(eliminar_nube=False):
                                 rutas_del_cola.append(f"Entrada_Facturas/{fn_purg}")
-                            try:
-                                from sync_repo import sync_files_batch
-                                sync_files_batch(
-                                    ["Registro_Facturas_Validadas.csv"],
-                                    eliminar_rutas=list(dict.fromkeys(rutas_del_cola)) or None,
-                                    commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})",
-                                )
-                            except Exception:
-                                pass
+                            _sync_facturas_csv_con_aviso(
+                                ["Registro_Facturas_Validadas.csv"],
+                                eliminar_rutas=list(dict.fromkeys(rutas_del_cola)) or None,
+                                commit_msg=f"Validar factura {r['proveedor']} {r['numero_factura']} ({id_g})",
+                            )
                             st.session_state["resultados_validacion_facturas"] = restantes
                             st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                             st.session_state["factura_guardada_flash"] = (
@@ -2235,11 +2497,11 @@ def render_modulo_facturas():
                         if sem not in ("VERDE", "AZUL"):
                             if st.button("🔔 Avisar Incidencia por Telegram", key=f"btn_tg_fac_{idx_r}_{r['archivo']}", use_container_width=True):
                                 txt_tg = (
-                                    f"🧾 <b>INCIDENCIA FACTURA ({sem})</b>\n"
-                                    f"🏢 <b>Proveedor:</b> {r['proveedor']}\n"
-                                    f"📄 <b>Factura Nº:</b> {r['numero_factura']} ({r['fecha_factura']})\n"
+                                    f"🧾 <b>INCIDENCIA FACTURA ({html.escape(str(sem))})</b>\n"
+                                    f"🏢 <b>Proveedor:</b> {html.escape(str(r.get('proveedor') or '-'))}\n"
+                                    f"📄 <b>Factura Nº:</b> {html.escape(str(r.get('numero_factura') or '-'))} ({html.escape(str(r.get('fecha_factura') or '-'))})\n"
                                     f"💶 <b>Base Factura:</b> {r['base_imponible_factura']:.2f} € | <b>Albaranes App:</b> {r['base_albaranes_app']:.2f} € ({r['diferencia_total']:+.2f} €)\n"
-                                    f"⚠️ <b>Motivos:</b> {'; '.join(r['motivos'])}"
+                                    f"⚠️ <b>Motivos:</b> {html.escape('; '.join(r.get('motivos') or []))}"
                                 )
                                 try:
                                     from sync_repo import enviar_telegram_seguro
@@ -2315,8 +2577,102 @@ def render_modulo_facturas():
                 st.rerun()
 
     with tab_hist:
+        flash_h = st.session_state.pop("hist_fac_flash", "")
+        if flash_h:
+            st.success(flash_h)
+        warn_h = st.session_state.pop("facturas_sync_warning", "")
+        if warn_h:
+            st.warning(warn_h)
         vals = cargar_facturas_validadas()
         if vals and pd is not None:
-            st.dataframe(pd.DataFrame(vals), use_container_width=True, hide_index=True)
+            df_h = pd.DataFrame(vals)
+            for col_n in ("Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App", "Diferencia"):
+                if col_n in df_h.columns:
+                    df_h[col_n] = pd.to_numeric(df_h[col_n].astype(str).str.replace(",", "."), errors="coerce").fillna(0.0)
+
+            def _extraer_mes_fac(f_str):
+                dt_f = _parse_fecha_fac(f_str)
+                return dt_f.strftime("%m/%Y") if dt_f else ""
+
+            df_h["_Mes_Fac"] = df_h.get("Fecha_Factura", pd.Series(dtype=str)).apply(_extraer_mes_fac) if "Fecha_Factura" in df_h.columns else ""
+
+            cf1, cf2, cf3, cf4 = st.columns(4)
+            provs_h = ["Todos"] + sorted({str(x).strip() for x in df_h.get("Proveedor", []) if str(x).strip()})
+            ests_h = ["Todos"] + sorted({str(x).strip() for x in df_h.get("Estado_Semaforo", []) if str(x).strip()})
+            cens_h = ["Todos"] + sorted({str(x).strip() for x in df_h.get("Centro", []) if str(x).strip()})
+            meses_h = ["Todos"] + sorted({str(x).strip() for x in df_h["_Mes_Fac"] if str(x).strip()}, key=lambda m: (m.split("/")[1], m.split("/")[0]) if "/" in m else ("", ""), reverse=True)
+
+            f_prov_h = cf1.selectbox("Proveedor:", provs_h, key="hist_fac_f_prov")
+            f_est_h = cf2.selectbox("Semáforo:", ests_h, key="hist_fac_f_est")
+            f_cen_h = cf3.selectbox("Centro:", cens_h, key="hist_fac_f_cen")
+            f_mes_h = cf4.selectbox("Mes Factura:", meses_h, key="hist_fac_f_mes")
+
+            df_show = df_h.copy()
+            if f_prov_h != "Todos":
+                df_show = df_show[df_show["Proveedor"].astype(str).str.strip() == f_prov_h]
+            if f_est_h != "Todos":
+                df_show = df_show[df_show["Estado_Semaforo"].astype(str).str.strip() == f_est_h]
+            if f_cen_h != "Todos":
+                df_show = df_show[df_show["Centro"].astype(str).str.strip() == f_cen_h]
+            if f_mes_h != "Todos":
+                df_show = df_show[df_show["_Mes_Fac"] == f_mes_h]
+
+            k1, k2, k3, k4 = st.columns(4)
+            k1.metric("Facturas (filtro)", len(df_show))
+            k2.metric("Base Imponible Total", f"{df_show['Base_Imponible_Factura'].sum():,.2f} €" if "Base_Imponible_Factura" in df_show.columns else "0.00 €")
+            k3.metric("Total Facturado", f"{df_show['Total_Factura'].sum():,.2f} €" if "Total_Factura" in df_show.columns else "0.00 €")
+            n_inc = int(df_show["Estado_Semaforo"].isin(["AMARILLO", "ROJO"]).sum()) if "Estado_Semaforo" in df_show.columns else 0
+            k4.metric("Incidencias (🟡/🔴)", n_inc)
+
+            cols_vista = [c for c in df_show.columns if c != "_Mes_Fac"]
+            st.dataframe(df_show[cols_vista].iloc[::-1], use_container_width=True, hide_index=True)
+
+            with st.expander("✏️ Editar Centro / Notas o Eliminar Factura Validada", expanded=False):
+                opciones_ed = list(reversed(vals))
+                if opciones_ed:
+                    sel_ed = st.selectbox(
+                        "Selecciona una factura guardada:",
+                        options=opciones_ed,
+                        format_func=lambda rv: (
+                            f"{rv.get('Id_Factura', '')} · {rv.get('Proveedor', '')} · Fac. {rv.get('Num_Factura', '')} "
+                            f"({rv.get('Fecha_Factura', '')}) · {rv.get('Base_Imponible_Factura', '0')} € · [{rv.get('Estado_Semaforo', '')}]"
+                        ),
+                        key="hist_fac_sel_edit",
+                    )
+                    id_sel_ed = str(sel_ed.get("Id_Factura", "")).strip()
+                    centros_ed_ops = ["Blitz Juan de Borbón", "Blitz Ronda Sur", "Eventos", "General", "Desconocido"]
+                    c_val_ed = str(sel_ed.get("Centro") or "Desconocido").strip() or "Desconocido"
+                    if c_val_ed not in centros_ed_ops:
+                        centros_ed_ops = [c_val_ed] + centros_ed_ops
+                    col_ed1, col_ed2 = st.columns([1, 2])
+                    nuevo_c_ed = col_ed1.selectbox(
+                        "Centro asignado:",
+                        options=centros_ed_ops,
+                        index=centros_ed_ops.index(c_val_ed),
+                        key=f"hist_fac_cen_ed_{id_sel_ed}",
+                    )
+                    nueva_nota_ed = col_ed2.text_input(
+                        "Notas:",
+                        value=str(sel_ed.get("Notas") or ""),
+                        key=f"hist_fac_nota_ed_{id_sel_ed}",
+                    )
+                    col_bt1, col_bt2 = st.columns(2)
+                    with col_bt1:
+                        if st.button("💾 Guardar cambios en historial", key=f"btn_hist_fac_save_{id_sel_ed}", type="primary", use_container_width=True):
+                            if actualizar_factura_validada(id_sel_ed, nuevo_centro=nuevo_c_ed, nuevas_notas=nueva_nota_ed):
+                                _sync_facturas_csv_con_aviso(["Registro_Facturas_Validadas.csv"], commit_msg=f"Editar factura validada {id_sel_ed}")
+                                st.session_state["hist_fac_flash"] = f"✅ Factura `{id_sel_ed}` actualizada correctamente."
+                                st.rerun()
+                    with col_bt2:
+                        conf_del_h = st.checkbox(
+                            f"Confirmar borrado de `{id_sel_ed}`",
+                            value=False,
+                            key=f"chk_hist_fac_del_{id_sel_ed}",
+                        )
+                        if st.button("🗑️ Eliminar factura del historial", key=f"btn_hist_fac_del_{id_sel_ed}", disabled=not conf_del_h, use_container_width=True):
+                            if eliminar_factura_validada(id_sel_ed):
+                                _sync_facturas_csv_con_aviso(["Registro_Facturas_Validadas.csv"], commit_msg=f"Eliminar factura errónea {id_sel_ed}")
+                                st.session_state["hist_fac_flash"] = f"🗑️ Factura `{id_sel_ed}` eliminada del historial."
+                                st.rerun()
         else:
             st.info("Todavía no hay facturas validadas guardadas en `Registro_Facturas_Validadas.csv`.")

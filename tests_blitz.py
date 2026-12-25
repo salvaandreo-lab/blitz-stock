@@ -778,6 +778,7 @@ def test_15_vigilante_no_bloqueante_y_reconciliacion():
 
 
 def test_16_modulo_facturas_y_cruce(src):
+    import tempfile
     import modulo_facturas as mf
 
     assert 'btn_nav_facturas' in src and 'seccion_activa == "🧾 Facturas"' in src
@@ -1186,6 +1187,162 @@ def test_16_modulo_facturas_y_cruce(src):
     }, compras=[], validadas=[])
     assert res_c10["semaforo"] == "AZUL" and res_c10["centro"] == "Blitz Juan de Borbón", res_c10
 
+    # 18. Separación estricta de años 2026 vs 2027 en series reiniciadas (evita falsos cruces y falsos ya_validada)
+    assert not mf.numeros_equivalentes("1001/26", "1001/27")
+    assert not mf.numeros_equivalentes("2026/3340", "2027/3340")
+    assert not mf.numeros_equivalentes("26/8378", "27/8378")
+    assert not mf.numeros_equivalentes("MA-39256/26", "MA-39256/27")
+    assert not mf.numeros_equivalentes("A26/67530", "A27/67530")
+    assert mf.numeros_equivalentes("MA-39256", "MA-39256/26")
+
+    res_2027_sn = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Riscales",
+        "numero_factura": "001",
+        "fecha_factura": "15/01/2027",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 50.00,
+        "total_factura": 55.00,
+        "albaranes_incluidos": [{"num_albaran": "ALB-27-1", "fecha": "15/01/2027", "base_imponible": 50.00}],
+    }, compras=[{
+        "id_albaran": "ALB-270115-1",
+        "num_albaran": "ALB-27-1",
+        "numeros_busqueda": ["ALB-27-1"],
+        "proveedor": "Riscales",
+        "fecha": "15/01/2027",
+        "centro": "Blitz Ronda Sur",
+        "semana": "",
+        "base_imponible": 50.00,
+        "total_factura": 55.00,
+        "notas": "",
+        "tiene_tachado": False,
+        "archivo": "",
+    }], validadas=[{
+        "Proveedor": "Riscales",
+        "Num_Factura": "001",
+        "Fecha_Factura": "15/12/2026",
+        "Albaranes_Conciliados": "ALB-261215-1",
+    }])
+    assert not res_2027_sn["ya_validada"] and res_2027_sn["semaforo"] == "VERDE", res_2027_sn
+
+    # 19. Abonos van a AMARILLO, no se duplica un mismo id_albaran en una factura ni colisionan entre proveedores
+    res_abono = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Makro",
+        "numero_factura": "AB-2026-01",
+        "fecha_factura": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "es_abono": True,
+        "base_imponible_total": -25.00,
+        "total_factura": -27.50,
+        "albaranes_incluidos": [{"num_albaran": "9-269999001", "fecha": "18/12/2026", "base_imponible": -25.00}],
+    }, compras=[{
+        "id_albaran": "ALB-AB-1",
+        "num_albaran": "9-269999001",
+        "numeros_busqueda": ["9-269999001"],
+        "proveedor": "Makro",
+        "fecha": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "semana": "",
+        "base_imponible": -25.00,
+        "total_factura": -27.50,
+        "notas": "",
+        "tiene_tachado": False,
+        "archivo": "",
+    }], validadas=[])
+    assert res_abono["semaforo"] == "AMARILLO", res_abono
+
+    res_dup_alb = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Makro",
+        "numero_factura": "F-DUP-ALB",
+        "fecha_factura": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 200.00,
+        "total_factura": 220.00,
+        "albaranes_incluidos": [
+            {"num_albaran": "9-111111", "fecha": "18/12/2026", "base_imponible": 100.00},
+            {"num_albaran": "9-111111", "fecha": "18/12/2026", "base_imponible": 100.00},
+        ],
+    }, compras=[{
+        "id_albaran": "ALB-UNICO-1",
+        "num_albaran": "9-111111",
+        "numeros_busqueda": ["9-111111"],
+        "proveedor": "Makro",
+        "fecha": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "semana": "",
+        "base_imponible": 100.00,
+        "total_factura": 110.00,
+        "notas": "",
+        "tiene_tachado": False,
+        "archivo": "",
+    }], validadas=[])
+    assert res_dup_alb["semaforo"] == "ROJO" and res_dup_alb["base_albaranes_app"] == 100.00, res_dup_alb
+
+    res_cross_prov = mf.cruzar_factura_contra_albaranes({
+        "proveedor": "Pedro Díaz",
+        "numero_factura": "PD-900",
+        "fecha_factura": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "base_imponible_total": 40.00,
+        "total_factura": 44.00,
+        "albaranes_incluidos": [{"num_albaran": "1001", "fecha": "18/12/2026", "base_imponible": 40.00}],
+    }, compras=[{
+        "id_albaran": "ALB-PD-1001",
+        "num_albaran": "1001",
+        "numeros_busqueda": ["1001"],
+        "proveedor": "Pedro Díaz",
+        "fecha": "18/12/2026",
+        "centro": "Blitz Ronda Sur",
+        "semana": "",
+        "base_imponible": 40.00,
+        "total_factura": 44.00,
+        "notas": "",
+        "tiene_tachado": False,
+        "archivo": "",
+    }], validadas=[{
+        "Proveedor": "Cielo de Boca",
+        "Num_Factura": "CB-100",
+        "Albaranes_Conciliados": "1001",
+    }])
+    assert res_cross_prov["semaforo"] == "VERDE", res_cross_prov
+
+    # 20. PDF escaneado genérico con año (factura_2026.pdf) no se omite, CRUD historial y blindaje UI/sync
+    import pymupdf
+    doc_scan = pymupdf.open()
+    doc_scan.new_page()
+    pdf_vacio_bytes = doc_scan.tobytes()
+    doc_scan.close()
+    idx_cola_scan = mf._indice_validadas_cola([{
+        "Archivo": "20261220_u10_factura_2026.pdf",
+        "Num_Factura": "F-2026-001",
+    }])
+    assert not mf._archivo_cola_ya_validado(pdf_vacio_bytes, "20261224_u99_factura_2026.pdf", idx_cola_scan)
+
+    with tempfile.TemporaryDirectory() as tmp_crud:
+        csv_crud = os.path.join(tmp_crud, "fac_crud.csv")
+        id_c = mf.guardar_factura_validada({
+            "proveedor": "Iberdrola",
+            "numero_factura": "IB-CRUD-1",
+            "fecha_factura": "12/12/2026",
+            "centro": "Desconocido",
+            "base_imponible_factura": 100.0,
+            "total_factura": 121.0,
+            "base_albaranes_app": 0.0,
+            "diferencia_total": 0.0,
+            "semaforo": "AZUL",
+            "ids_conciliados": [],
+        }, ruta_csv=csv_crud)
+        assert mf.actualizar_factura_validada(id_c, nuevo_centro="Blitz Ronda Sur", nuevas_notas="Corregido", ruta_csv=csv_crud)
+        with open(csv_crud, "r", encoding="utf-8-sig") as f_c:
+            rows_c = list(csv.DictReader(f_c))
+        assert len(rows_c) == 1 and rows_c[0]["Centro"] == "Blitz Ronda Sur" and rows_c[0]["Notas"] == "Corregido"
+        assert mf.eliminar_factura_validada(id_c, ruta_csv=csv_crud)
+        with open(csv_crud, "r", encoding="utf-8-sig") as f_c2:
+            assert len(list(csv.DictReader(f_c2))) == 0
+
+    src_mf = open(os.path.join(BASE_DIR, "modulo_facturas.py"), "r", encoding="utf-8").read()
+    for token_mf in ("_sync_facturas_csv_con_aviso", ".descartadas.json", "html.escape", "sel_centro_fac_", "626506194", "hist_fac_sel_edit"):
+        assert token_mf in src_mf, f"Falta protección '{token_mf}' en modulo_facturas.py"
+
 
 def test_17_modulo_beneficios_y_nominas(src):
     import tempfile
@@ -1268,6 +1425,28 @@ def test_17_modulo_beneficios_y_nominas(src):
     assert res_ene27["centros"]["Blitz Juan de Borbón"]["suministros_y_fijos"] >= 1064.66 - 0.01, res_ene27["centros"]["Blitz Juan de Borbón"]
     assert res_ene27["centros"]["General"]["suministros_y_fijos"] >= 1005.50 - 0.01, res_ene27["centros"]["General"]
     assert any(x["Id_Gasto"].startswith("AUTO-") and x["Recurrente"] == "Si (Auto)" for x in res_ene27["centros"]["Blitz Ronda Sur"]["fijos_detalle"])
+
+    # 1d. Enrutamiento correcto de facturas AZUL de Alquiler / Otros Fijos a su bloque en Beneficios
+    with tempfile.TemporaryDirectory() as tmpd_cat:
+        fac_cat = os.path.join(tmpd_cat, "fac_cat.csv")
+        with open(fac_cat, "w", newline="", encoding="utf-8-sig") as fh_cat:
+            w_cat = csv.writer(fh_cat)
+            w_cat.writerow(["Id_Factura", "Fecha_Validacion", "Fecha_Factura", "Proveedor", "Centro", "Num_Factura", "Base_Imponible_Factura", "Total_Factura", "Base_Albaranes_App", "Diferencia", "Estado_Semaforo", "Albaranes_Conciliados", "Archivo", "Notas"])
+            w_cat.writerow(["FAC-ALQ-1", "01/12/2026", "01/12/2026", "Clínica Veterinaria El Carmen", "Blitz Ronda Sur", "12-2026", "767.25", "928.37", "0.00", "0.00", "AZUL", "", "alq.pdf", "Alquiler / Arrendamiento local sin albarán"])
+            w_cat.writerow(["FAC-ASE-1", "01/12/2026", "01/12/2026", "Gálvez Abogados", "General", "GA-12", "150.00", "181.50", "0.00", "0.00", "AZUL", "", "ga.pdf", "Asesoría y gestoría sin albarán"])
+        orig_fac_1d = mb.ARCHIVO_FACTURAS_VALIDADAS
+        try:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = fac_cat
+            res_cat = mb.calcular_beneficios_periodo("2026-12")["centros"]
+            assert abs(res_cat["Blitz Ronda Sur"]["alquileres"] - 767.25) <= 0.01, res_cat["Blitz Ronda Sur"]
+            assert res_cat["General"]["otros_fijos"] >= 150.00 - 0.01, res_cat["General"]
+            assert abs(res_cat["General"]["suministros_facturas"] - 17.50) <= 0.01, res_cat["General"]
+            assert any(
+                x["Proveedor"] == "Gálvez Abogados" and abs(x["Base_Imponible"] - 150.00) <= 0.01
+                for x in res_cat["General"]["facturas_detalle"]
+            ), res_cat["General"]
+        finally:
+            mb.ARCHIVO_FACTURAS_VALIDADAS = orig_fac_1d
 
     # 2. Parser determinista de nóminas PDF sobre OCR real (Dayana JB y Salvador General)
     ocr_day = """BLITZ FOOD,S.L
@@ -1781,6 +1960,9 @@ def test_23_modulo_proveedores_dinamico(src, ns):
                 "total_factura": 220.00,
             }, compras=[], validadas=[])
             assert res_alim["semaforo"] == "ROJO", res_alim
+            assert not mp.resolver_proveedor_dinamico("Suministros Murcia S.L.", "", "")
+            src_mp = open(os.path.join(BASE_DIR, "modulo_proveedores.py"), "r", encoding="utf-8").read()
+            assert "CIF **" in src_mp or "Ya existe" in src_mp
         finally:
             mp.ARCHIVO_PROVEEDORES = orig_arch
 

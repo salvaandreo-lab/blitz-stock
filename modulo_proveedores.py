@@ -298,9 +298,8 @@ def resolver_proveedor_dinamico(nombre_crudo="", cif_crudo="", texto_doc="", rut
     if n:
         if n in reglas["alias_a_canon"]:
             return reglas["alias_a_canon"][n]
-        n_len_ok = len(n) >= 4
         for k in reglas["_claves_ord"]:
-            if k in n or (n_len_ok and n in k):
+            if k in n:
                 return reglas["alias_a_canon"][k]
 
     return None
@@ -492,22 +491,31 @@ def render_modulo_proveedores():
 
                 if st.form_submit_button("💾 Guardar Cambios", type="primary", use_container_width=True):
                     nom_f = ed_nom.strip() or prov_sel
-                    df.loc[idx_row, "Proveedor"] = nom_f
-                    df.loc[idx_row, "CIF"] = normalizar_cif(ed_cif)
-                    df.loc[idx_row, "Alias"] = ed_alias.strip()
-                    df.loc[idx_row, "Categoria"] = ed_cat
-                    df.loc[idx_row, "Tipo_Proveedor"] = ed_tipo
-                    df.loc[idx_row, "Periodicidad"] = ed_per
-                    df.loc[idx_row, "Subtipo_Gasto"] = ed_sub
-                    df.loc[idx_row, "Centro_Defecto"] = ed_centro
-                    df.loc[idx_row, "Tolerancia_Euros"] = f"{float(ed_tol):.2f}"
-                    df.loc[idx_row, "Correo"] = ed_correo.strip()
-                    df.loc[idx_row, "Contacto"] = ed_contacto.strip()
-                    df.loc[idx_row, "Telefono"] = ed_tel.strip()
-                    df.loc[idx_row, "Notas"] = ed_notas.strip()
-                    guardar_proveedores_df(df, motivo=f"Edición proveedor: {nom_f}")
-                    st.success(f"✅ Cambios en **{nom_f}** guardados y sincronizados.")
-                    st.rerun()
+                    cif_f = normalizar_cif(ed_cif)
+                    otros_df = df[df.index != idx_row]
+                    dup_nom = any(_norm_prov_txt(x) == _norm_prov_txt(nom_f) for x in otros_df["Proveedor"].tolist())
+                    dup_cif = bool(cif_f and any(normalizar_cif(x) == cif_f for x in otros_df["CIF"].tolist()))
+                    if dup_nom:
+                        st.error(f"🚨 Ya existe otro proveedor llamado **{nom_f}**.")
+                    elif dup_cif:
+                        st.error(f"🚨 El CIF **{cif_f}** ya pertenece a otro proveedor.")
+                    else:
+                        df.loc[idx_row, "Proveedor"] = nom_f
+                        df.loc[idx_row, "CIF"] = cif_f
+                        df.loc[idx_row, "Alias"] = ed_alias.strip()
+                        df.loc[idx_row, "Categoria"] = ed_cat
+                        df.loc[idx_row, "Tipo_Proveedor"] = ed_tipo
+                        df.loc[idx_row, "Periodicidad"] = ed_per
+                        df.loc[idx_row, "Subtipo_Gasto"] = ed_sub
+                        df.loc[idx_row, "Centro_Defecto"] = ed_centro
+                        df.loc[idx_row, "Tolerancia_Euros"] = f"{float(ed_tol):.2f}"
+                        df.loc[idx_row, "Correo"] = ed_correo.strip()
+                        df.loc[idx_row, "Contacto"] = ed_contacto.strip()
+                        df.loc[idx_row, "Telefono"] = ed_tel.strip()
+                        df.loc[idx_row, "Notas"] = ed_notas.strip()
+                        guardar_proveedores_df(df, motivo=f"Edición proveedor: {nom_f}")
+                        st.success(f"✅ Cambios en **{nom_f}** guardados y sincronizados.")
+                        st.rerun()
 
             with st.expander("🗑️ Zona de borrado", expanded=False):
                 chk_del = st.checkbox(f"Confirmar borrado definitivo de '{prov_sel}'", value=False, key=f"chk_del_prov_{prov_sel}")
