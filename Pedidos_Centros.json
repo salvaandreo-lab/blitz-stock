@@ -516,6 +516,12 @@
         "unidad": "UNIDADES",
         "cantidad": 1,
         "proveedor": "MAKRO"
+      },
+      {
+        "producto": "DESENGRASANTE PLANCHA",
+        "unidad": "GARRAFA",
+        "cantidad": 1,
+        "proveedor": "MAKRO"
       }
     ]
   }
