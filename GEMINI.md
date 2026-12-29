@@ -118,7 +118,11 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
 
 27. **Verificación MD5 en Visor de Albaranes e Integridad de `hash_md5` (`modulo_facturas.py`, `panel.py`):**
    - `recuperar_archivo_albaran()` debe consultar `_obtener_md5_esperado_albaran()` en `auditoria_completa_albaranes.json` (solo archivos individuales) y verificar el MD5 tanto en disco local como en el historial de commits GitHub (`per_page=15`, clave de caché `(nom, md5_obj)`), impidiendo mostrar el archivo de otro proveedor cuando un nombre (`Escaneado_YYYYMMDD-HHMM.jpg`) se reutilizó en GitHub (caso `Andrés Mármol SF 236` commit `2ab89fe` vs `JASA` commit `9f4fc4a`). Si `hash_md5` es conocido y ningún archivo/commit coincide, debe devolver `(None, "MD5_MISMATCH:...")` y avisar en UI sin mostrar jamás la imagen equivocada.
-   - En `panel.py`, `registrar_en_auditoria_albaran()` debe recibir `ruta_origen=ruta_destino` (no `ruta_origen`, ya movido por `shutil.move`) para evitar que `hash_md5` quede vacío en `auditoria_completa_albaranes.json`. Validado por `test_16`.
+   - En `panel.py`, `registrar_en_auditoria_albaran()` debe recibir `ruta_origen=ruta_destino` (no `ruta_origen`, ya movido por `shutil.move`) para evitar que `hash_md5` quede vacío en `auditoria_completa_albaranes.json`. Validado por `test_16` (incluyendo las 3 colisiones corregidas del `23/12`: `1 008187`, `ALV261228230`, `MA-45533`, con `0` individuales sin `hash_md5`).
+
+28. **Refresco Forzado de Buzón y Selección Automática en `🧾 Facturas` (`modulo_facturas.py`):**
+   - El botón `🔄 Buzón` (`btn_refrescar_buzon_facturas`) debe ejecutar `descargar_csvs_maestros(..., force=True)` antes de `sincronizar_entrada_facturas_desde_github(force=True)`, limpiar `_visor_albaranes_cache` e incrementar `facturas_uploader_nonce` para que `sel_cola_entrada_{nonce_up}` y el visor reflejen siempre el estado real de GitHub sin cachés antiguos.
+   - Al descargarse facturas nuevas (`nuevas_totales`), `facturas_uploader_nonce` debe incrementarse automáticamente antes de instanciar los widgets para que las recién llegadas queden seleccionadas de inmediato. Validado por `test_16`.
 
 ## 2. Verificación Obligatoria Antes de Terminar
 

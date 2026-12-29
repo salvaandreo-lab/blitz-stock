@@ -987,6 +987,17 @@ def test_16_modulo_facturas_y_cruce(src):
         assert _rb_no is None and _or_no.startswith("MD5_MISMATCH:"), (_rb_no, _or_no)
     with open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8") as _f_pan_md5:
         assert "ruta_origen=ruta_destino" in _f_pan_md5.read(), "panel.py debe pasar ruta_destino a registrar_en_auditoria_albaran para no dejar hash_md5 vacío"
+    # Refresco forzado de buzón Entrada_Facturas y limpieza de caché de visor (Regla 28)
+    assert "if nuevas_totales:" in mf_src and "btn_refrescar_buzon_facturas" in mf_src
+    _pos_btn_buz = mf_src.index("btn_refrescar_buzon_facturas")
+    _blk_btn_buz = mf_src[_pos_btn_buz:_pos_btn_buz + 1400]
+    assert "force=True" in _blk_btn_buz and "_visor_albaranes_cache" in _blk_btn_buz and "facturas_uploader_nonce" in _blk_btn_buz, "🔄 Buzón debe forzar refresco CSVs, limpiar caché visor y renovar nonce"
+    # Garantizar 0 albaranes individuales sin hash_md5 y 0 conflictos locales en auditoria_completa_albaranes.json
+    import json as _js_t16
+    with open(os.path.join(BASE_DIR, "auditoria_completa_albaranes.json"), "r", encoding="utf-8") as _fa_t16:
+        _aud_t16 = _js_t16.load(_fa_t16)
+    _sin_md5_t16 = [x.get("archivo") for x in _aud_t16 if x.get("archivo") and "+" not in str(x.get("archivo")) and not str(x.get("hash_md5") or "").strip()]
+    assert not _sin_md5_t16, f"Quedan albaranes individuales sin hash_md5: {_sin_md5_t16}"
     res_azul_tel = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Telefónica",
         "numero_factura": "TA7PB0187773",
