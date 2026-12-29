@@ -2160,11 +2160,18 @@ def test_23_modulo_proveedores_dinamico(src, ns):
 
 
 def test_24_modulo_camarero10_fase0():
-    """Camarero 10 Fase 0: estrictamente solo lectura, sin token en código, Decimal, multi-IVA y detector cierre Z."""
+    """Camarero 10 Fase 0 + Fase 1 conservadora: sin token en código, Decimal, multi-IVA, cierre Z y guardado manual aislado."""
+    import tempfile
     import modulo_camarero10 as c10
     src_c10 = open(os.path.join(BASE_DIR, "modulo_camarero10.py"), "r", encoding="utf-8").read()
     assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", src_c10, re.I), "Prohibido incrustar tokens UUID en modulo_camarero10.py"
-    assert "to_csv" not in src_c10 and "writerows" not in src_c10 and "'w'" not in src_c10 and '"w"' not in src_c10, "Fase 0 debe ser estrictamente solo lectura"
+    # Solo puede sincronizar Registro_Ventas_Diarias.csv (jamás Stock_Actual.csv ni Registro_Ventas_Semanales.csv)
+    assert '["Registro_Ventas_Diarias.csv"]' in src_c10
+    _calls_sync_c10 = re.findall(r"sync_files_batch\((.*?)\)", src_c10, re.S) + re.findall(r"sync_file\((.*?)\)", src_c10, re.S)
+    for _sc in _calls_sync_c10:
+        assert "Stock_Actual" not in _sc and "Ventas_Semanales" not in _sc, f"Sync indebido en modulo_camarero10: {_sc}"
+    src_pan = open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8").read()
+    assert "render_vista_previa_camarero10" in src_pan and "CONFIRMAR Y DESCONTAR DEL STOCK" in src_pan
 
     # 1. Ruido float binario, Uber Eat singular, canal omitido y múltiples tramos de IVA (0 % + 10 %)
     payload_demo = [{
@@ -2211,7 +2218,24 @@ def test_24_modulo_camarero10_fase0():
     alertas_z = c10.detectar_duplicados_sesion_z(r24 + r25)
     assert len(alertas_z) == 1 and alertas_z[0]["fechas"] == ["2026-12-24", "2026-12-25"], alertas_z
 
-    # 3. Sin token configurado falla limpio y jamás filtra secretos en errores
+    # 3. Guardado manual aislado en CSV temporal (bloquea Z duplicada, no sobrescribe sin permiso, 11 columnas exactas)
+    with tempfile.TemporaryDirectory() as tmpd:
+        csv_tmp = os.path.join(tmpd, "Registro_Ventas_Diarias.csv")
+        res_blk = c10.guardar_ventas_diarias_manual(r24 + r25, ruta_csv=csv_tmp, sync_nube=False)
+        assert res_blk["ok"] is False and len(res_blk["bloqueadas_z"]) == 2, res_blk
+        res_ins = c10.guardar_ventas_diarias_manual([r2], ruta_csv=csv_tmp, sync_nube=False)
+        assert res_ins["ok"] is True and res_ins["insertadas"] == 1, res_ins
+        res_dup = c10.guardar_ventas_diarias_manual([r2], ruta_csv=csv_tmp, sobrescribir_existentes=False, sync_nube=False)
+        assert res_dup["ok"] is False and len(res_dup["omitidas"]) == 1, res_dup
+        # Otra fecha distinta con importes idénticos también debe bloquearse (anti-duplicado Z entre consultas)
+        r2_otra = c10.normalizar_respuesta_dia("2026-12-28", [payload_demo[1]])
+        res_z_csv = c10.guardar_ventas_diarias_manual(r2_otra, ruta_csv=csv_tmp, sync_nube=False)
+        assert res_z_csv["ok"] is False and len(res_z_csv["bloqueadas_z"]) == 1, res_z_csv
+        with open(csv_tmp, "r", encoding="utf-8-sig") as f_chk:
+            filas_chk = list(csv.reader(f_chk))
+        assert filas_chk[0] == c10.COLUMNAS_VENTAS_DIARIAS and len(filas_chk) == 2 and filas_chk[1][1] == "Sunday", filas_chk
+
+    # 4. Sin token configurado falla limpio y jamás filtra secretos en errores
     res_no_tok = c10._get_json_camarero10(params={"date": "2026-12-27"}, cfg={"configured": False, "base_url": "", "token": ""})
     assert res_no_tok["ok"] is False and res_no_tok["status_code"] == 0
     assert "***" in c10._sanear_error_texto("err SECRET123 msg", "SECRET123") and "SECRET123" not in c10._sanear_error_texto("err SECRET123 msg", "SECRET123")

@@ -4023,127 +4023,145 @@ elif seccion_activa == "📖 Gestión de Menú y Recetas":
 # ==========================================
 elif seccion_activa == "⚡ Ventas y Cierre (Camarero10)":
     st.subheader("⚡ Ventas y Cierre de Caja (Camarero10)")
-    st.info("Introduce las unidades vendidas en el cierre de caja. El sistema calculará el consumo de cada ingrediente según los escandallos y descontará automáticamente el stock del local seleccionado.")
-    
-    centro_ventas = st.selectbox("📍 Centro para aplicar el cierre:", centros_blitz, key="sel_centro_ventas")
-    
-    if os.path.isfile(ARCHIVO_RECETAS) and os.path.isfile(ARCHIVO_STOCK):
-        df_rec = pd.read_csv(ARCHIVO_RECETAS, encoding='utf-8-sig', dtype=str).fillna("")
-        platos_lista = sorted(list(df_rec["Plato"].dropna().unique()))
+    modo_c10 = st.radio(
+        "Modo Camarero 10:",
+        ["🔌 Ventas Diarias API (Vista Previa)", "📦 Cierre Stock por Platos (Manual)"],
+        horizontal=True,
+        key="radio_modo_c10",
+        label_visibility="collapsed",
+    )
+    if modo_c10 == "🔌 Ventas Diarias API (Vista Previa)":
+        try:
+            import importlib
+            import modulo_camarero10
+            importlib.reload(modulo_camarero10)
+            modulo_camarero10.render_vista_previa_camarero10()
+        except Exception as e_c10:
+            import traceback
+            st.error(f"⚠️ Incidencia al cargar la vista previa de Camarero 10: {e_c10}")
+            st.code(traceback.format_exc(), language="python")
+    else:
+        st.info("Introduce las unidades vendidas en el cierre de caja. El sistema calculará el consumo de cada ingrediente según los escandallos y descontará automáticamente el stock del local seleccionado.")
         
-        # Tabla de introducción de ventas
-        df_input_ventas = pd.DataFrame({
-            "Plato": platos_lista,
-            "Unidades Vendidas": [0] * len(platos_lista)
-        })
+        centro_ventas = st.selectbox("📍 Centro para aplicar el cierre:", centros_blitz, key="sel_centro_ventas")
         
-        ventas_editadas = st.data_editor(
-            df_input_ventas,
-            column_config={
-                "Plato": st.column_config.TextColumn("Plato de Venta (Camarero10)", disabled=True),
-                "Unidades Vendidas": st.column_config.NumberColumn("Unidades Vendidas", min_value=0, step=1)
-            },
-            use_container_width=True,
-            key="editor_ventas_camarero10"
-        )
-        
-        ventas_reales = ventas_editadas[ventas_editadas["Unidades Vendidas"] > 0]
-        
-        if not ventas_reales.empty:
-            st.divider()
-            st.write(f"📊 **Resumen de Consumo Calculado ({len(ventas_reales)} platos vendidos):**")
+        if os.path.isfile(ARCHIVO_RECETAS) and os.path.isfile(ARCHIVO_STOCK):
+            df_rec = pd.read_csv(ARCHIVO_RECETAS, encoding='utf-8-sig', dtype=str).fillna("")
+            platos_lista = sorted(list(df_rec["Plato"].dropna().unique()))
             
-            rend_maestros = cargar_rendimientos_maestros()
-            consumos_calculados = {}
+            # Tabla de introducción de ventas
+            df_input_ventas = pd.DataFrame({
+                "Plato": platos_lista,
+                "Unidades Vendidas": [0] * len(platos_lista)
+            })
             
-            for _, fila_v in ventas_reales.iterrows():
-                plato = fila_v["Plato"]
-                uds_vendidas = float(fila_v["Unidades Vendidas"])
-                
-                receta_plato = df_rec[df_rec["Plato"] == plato]
-                for _, fila_r in receta_plato.iterrows():
-                    ingrediente = fila_r["Ingrediente"].strip().upper()
-                    try:
-                        cant_r = float(fila_r["Cantidad"] or 0.0)
-                    except ValueError:
-                        cant_r = 0.0
-                    ud_r = fila_r["Unidad"].strip().upper()
-                    
-                    consumo_total_rec = uds_vendidas * cant_r
-                    
-                    info_rend = rend_maestros.get(ingrediente, {"rendimiento": 1.0, "unidad_inv": "UNIDADES"})
-                    rendimiento = info_rend["rendimiento"] if info_rend["rendimiento"] > 0 else 1.0
-                    uinv = info_rend["unidad_inv"] or "UNIDADES"
-                    
-                    consumo_inv = consumo_total_rec / rendimiento
-                    
-                    if ingrediente not in consumos_calculados:
-                        consumos_calculados[ingrediente] = {
-                            "consumo_receta": consumo_total_rec,
-                            "unidad_receta": ud_r,
-                            "consumo_inv": consumo_inv,
-                            "unidad_inv": uinv
-                        }
-                    else:
-                        consumos_calculados[ingrediente]["consumo_receta"] += consumo_total_rec
-                        consumos_calculados[ingrediente]["consumo_inv"] += consumo_inv
-
-            df_stock_act = pd.read_csv(ARCHIVO_STOCK, encoding='utf-8-sig', dtype=str).fillna("0.0")
-            df_stock_centro = df_stock_act[df_stock_act["Centro"] == centro_ventas].copy()
+            ventas_editadas = st.data_editor(
+                df_input_ventas,
+                column_config={
+                    "Plato": st.column_config.TextColumn("Plato de Venta (Camarero10)", disabled=True),
+                    "Unidades Vendidas": st.column_config.NumberColumn("Unidades Vendidas", min_value=0, step=1)
+                },
+                use_container_width=True,
+                key="editor_ventas_camarero10"
+            )
             
-            filas_comparativa = []
-            for ing, data in consumos_calculados.items():
-                mask_stock = df_stock_centro["Producto_Maestro"].str.upper() == ing
-                stock_previo = float(df_stock_centro.loc[mask_stock, "Cantidad_Stock"].values[0]) if mask_stock.any() else 0.0
-                cons_inv = round(data["consumo_inv"], 3)
-                stock_resultante = round(stock_previo - cons_inv, 3)
-                
-                filas_comparativa.append({
-                    "Producto Maestro": ing,
-                    "Stock Previo": stock_previo,
-                    "Consumo en Ventas": cons_inv,
-                    "Stock Resultante": stock_resultante,
-                    "Unidad Stock": data["unidad_inv"],
-                    "Desglose Receta": f"{round(data['consumo_receta'], 1)} {data['unidad_receta']}"
-                })
-                
-            df_comp = pd.DataFrame(filas_comparativa)
-            st.dataframe(df_comp, use_container_width=True)
+            ventas_reales = ventas_editadas[ventas_editadas["Unidades Vendidas"] > 0]
             
-            negativos = df_comp[df_comp["Stock Resultante"] < 0]
-            if not negativos.empty:
-                st.warning(f"⚠️ Hay {len(negativos)} artículos que quedarán con stock negativo.")
+            if not ventas_reales.empty:
+                st.divider()
+                st.write(f"📊 **Resumen de Consumo Calculado ({len(ventas_reales)} platos vendidos):**")
                 
-            if st.button("⚡ CONFIRMAR Y DESCONTAR DEL STOCK", type="primary"):
-                for _, fila_c in df_comp.iterrows():
-                    m = fila_c["Producto Maestro"]
-                    consumo = float(fila_c["Consumo en Ventas"])
-                    mask_update = (df_stock_act["Centro"] == centro_ventas) & (df_stock_act["Producto_Maestro"].str.upper() == m)
-                    if mask_update.any():
-                        val_act = float(df_stock_act.loc[mask_update, "Cantidad_Stock"].values[0] or 0.0)
-                        df_stock_act.loc[mask_update, "Cantidad_Stock"] = str(round(val_act - consumo, 3))
-                    else:
-                        df_stock_act = pd.concat([df_stock_act, pd.DataFrame([{
-                            "Centro": centro_ventas,
-                            "Producto_Maestro": m,
-                            "Referencia": "",
-                            "Cantidad_Stock": str(round(-consumo, 3)),
-                            "Unidad_Inventario": fila_c["Unidad Stock"]
-                        }])], ignore_index=True)
+                rend_maestros = cargar_rendimientos_maestros()
+                consumos_calculados = {}
+                
+                for _, fila_v in ventas_reales.iterrows():
+                    plato = fila_v["Plato"]
+                    uds_vendidas = float(fila_v["Unidades Vendidas"])
+                    
+                    receta_plato = df_rec[df_rec["Plato"] == plato]
+                    for _, fila_r in receta_plato.iterrows():
+                        ingrediente = fila_r["Ingrediente"].strip().upper()
+                        try:
+                            cant_r = float(fila_r["Cantidad"] or 0.0)
+                        except ValueError:
+                            cant_r = 0.0
+                        ud_r = fila_r["Unidad"].strip().upper()
                         
-                df_stock_act.to_csv(ARCHIVO_STOCK, index=False, encoding='utf-8-sig')
-                _sincronizar_archivos_nube(["Stock_Actual.csv"], f"Descuento stock cierre Camarero10 ({centro_ventas})")
-                try:
-                    df_alertas_cierre = modulo_alertas_stock.obtener_articulos_bajo_minimo(centro=centro_ventas)
-                    if not df_alertas_cierre.empty:
-                        modulo_alertas_stock.enviar_alerta_windows_stock(df_alertas_cierre)
-                        modulo_alertas_stock.enviar_alerta_telegram_stock(df_alertas_cierre, origen=f"Cierre {centro_ventas}")
-                except Exception:
-                    pass
-                st.success(f"✅ ¡Stock descontado y actualizado con éxito para {centro_ventas}!")
-                import time; time.sleep(1.2); st.rerun()
-        else:
-            st.caption("Escribe las cantidades vendidas de los platos para previsualizar el descuento.")
+                        consumo_total_rec = uds_vendidas * cant_r
+                        
+                        info_rend = rend_maestros.get(ingrediente, {"rendimiento": 1.0, "unidad_inv": "UNIDADES"})
+                        rendimiento = info_rend["rendimiento"] if info_rend["rendimiento"] > 0 else 1.0
+                        uinv = info_rend["unidad_inv"] or "UNIDADES"
+                        
+                        consumo_inv = consumo_total_rec / rendimiento
+                        
+                        if ingrediente not in consumos_calculados:
+                            consumos_calculados[ingrediente] = {
+                                "consumo_receta": consumo_total_rec,
+                                "unidad_receta": ud_r,
+                                "consumo_inv": consumo_inv,
+                                "unidad_inv": uinv
+                            }
+                        else:
+                            consumos_calculados[ingrediente]["consumo_receta"] += consumo_total_rec
+                            consumos_calculados[ingrediente]["consumo_inv"] += consumo_inv
+
+                df_stock_act = pd.read_csv(ARCHIVO_STOCK, encoding='utf-8-sig', dtype=str).fillna("0.0")
+                df_stock_centro = df_stock_act[df_stock_act["Centro"] == centro_ventas].copy()
+                
+                filas_comparativa = []
+                for ing, data in consumos_calculados.items():
+                    mask_stock = df_stock_centro["Producto_Maestro"].str.upper() == ing
+                    stock_previo = float(df_stock_centro.loc[mask_stock, "Cantidad_Stock"].values[0]) if mask_stock.any() else 0.0
+                    cons_inv = round(data["consumo_inv"], 3)
+                    stock_resultante = round(stock_previo - cons_inv, 3)
+                    
+                    filas_comparativa.append({
+                        "Producto Maestro": ing,
+                        "Stock Previo": stock_previo,
+                        "Consumo en Ventas": cons_inv,
+                        "Stock Resultante": stock_resultante,
+                        "Unidad Stock": data["unidad_inv"],
+                        "Desglose Receta": f"{round(data['consumo_receta'], 1)} {data['unidad_receta']}"
+                    })
+                    
+                df_comp = pd.DataFrame(filas_comparativa)
+                st.dataframe(df_comp, use_container_width=True)
+                
+                negativos = df_comp[df_comp["Stock Resultante"] < 0]
+                if not negativos.empty:
+                    st.warning(f"⚠️ Hay {len(negativos)} artículos que quedarán con stock negativo.")
+                    
+                if st.button("⚡ CONFIRMAR Y DESCONTAR DEL STOCK", type="primary"):
+                    for _, fila_c in df_comp.iterrows():
+                        m = fila_c["Producto Maestro"]
+                        consumo = float(fila_c["Consumo en Ventas"])
+                        mask_update = (df_stock_act["Centro"] == centro_ventas) & (df_stock_act["Producto_Maestro"].str.upper() == m)
+                        if mask_update.any():
+                            val_act = float(df_stock_act.loc[mask_update, "Cantidad_Stock"].values[0] or 0.0)
+                            df_stock_act.loc[mask_update, "Cantidad_Stock"] = str(round(val_act - consumo, 3))
+                        else:
+                            df_stock_act = pd.concat([df_stock_act, pd.DataFrame([{
+                                "Centro": centro_ventas,
+                                "Producto_Maestro": m,
+                                "Referencia": "",
+                                "Cantidad_Stock": str(round(-consumo, 3)),
+                                "Unidad_Inventario": fila_c["Unidad Stock"]
+                            }])], ignore_index=True)
+                            
+                    df_stock_act.to_csv(ARCHIVO_STOCK, index=False, encoding='utf-8-sig')
+                    _sincronizar_archivos_nube(["Stock_Actual.csv"], f"Descuento stock cierre Camarero10 ({centro_ventas})")
+                    try:
+                        df_alertas_cierre = modulo_alertas_stock.obtener_articulos_bajo_minimo(centro=centro_ventas)
+                        if not df_alertas_cierre.empty:
+                            modulo_alertas_stock.enviar_alerta_windows_stock(df_alertas_cierre)
+                            modulo_alertas_stock.enviar_alerta_telegram_stock(df_alertas_cierre, origen=f"Cierre {centro_ventas}")
+                    except Exception:
+                        pass
+                    st.success(f"✅ ¡Stock descontado y actualizado con éxito para {centro_ventas}!")
+                    import time; time.sleep(1.2); st.rerun()
+            else:
+                st.caption("Escribe las cantidades vendidas de los platos para previsualizar el descuento.")
 
 # ==========================================
 # PESTAÑA 5: CONTROL DE STOCK EN VIVO
