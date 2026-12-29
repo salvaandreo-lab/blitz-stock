@@ -615,10 +615,55 @@ def test_14_auditoria_y_robustez_dic2026(src, ns):
     assert ".pdf" in js_txt
     assert "ghp_" not in js_txt, "REGRESIÓN SEGURIDAD: token de GitHub en texto plano en .js"
 
-    # 2. Traspasos: 9 columnas alineadas en modulo_traspasos.py
+    # 2. Traspasos: 9 columnas alineadas en modulo_traspasos.py y soporte de traspasos cruzados por fila
     with open(os.path.join(BASE_DIR, "modulo_traspasos.py"), "r", encoding="utf-8") as f:
         tr_txt = f.read()
     assert 'f"{-subtotal_prov:.2f}", id_semana, "", "", nota_sal' in tr_txt
+    assert "sync_files_batch(" in tr_txt and "**{pr}**" not in tr_txt
+    import tempfile
+    import modulo_traspasos as _mt_test
+    with tempfile.TemporaryDirectory() as _tmp_tr:
+        _p_st = os.path.join(_tmp_tr, "Stock_Actual.csv")
+        _p_co = os.path.join(_tmp_tr, "Registro_Albaranes_Compras.csv")
+        _p_tr = os.path.join(_tmp_tr, "Registro_Traspasos.csv")
+        with open(_p_st, "w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerows([
+                ["Centro", "Producto_Maestro", "Referencia", "Cantidad_Stock", "Unidad_Inventario"],
+                ["Blitz Ronda Sur", "MAYONESA EMY", "M1", "10.0", "BOTE"],
+                ["Blitz Juan de Borbón", "MAYONESA EMY", "M1", "5.0", "BOTE"],
+                ["Blitz Ronda Sur", "MAYONESA MONODOSIS", "M2", "2.0", "UNIDADES"],
+                ["Blitz Juan de Borbón", "MAYONESA MONODOSIS", "M2", "4.0", "UNIDADES"],
+            ])
+        with open(_p_co, "w", newline="", encoding="utf-8-sig") as f:
+            csv.writer(f).writerow(["Id_Albaran", "Fecha", "Proveedor", "Centro", "Base_Imponible", "Semana_Operativa", "Archivo", "Num_Albaran", "Notas"])
+        _orig_tr = (_mt_test.ARCHIVO_STOCK, _mt_test.ARCHIVO_COMPRAS_ALBARANES, _mt_test.ARCHIVO_TRASPASOS)
+        try:
+            _mt_test.ARCHIVO_STOCK, _mt_test.ARCHIVO_COMPRAS_ALBARANES, _mt_test.ARCHIVO_TRASPASOS = _p_st, _p_co, _p_tr
+            ok_tr, msg_tr = _mt_test.ejecutar_traspaso(
+                centro_origen="📍 Blitz Juan de Borbón",
+                centro_destino="📍 Blitz Ronda Sur",
+                fecha_traspaso=datetime.date(2026, 12, 29),
+                items=[
+                    {"origen": "📍 Blitz Ronda Sur", "destino": "📍 Blitz Juan de Borbón", "articulo": "MAYONESA EMY", "cantidad": 5.0, "unidad": "BOTE", "precio": 2.45, "subtotal": 12.25, "proveedor": "Joaquín Ayora", "ref": "M1"},
+                    {"origen": "📍 Blitz Juan de Borbón", "destino": "📍 Blitz Ronda Sur", "articulo": "MAYONESA MONODOSIS", "cantidad": 1.0, "unidad": "UNIDADES", "precio": 11.85, "subtotal": 11.85, "proveedor": "Lucas Caballero", "ref": "M2"},
+                ],
+                sincronizar_nube=False,
+            )
+            assert ok_tr, msg_tr
+            st_map = {(r["Centro"], r["Producto_Maestro"]): float(r["Cantidad_Stock"]) for r in csv.DictReader(open(_p_st, encoding="utf-8-sig"))}
+            assert st_map[("Blitz Ronda Sur", "MAYONESA EMY")] == 5.0 and st_map[("Blitz Juan de Borbón", "MAYONESA EMY")] == 10.0, st_map
+            assert st_map[("Blitz Juan de Borbón", "MAYONESA MONODOSIS")] == 3.0 and st_map[("Blitz Ronda Sur", "MAYONESA MONODOSIS")] == 3.0, st_map
+            co_rows = list(csv.DictReader(open(_p_co, encoding="utf-8-sig")))
+            assert len(co_rows) == 4, co_rows
+            neto_rs = round(sum(float(r["Base_Imponible"]) for r in co_rows if r["Centro"] == "Blitz Ronda Sur"), 2)
+            neto_jb = round(sum(float(r["Base_Imponible"]) for r in co_rows if r["Centro"] == "Blitz Juan de Borbón"), 2)
+            assert neto_rs == -0.40 and neto_jb == 0.40, (neto_rs, neto_jb)
+            ids_co = [r["Id_Albaran"] for r in co_rows]
+            assert len(ids_co) == len(set(ids_co)), ids_co
+            tr_rows = list(csv.DictReader(open(_p_tr, encoding="utf-8-sig")))
+            assert len(tr_rows) == 2 and "Ronda Sur" in tr_rows[0]["Origen"] and "Borbón" in tr_rows[1]["Origen"], tr_rows
+        finally:
+            _mt_test.ARCHIVO_STOCK, _mt_test.ARCHIVO_COMPRAS_ALBARANES, _mt_test.ARCHIVO_TRASPASOS = _orig_tr
 
     # 3. Persistencia nube: sync en Recetas, Stock, Precios Venta, Ventas y Eventos
     assert '_sincronizar_archivos_nube(["Recetas.csv"]' in src
@@ -1513,8 +1558,13 @@ def test_17_modulo_beneficios_y_nominas(src):
     vistas_gen = [(x["Proveedor"], x["Num_Factura"]) for x in c_nov["General"]["facturas_detalle"] if x["Num_Factura"]]
     assert len(vistas_gen) == len(set(vistas_gen)), f"Facturas duplicadas en General Noviembre: {vistas_gen}"
     res_dic = mb.calcular_beneficios_periodo("2026-12")
-    assert res_dic["centros"]["Eventos"]["ventas"] == 0.0, res_dic["centros"]["Eventos"]
-    assert abs(res_dic["global"]["ventas"] - res_dic["consolidado_locales"]["ventas"]) <= 0.01
+    esperado_ev_dic = round(sum(
+        float(str(r.get("Ventas_Total") or 0).replace(",", "."))
+        for r in csv.DictReader(open(os.path.join(BASE_DIR, "Registro_Eventos_FoodTruck.csv"), encoding="utf-8-sig"))
+        if mb._mes_de_fecha(r.get("Fecha", ""), r.get("Archivo_Origen", "")) == "2026-12"
+    ), 2)
+    assert abs(res_dic["centros"]["Eventos"]["ventas"] - esperado_ev_dic) <= 0.01, res_dic["centros"]["Eventos"]
+    assert abs(res_dic["global"]["ventas"] - (res_dic["consolidado_locales"]["ventas"] + esperado_ev_dic)) <= 0.01
     assert mb._mes_de_fecha("24 Y 25 -07-2026") == "2026-07"
     assert mb._mes_de_fecha("11/06 AL 14/06 YECLA", "11-6-26 ACHO.xlsx") == "2026-06"
     assert mb._mes_de_fecha("24 y 25 OCTUBRE 2026. PARQUE FOFÓ") == "2026-10"

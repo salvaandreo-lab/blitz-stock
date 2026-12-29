@@ -112,6 +112,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - En la cola `Entrada_Facturas`, `_archivo_cola_ya_validado()` debe ignorar años/fechas (`2026`, `20261224`) al buscar códigos únicos para no omitir PDFs escaneados (`factura_2026.pdf`), `_purgar_cola_ya_validado()` debe respetar archivos activos en `resultados_validacion_facturas`, y los descartes manuales deben persistirse en `Entrada_Facturas/.descartadas.json` y sincronizarse junto con los fallos visibles de `_sync_facturas_csv_con_aviso()`.
    - Mantener editable el selector `📍 Centro de imputación` antes de guardar, escape `html.escape()` en avisos Telegram, gestión/edición/borrado en `tab_hist`, prevención de subcadena inversa en `resolver_proveedor_dinamico()`, y el reparto de facturas `🔵 AZUL` de alquileres/otros fijos en `modulo_beneficios.py`. Validado por `test_05`, `test_16`, `test_17` y `test_23`.
 
+26. **Traspasos Cruzados por Fila y Sync Atómico (`modulo_traspasos.py`):**
+   - Cada línea de `traspaso_items` debe guardar su propio `origen` y `destino` en el momento de pulsar `➕ Añadir Fila` para que nunca se engloben traspasos en direcciones opuestas (`Ronda Sur → Juan de Borbón` y `Juan de Borbón → Ronda Sur` dentro del mismo lote) bajo el selector actual.
+   - `ejecutar_traspaso()` debe ajustar `Stock_Actual.csv`, agrupar `Registro_Albaranes_Compras.csv` por `(origen, destino, proveedor)` con `Id_Albaran` únicos (`-1-SAL`/`-1-ENT`, `-2-SAL`/`-2-ENT` si hay varias rutas, manteniendo las 9 columnas alineadas), registrar cada ruta en `Registro_Traspasos.csv`, renderizar el balance neto real con HTML escapado (`<strong>`, nunca `**` literales dentro de HTML) y sincronizar los 3 CSVs en **un único commit atómico** con `sync_files_batch()`. Validado por `test_14`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
