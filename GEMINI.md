@@ -124,6 +124,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - El botón `🔄 Buzón` (`btn_refrescar_buzon_facturas`) debe ejecutar `descargar_csvs_maestros(..., force=True)` antes de `sincronizar_entrada_facturas_desde_github(force=True)`, limpiar `_visor_albaranes_cache` e incrementar `facturas_uploader_nonce` para que `sel_cola_entrada_{nonce_up}` y el visor reflejen siempre el estado real de GitHub sin cachés antiguos.
    - Al descargarse facturas nuevas (`nuevas_totales`), `facturas_uploader_nonce` debe incrementarse automáticamente antes de instanciar los widgets para que las recién llegadas queden seleccionadas de inmediato. Validado por `test_16`.
 
+29. **Camarero 10 Fase 0 — Conector de Solo Lectura (`modulo_camarero10.py`):**
+   - `CAMARERO10_BASE_URL` y `CAMARERO10_TOKEN` se leen exclusivamente desde `st.secrets`, entorno o `.streamlit/secrets.toml` (jamás en código ni GitHub) y `_sanear_error_texto()` debe enmascarar el token ante cualquier error HTTP/red.
+   - En Fase 0 el módulo es **estrictamente de solo lectura** (no modifica CSVs ni `panel.py`), redondea importes con `Decimal` (`2` decimales), recorre **todos** los tramos de IVA devueltos (no asume solo `10 %`), mapea `store_code` (`"1"` → `"Blitz Juan de Borbón"`, `"2"` → `"Blitz Ronda Sur"`), `"Uber Eat"` → `Uber_Eats` y canales omitidos a `0.00`, y calcula `firma_z` para bloquear sesiones Z duplicadas (caso real `2026-12-24` == `2026-12-25`). Punto de restauración previo: commit `2a7f261` y `Copia_de_Seguridad/Copia_Blitz_Stock_PRE_CAMARERO10_2026-12-29.zip`. Validado por `test_24`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

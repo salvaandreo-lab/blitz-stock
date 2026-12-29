@@ -2159,6 +2159,64 @@ def test_23_modulo_proveedores_dinamico(src, ns):
             mp.ARCHIVO_PROVEEDORES = orig_arch
 
 
+def test_24_modulo_camarero10_fase0():
+    """Camarero 10 Fase 0: estrictamente solo lectura, sin token en código, Decimal, multi-IVA y detector cierre Z."""
+    import modulo_camarero10 as c10
+    src_c10 = open(os.path.join(BASE_DIR, "modulo_camarero10.py"), "r", encoding="utf-8").read()
+    assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", src_c10, re.I), "Prohibido incrustar tokens UUID en modulo_camarero10.py"
+    assert "to_csv" not in src_c10 and "writerows" not in src_c10 and "'w'" not in src_c10 and '"w"' not in src_c10, "Fase 0 debe ser estrictamente solo lectura"
+
+    # 1. Ruido float binario, Uber Eat singular, canal omitido y múltiples tramos de IVA (0 % + 10 %)
+    payload_demo = [{
+        "store_code": "1",
+        "store_name": "Blitz Juan de Borbón",
+        "taxes": [
+            {"tax_name": "IVA al 10.00", "tax_value": "10.00", "details": [
+                {"metodo_pago": "Glovo", "importe": 1375.08},
+                {"metodo_pago": "Uber Eat", "importe": 273.24999999999994},
+                {"metodo_pago": "Just Eat", "importe": 196.49999999999997},
+                {"metodo_pago": "card", "importe": 278.55},
+                {"metodo_pago": "cash", "importe": 161.25},
+            ]},
+            {"tax_name": "IVA al 0.00", "tax_value": "0.00", "details": [
+                {"metodo_pago": "cash", "importe": 15.0},
+            ]},
+        ],
+    }, {
+        "store_code": "2",
+        "store_name": "Blitz Ronda Sur",
+        "taxes": [
+            {"tax_name": "IVA al 10.00", "tax_value": "10.00", "details": [
+                {"metodo_pago": "Glovo", "importe": 455.0999999999999},
+                {"metodo_pago": "card", "importe": 501.1899999999999},
+            ]},
+        ],
+    }]
+    regs = c10.normalizar_respuesta_dia("2026-12-27", payload_demo)
+    assert len(regs) == 2
+    r1, r2 = regs[0], regs[1]
+    assert r1["Uber_Eats"] == 273.25 and r1["Just_Eat"] == 196.50 and r1["Efectivo"] == 176.25
+    assert r1["Total_Con_IVA"] == 2299.63 and r1["Tramos_IVA"] == {"10.00": 2284.63, "0.00": 15.0}
+    assert r1["Total_Sin_IVA"] == 2091.94, r1
+    assert r2["Just_Eat"] == 0.0 and r2["Glovo"] == 455.10 and r2["Tarjeta"] == 501.19
+
+    # 2. Detector de sesiones Z duplicadas (caso real 24/12 == 25/12)
+    z_payload = [{
+        "store_code": "2",
+        "store_name": "Blitz Ronda Sur",
+        "taxes": [{"tax_name": "IVA al 10.00", "tax_value": "10.00", "details": [{"metodo_pago": "Glovo", "importe": 568.25}]}],
+    }]
+    r24 = c10.normalizar_respuesta_dia("2026-12-24", z_payload)
+    r25 = c10.normalizar_respuesta_dia("2026-12-25", z_payload)
+    alertas_z = c10.detectar_duplicados_sesion_z(r24 + r25)
+    assert len(alertas_z) == 1 and alertas_z[0]["fechas"] == ["2026-12-24", "2026-12-25"], alertas_z
+
+    # 3. Sin token configurado falla limpio y jamás filtra secretos en errores
+    res_no_tok = c10._get_json_camarero10(params={"date": "2026-12-27"}, cfg={"configured": False, "base_url": "", "token": ""})
+    assert res_no_tok["ok"] is False and res_no_tok["status_code"] == 0
+    assert "***" in c10._sanear_error_texto("err SECRET123 msg", "SECRET123") and "SECRET123" not in c10._sanear_error_texto("err SECRET123 msg", "SECRET123")
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -2185,6 +2243,7 @@ def main():
         ("21 Blindaje 95 artículos, Pedidos, Comparador y precios", lambda: test_21_blindaje_todos_articulos_pedidos_y_comparador(src, ns)),
         ("22 Makro multiformato (FRASCO/BOLSA) y 0/N a 0.00 EUR", lambda: test_22_makro_multiformato_no_entregados_424_45(src, ns)),
         ("23 Maestro Proveedores dinámico (CIF, Alta, Azul vs Albarán)", lambda: test_23_modulo_proveedores_dinamico(src, ns)),
+        ("24 Conector Camarero 10 Fase 0 (solo lectura y cierre Z)", lambda: test_24_modulo_camarero10_fase0()),
     ]
     fallos = []
     for nombre, fn in pruebas:
