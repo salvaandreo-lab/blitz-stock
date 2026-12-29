@@ -955,8 +955,11 @@ def test_16_modulo_facturas_y_cruce(src):
     assert res_mak_visor["archivos_albaranes"][0]["archivo"] == "Escaneado_ 20261210-1207.jpg"
     raw_alb_vis, orig_alb_vis = mf.recuperar_archivo_albaran("Escaneado_ 20261210-1207.jpg", centro="Blitz Juan de Borbón")
     assert raw_alb_vis and len(raw_alb_vis) > 10000 and orig_alb_vis, "No recuperó la imagen del albarán 9-265686909"
-    # Blindaje MD5 en visor de albaranes: evita colisiones Escaneado_YYYYMMDD-HHMM.jpg (caso Andrés Mármol SF 236 vs JASA 9f4fc4a)
+    # Blindaje MD5 en visor de albaranes: evita colisiones Escaneado_YYYYMMDD-HHMM.jpg (Andrés Mármol SF 236 vs JASA 9f4fc4a y 23/12)
     assert mf._obtener_md5_esperado_albaran("Escaneado_20261111-1120.jpg", num_albaran="SF 236", proveedor="Andrés Mármol") == "2bc433a82ec01cc411abca233727ffc7"
+    assert mf._obtener_md5_esperado_albaran("Escaneado_ 20261223-1000.jpg", num_albaran="1 008187", proveedor="La Vaca Rosa") == "55c09151eafc7322c426dd5173c61889"
+    assert mf._obtener_md5_esperado_albaran("Escaneado_ 20261223-0934.jpg", num_albaran="ALV261228230", proveedor="Joaquín Ayora") == "e5f93084e604722427bb13b6e3745cb2"
+    assert mf._obtener_md5_esperado_albaran("Escaneado_ 20261223-0935.jpg", num_albaran="MA-45533", proveedor="Morales") == "c686758552f4996bcd8968f3cc2f8d1c"
     import hashlib as _hl_t16
     import base64 as _b64_t16
     import unittest.mock as _mk_t16
