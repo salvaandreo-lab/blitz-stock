@@ -2228,6 +2228,8 @@ def render_modulo_facturas():
     )
     _purgar_cola_ya_validada(eliminar_nube=True)
     nuevas_totales = list(dict.fromkeys((res_sync_ef.get("descargados") or []) + (res_sync_imap.get("descargados") or [])))
+    if nuevas_totales:
+        st.session_state["facturas_uploader_nonce"] = int(st.session_state.get("facturas_uploader_nonce", 0) or 0) + 1
 
     if cfg_imap["configured"]:
         st.info(
@@ -2297,8 +2299,18 @@ def render_modulo_facturas():
             c_b1, c_b2 = st.columns(2)
             with c_b1:
                 if st.button("🔄 Buzón", key="btn_refrescar_buzon_facturas", use_container_width=True, help="Comprobar ahora si llegaron facturas nuevas al correo o a GitHub"):
+                    try:
+                        from sync_repo import descargar_csvs_maestros
+                        descargar_csvs_maestros(
+                            ["Registro_Albaranes_Compras.csv", "Registro_Facturas_Validadas.csv", "auditoria_completa_albaranes.json"],
+                            force=True,
+                        )
+                    except Exception:
+                        pass
+                    st.session_state.pop("_visor_albaranes_cache", None)
                     sincronizar_entrada_facturas_desde_github(force=True)
                     sincronizar_entrada_facturas_imap(force=True, dias=45, ignorar_vistos=True, remitente_override=st.session_state.get("imap_from_override"))
+                    st.session_state["facturas_uploader_nonce"] = nonce_up + 1
                     st.rerun()
             with c_b2:
                 conf_desc = False
