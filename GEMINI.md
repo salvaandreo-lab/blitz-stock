@@ -116,6 +116,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - Cada línea de `traspaso_items` debe guardar su propio `origen` y `destino` en el momento de pulsar `➕ Añadir Fila` para que nunca se engloben traspasos en direcciones opuestas (`Ronda Sur → Juan de Borbón` y `Juan de Borbón → Ronda Sur` dentro del mismo lote) bajo el selector actual.
    - `ejecutar_traspaso()` debe ajustar `Stock_Actual.csv`, agrupar `Registro_Albaranes_Compras.csv` por `(origen, destino, proveedor)` con `Id_Albaran` únicos (`-1-SAL`/`-1-ENT`, `-2-SAL`/`-2-ENT` si hay varias rutas, manteniendo las 9 columnas alineadas), registrar cada ruta en `Registro_Traspasos.csv`, renderizar el balance neto real con HTML escapado (`<strong>`, nunca `**` literales dentro de HTML) y sincronizar los 3 CSVs en **un único commit atómico** con `sync_files_batch()`. Validado por `test_14`.
 
+27. **Verificación MD5 en Visor de Albaranes e Integridad de `hash_md5` (`modulo_facturas.py`, `panel.py`):**
+   - `recuperar_archivo_albaran()` debe consultar `_obtener_md5_esperado_albaran()` en `auditoria_completa_albaranes.json` (solo archivos individuales) y verificar el MD5 tanto en disco local como en el historial de commits GitHub (`per_page=15`, clave de caché `(nom, md5_obj)`), impidiendo mostrar el archivo de otro proveedor cuando un nombre (`Escaneado_YYYYMMDD-HHMM.jpg`) se reutilizó en GitHub (caso `Andrés Mármol SF 236` commit `2ab89fe` vs `JASA` commit `9f4fc4a`). Si `hash_md5` es conocido y ningún archivo/commit coincide, debe devolver `(None, "MD5_MISMATCH:...")` y avisar en UI sin mostrar jamás la imagen equivocada.
+   - En `panel.py`, `registrar_en_auditoria_albaran()` debe recibir `ruta_origen=ruta_destino` (no `ruta_origen`, ya movido por `shutil.move`) para evitar que `hash_md5` quede vacío en `auditoria_completa_albaranes.json`. Validado por `test_16`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:

@@ -955,6 +955,35 @@ def test_16_modulo_facturas_y_cruce(src):
     assert res_mak_visor["archivos_albaranes"][0]["archivo"] == "Escaneado_ 20261210-1207.jpg"
     raw_alb_vis, orig_alb_vis = mf.recuperar_archivo_albaran("Escaneado_ 20261210-1207.jpg", centro="Blitz Juan de Borbón")
     assert raw_alb_vis and len(raw_alb_vis) > 10000 and orig_alb_vis, "No recuperó la imagen del albarán 9-265686909"
+    # Blindaje MD5 en visor de albaranes: evita colisiones Escaneado_YYYYMMDD-HHMM.jpg (caso Andrés Mármol SF 236 vs JASA 9f4fc4a)
+    assert mf._obtener_md5_esperado_albaran("Escaneado_20261111-1120.jpg", num_albaran="SF 236", proveedor="Andrés Mármol") == "2bc433a82ec01cc411abca233727ffc7"
+    import hashlib as _hl_t16
+    import base64 as _b64_t16
+    import unittest.mock as _mk_t16
+    _b_jasa_fake = b"JASA_WRONG_DOC_BYTES"
+    _b_marmol_ok = b"MARMOL_REAL_SF236_BYTES"
+    _md5_marmol_ok = _hl_t16.md5(_b_marmol_ok).hexdigest()
+    def _fake_gh_get(url, headers=None, timeout=10):
+        _r = _mk_t16.MagicMock()
+        _r.status_code = 200
+        if "/commits?" in url and "Escaneado_20261111-1120.jpg" in url and "Entrada_Ronda_Sur" in url:
+            _r.json.return_value = [{"sha": "9f4fc4a000"}, {"sha": "2ab89fe000"}]
+        elif "ref=9f4fc4a000" in url:
+            _r.json.return_value = {"content": _b64_t16.b64encode(_b_jasa_fake).decode()}
+        elif "ref=2ab89fe000" in url:
+            _r.json.return_value = {"content": _b64_t16.b64encode(_b_marmol_ok).decode()}
+        else:
+            _r.status_code = 404
+            _r.json.return_value = []
+        return _r
+    with _mk_t16.patch("modulo_facturas.os.path.isfile", side_effect=lambda p: False if ("Albaranes_" in p or "Entrada_" in p) else os.path.exists(p)), \
+         _mk_t16.patch("requests.get", side_effect=_fake_gh_get):
+        _rb_ok, _or_ok = mf.recuperar_archivo_albaran("Escaneado_20261111-1120.jpg", centro="Blitz Ronda Sur", expected_md5=_md5_marmol_ok)
+        assert _rb_ok == _b_marmol_ok and "2ab89fe" in _or_ok and "MD5 verificado" in _or_ok, (_rb_ok, _or_ok)
+        _rb_no, _or_no = mf.recuperar_archivo_albaran("Escaneado_20261111-1120.jpg", centro="Blitz Ronda Sur", expected_md5="f" * 32)
+        assert _rb_no is None and _or_no.startswith("MD5_MISMATCH:"), (_rb_no, _or_no)
+    with open(os.path.join(BASE_DIR, "panel.py"), "r", encoding="utf-8") as _f_pan_md5:
+        assert "ruta_origen=ruta_destino" in _f_pan_md5.read(), "panel.py debe pasar ruta_destino a registrar_en_auditoria_albaran para no dejar hash_md5 vacío"
     res_azul_tel = mf.cruzar_factura_contra_albaranes({
         "proveedor": "Telefónica",
         "numero_factura": "TA7PB0187773",

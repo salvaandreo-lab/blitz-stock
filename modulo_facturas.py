@@ -11,6 +11,7 @@ import io
 import html
 import time
 import json
+import hashlib
 import ssl
 import imaplib
 import zipfile
@@ -1000,16 +1001,62 @@ def _carpetas_candidatas_albaran(centro=""):
     return list(dict.fromkeys(prefer + todas))
 
 
-def recuperar_archivo_albaran(nombre_archivo, centro=""):
+def _obtener_md5_esperado_albaran(nombre_archivo, num_albaran="", proveedor=""):
+    """Busca el hash_md5 registrado en auditoria_completa_albaranes.json para un archivo individual."""
+    nom = str(nombre_archivo or "").strip()
+    if not nom or not os.path.isfile(ARCHIVO_AUDITORIA_ALBARANES):
+        return ""
+    nom_low = nom.lower()
+    num_low = str(num_albaran or "").strip().lower()
+    try:
+        with open(ARCHIVO_AUDITORIA_ALBARANES, "r", encoding="utf-8") as f_a:
+            data = json.load(f_a)
+        if not isinstance(data, list):
+            return ""
+        candidatos = []
+        for it in data:
+            if not isinstance(it, dict):
+                continue
+            arch_it = str(it.get("archivo") or "").strip()
+            h_it = str(it.get("hash_md5") or "").strip().lower()
+            if not arch_it or not h_it or "+" in arch_it:
+                continue
+            if arch_it.lower() == nom_low:
+                candidatos.append(it)
+        if not candidatos:
+            return ""
+        if len(candidatos) == 1:
+            return str(candidatos[0].get("hash_md5") or "").strip().lower()
+        for it in candidatos:
+            ok_prov = (not proveedor) or proveedores_equivalentes(proveedor, it.get("proveedor", ""))
+            ok_num = (not num_low) or numeros_equivalentes(num_low, str(it.get("numero_albaran") or ""))
+            if ok_prov and ok_num:
+                return str(it.get("hash_md5") or "").strip().lower()
+        for it in candidatos:
+            if proveedor and proveedores_equivalentes(proveedor, it.get("proveedor", "")):
+                return str(it.get("hash_md5") or "").strip().lower()
+        return str(candidatos[0].get("hash_md5") or "").strip().lower()
+    except Exception:
+        return ""
+
+
+def recuperar_archivo_albaran(nombre_archivo, centro="", expected_md5="", num_albaran="", proveedor=""):
     """
     Recupera los bytes de un albarán archivado (imagen o PDF):
     1) Busca en disco local (Albaranes_Procesados / Entrada_* / Albaranes_Descartados).
-    2) Si no está en disco (ej. Streamlit Cloud), rescata el blob original desde el historial de GitHub.
-    Devuelve (bytes, origen_texto) o (None, "").
+    2) Si no está en disco (ej. Streamlit Cloud) o su MD5 no coincide, rescata el blob exacto desde el historial de GitHub.
+    Si se conoce hash_md5 en auditoria_completa_albaranes.json, NUNCA devuelve un archivo con huella distinta
+    (evita colisiones de nombres Escaneado_YYYYMMDD-HHMM.jpg entre proveedores diferentes).
+    Devuelve (bytes, origen_texto) o (None, motivo_texto).
     """
     nom = str(nombre_archivo or "").strip()
     if not nom:
         return None, ""
+
+    md5_obj = str(expected_md5 or "").strip().lower() or _obtener_md5_esperado_albaran(
+        nom, num_albaran=num_albaran, proveedor=proveedor
+    )
+    cache_key = (nom, md5_obj)
 
     cache_ss = {}
     try:
@@ -1017,8 +1064,8 @@ def recuperar_archivo_albaran(nombre_archivo, centro=""):
             cache_ss = st.session_state.setdefault("_visor_albaranes_cache", {})
     except Exception:
         cache_ss = {}
-    if nom in cache_ss:
-        return cache_ss[nom]
+    if cache_key in cache_ss:
+        return cache_ss[cache_key]
 
     carpetas_loc = [
         "Albaranes_Procesados",
@@ -1029,13 +1076,22 @@ def recuperar_archivo_albaran(nombre_archivo, centro=""):
         "Albaranes_Pendientes",
         "Albaranes_Descartados",
     ]
+    md5_mismatch_detectado = False
     for fld in carpetas_loc:
         p_loc = os.path.join(BASE_DIR, fld, nom)
         if os.path.isfile(p_loc):
             try:
                 with open(p_loc, "rb") as f_b:
-                    res_loc = (f_b.read(), f"Archivo local ({fld})")
-                cache_ss[nom] = res_loc
+                    raw_loc = f_b.read()
+                if md5_obj:
+                    h_loc = hashlib.md5(raw_loc).hexdigest().lower()
+                    if h_loc != md5_obj:
+                        md5_mismatch_detectado = True
+                        continue
+                    res_loc = (raw_loc, f"Archivo local ({fld} · MD5 verificado)")
+                else:
+                    res_loc = (raw_loc, f"Archivo local ({fld})")
+                cache_ss[cache_key] = res_loc
                 return res_loc
             except Exception:
                 pass
@@ -1046,17 +1102,19 @@ def recuperar_archivo_albaran(nombre_archivo, centro=""):
         import requests
         from sync_repo import REPO, headers
     except Exception:
-        return None, ""
+        res_err = (None, f"MD5_MISMATCH:{md5_obj}" if md5_mismatch_detectado else "")
+        return res_err
 
     if not headers or not headers.get("Authorization"):
-        return None, ""
+        res_err = (None, f"MD5_MISMATCH:{md5_obj}" if md5_mismatch_detectado else "")
+        return res_err
 
     for fld in _carpetas_candidatas_albaran(centro):
         path_gh = f"{fld}/{nom}"
         q_path = urllib.parse.quote(path_gh)
         try:
             r_c = requests.get(
-                f"https://api.github.com/repos/{REPO}/commits?path={q_path}&per_page=5",
+                f"https://api.github.com/repos/{REPO}/commits?path={q_path}&per_page=15",
                 headers=headers,
                 timeout=10,
             )
@@ -1085,14 +1143,22 @@ def recuperar_archivo_albaran(nombre_archivo, centro=""):
                     if r_dl.status_code == 200:
                         raw_bytes = r_dl.content
                 if raw_bytes:
-                    res_gh = (raw_bytes, f"Historial GitHub ({fld} · {sha[:7]})")
-                    cache_ss[nom] = res_gh
+                    if md5_obj:
+                        h_gh = hashlib.md5(raw_bytes).hexdigest().lower()
+                        if h_gh != md5_obj:
+                            md5_mismatch_detectado = True
+                            continue
+                        res_gh = (raw_bytes, f"Historial GitHub ({fld} · {sha[:7]} · MD5 verificado)")
+                    else:
+                        res_gh = (raw_bytes, f"Historial GitHub ({fld} · {sha[:7]})")
+                    cache_ss[cache_key] = res_gh
                     return res_gh
         except Exception:
             continue
 
-    cache_ss[nom] = (None, "")
-    return None, ""
+    res_fail = (None, f"MD5_MISMATCH:{md5_obj}" if md5_mismatch_detectado else "")
+    cache_ss[cache_key] = res_fail
+    return res_fail
 
 
 def _render_visor_albaranes_cruce(res_cruce, compras=None):
@@ -1125,9 +1191,17 @@ def _render_visor_albaranes_cruce(res_cruce, compras=None):
         pag_txt = f" · Pág {it['pagina']}/{it['total_paginas']}" if it.get("total_paginas", 1) > 1 else ""
         etiq = f"Alb. {it.get('num_albaran') or it.get('id_albaran')} ({it.get('centro') or '-'}){pag_txt} — `{nom_f}`"
         with st.spinner(f"Cargando imagen de {nom_f}..."):
-            raw_b, origen = recuperar_archivo_albaran(nom_f, centro=it.get("centro", ""))
+            raw_b, origen = recuperar_archivo_albaran(
+                nom_f,
+                centro=it.get("centro", ""),
+                num_albaran=it.get("num_albaran", ""),
+                proveedor=res_cruce.get("proveedor", ""),
+            )
         if not raw_b:
-            st.warning(f"⚠️ No se pudo localizar la imagen `{nom_f}` ni en disco ni en el historial de GitHub.")
+            if str(origen or "").startswith("MD5_MISMATCH:"):
+                st.error(f"🛡️ Se encontró un archivo llamado `{nom_f}`, pero su huella MD5 no coincide con el albarán registrado (`{it.get('num_albaran') or it.get('id_albaran')}`). Se ha ocultado para evitar mostrar un documento de otro proveedor.")
+            else:
+                st.warning(f"⚠️ No se pudo localizar la imagen `{nom_f}` ni en disco ni en el historial de GitHub.")
             continue
         st.caption(f"📄 {etiq} · Origen: {origen}")
         if nom_f.lower().endswith(".pdf"):

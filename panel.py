@@ -3724,7 +3724,7 @@ if seccion_activa == "📡 Radar de Albaranes":
                     # Registrar también en auditoria_completa_albaranes.json (blindaje anti-duplicados entre centros y tras purga de imágenes)
                     try:
                         registrar_en_auditoria_albaran(
-                            ruta_origen=ruta_origen,
+                            ruta_origen=ruta_destino,
                             proveedor=st.session_state.proveedor_ia,
                             num_albaran=num_alb,
                             centro=st.session_state.centro_destino,
