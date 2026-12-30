@@ -2241,6 +2241,26 @@ def test_24_modulo_camarero10_fase0():
     assert "***" in c10._sanear_error_texto("err SECRET123 msg", "SECRET123") and "SECRET123" not in c10._sanear_error_texto("err SECRET123 msg", "SECRET123")
 
 
+def test_25_morales_cargo_por_gestion(src, ns):
+    """Morales MA-46189: CARGO POR GESTION DISTRIBUCION Y LOGISTICA (110191000, 4.13 EUR, IVA 21%) nunca se confunde con Bacon y se auto-excluye."""
+    assert "REGLA ESPECIAL MORALES" in src and "110191000" in src and "CARGO POR GESTION DISTRIBUCION Y LOGISTICA" in src
+    assert "PROHIBIDO aplicar esta regla a líneas que NO contengan 'AHUMADO'/'LONCHAS'" in src
+    fn_proc = ns["procesar_articulos_albaran_ia"]
+    out = fn_proc([
+        {"nombre": "QUESO SAN MILLAN NATURAL UNTABLE BOTE 3KG ARIAS", "cantidad": 1.0, "unidad": "BTE", "precio_final": 17.40, "tachado": False, "motivo_tachado": ""},
+        {"nombre": "CARGO POR GESTION DISTRIBUCION Y LOGISTICA", "cantidad": 1.0, "unidad": "UND", "precio_final": 4.13, "tachado": False, "motivo_tachado": ""},
+    ], "Morales")
+    assert len(out) == 2
+    q_it = next(x for x in out if "QUESO" in x["nombre"])
+    c_it = next(x for x in out if "CARGO" in x["nombre"])
+    assert not q_it.get("ignorado", False) and q_it["precio_final"] == 17.40
+    assert c_it.get("tachado") is True and c_it.get("ignorado") is True and not c_it.get("no_facturado_origen", False), c_it
+    assert "comprobar" in c_it.get("motivo_tachado", "").lower() or "gestión" in c_it.get("motivo_tachado", "").lower(), c_it
+    # Verificar que si aparece Bacon real a 4.50 € (IVA 10%), NO se marca como cargo de gestión
+    out_b = fn_proc([{"nombre": "BACON AHUMADO LONCHAS", "cantidad": 18.0, "unidad": "KG", "precio_final": 4.50, "tachado": False}], "Morales")
+    assert len(out_b) == 1 and not out_b[0].get("ignorado", False), out_b
+
+
 def main():
     src, tree, ns = _cargar_funciones_panel()
     pruebas = [
@@ -2268,6 +2288,7 @@ def main():
         ("22 Makro multiformato (FRASCO/BOLSA) y 0/N a 0.00 EUR", lambda: test_22_makro_multiformato_no_entregados_424_45(src, ns)),
         ("23 Maestro Proveedores dinámico (CIF, Alta, Azul vs Albarán)", lambda: test_23_modulo_proveedores_dinamico(src, ns)),
         ("24 Conector Camarero 10 Fase 0 (solo lectura y cierre Z)", lambda: test_24_modulo_camarero10_fase0()),
+        ("25 Morales Cargo por Gestión (no confundir con Bacon)", lambda: test_25_morales_cargo_por_gestion(src, ns)),
     ]
     fallos = []
     for nombre, fn in pruebas:

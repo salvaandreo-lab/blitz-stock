@@ -129,6 +129,10 @@ Este archivo protege las soluciones ya validadas en producción en `Blitz_Stock`
    - `normalizar_respuesta_dia()` redondea importes con `Decimal` (`2` decimales), recorre **todos** los tramos de IVA devueltos (no asume solo `10 %`), mapea `store_code` (`"1"` → `"Blitz Juan de Borbón"`, `"2"` → `"Blitz Ronda Sur"`), `"Uber Eat"` → `Uber_Eats` y canales omitidos a `0.00`, y calcula `firma_z` para bloquear sesiones Z duplicadas (caso real `2026-12-24` == `2026-12-25`).
    - En Fase 1 conservadora, la vista previa `render_vista_previa_camarero10()` vive dentro de `⚡ Ventas y Cierre (Camarero10)` (junto al cierre manual de stock intacto), **no guarda nada automáticamente**, **no modifica `Registro_Ventas_Semanales.csv` ni `Stock_Actual.csv`**, y `guardar_ventas_diarias_manual()` bloquea tanto sesiones Z repetidas dentro del lote como coincidencias exactas en otras fechas del CSV, además de no sobrescribir `(Fecha, Centro)` existentes sin permiso explícito. Puntos de restauración: `2a7f261` (pre-Fase 0), `64c664c` (Fase 0) y `Copia_de_Seguridad/Copia_Blitz_Stock_PRE_CAMARERO10_2026-12-29.zip`. Validado por `test_24`.
 
+30. **Morales — `CARGO POR GESTION DISTRIBUCION Y LOGISTICA` (`110191000`, `4.13 €`, `IVA 21%`) en `panel.py`:**
+   - La Regla 9 (`BACON AHUMADO LONCHAS` vs salmón) queda estrictamente limitada a líneas que contengan `AHUMADO`/`LONCHAS` (`IVA 10%`, `056826100`), jamás a líneas tachadas, código `110191000`, `4.13 €` o `IVA 21%`.
+   - Mantener la Regla 19 de `prompt_estricto` y la auto-exclusión determinista en `procesar_articulos_albaran_ia()` (`tachado=True`, `ignorado=True`, sin `no_facturado_origen` para que `_base_esperada` descuente los `4.13 €` sin disparar falso descuadre y quede anotado para revisar que no venga cobrado en la factura mensual de Morales). Validado por `test_25`.
+
 ## 2. Verificación Obligatoria Antes de Terminar
 
 Siempre que edites cualquier archivo `.py` o `.csv` del proyecto:
