@@ -3888,5 +3888,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "c188a8e79b319c1a745e91e7dc9481b4"
+  },
+  {
+    "proveedor": "La Vaca Rosa",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "30/12/2026",
+    "numero_albaran": "006618",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 897.08,
+    "archivo": "Escaneado_ 20261230-1231-02.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "53102f9798d3ea0a46331bfb4a5f3a2f"
   }
 ]
