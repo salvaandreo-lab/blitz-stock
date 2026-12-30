@@ -1528,7 +1528,7 @@ elif os.path.isfile(_ruta_ico_raw):
 else:
     _icono_page = "🍔"
 
-st.set_page_config(page_title="Blitz Stock", page_icon=_icono_page, layout="wide")
+st.set_page_config(page_title="BlitzCore", page_icon=_icono_page, layout="wide")
 
 # Ocultar unicamente menu de desarrollo y pie de pagina
 st.markdown("""
@@ -1635,7 +1635,7 @@ def enviar_notificacion_telegram(proveedor, centro, articulos):
         resumen_items += f"\n<i>... y {len(lineas_art) - 6} productos más</i>"
         
     mensaje = (
-        f"🍔 <b>BLITZ STOCK · ALBARÁN ARCHIVADO</b>\n\n"
+        f"🍔 <b>BLITZCORE · ALBARÁN ARCHIVADO</b>\n\n"
         f"📍 <b>Centro:</b> {html.escape(str(centro))}\n"
         f"🏢 <b>Proveedor:</b> {html.escape(str(proveedor))}\n"
         f"💰 <b>Total estimado:</b> {total_dinero:.2f} €\n\n"
@@ -1926,13 +1926,13 @@ with st.sidebar:
     if st.session_state.tema_activo == "🏢 Oficina (GrubCenter)":
         st.markdown("""
         <div style="display:flex; align-items:center; gap:8px; margin: 0 0 16px 2px; padding-top: 2px;">
-            <span style="font-size:2.05rem; font-weight:800; color:#0066ff; letter-spacing:-0.5px; font-family:'Inter', sans-serif;">blitz<span style="color:#111827;">stock</span></span>
+            <span style="font-size:2.05rem; font-weight:800; color:#0066ff; letter-spacing:-0.5px; font-family:'Inter', sans-serif;">blitz<span style="color:#111827;">core</span></span>
         </div>
         """, unsafe_allow_html=True)
     else:
         st.markdown("""
         <div style="display:flex; align-items:center; gap:8px; margin: 0 0 14px 2px; padding-top: 2px;">
-            <span style="font-size:2.05rem; font-weight:900; color:#ff0055; letter-spacing:0.5px; text-shadow:0 0 12px rgba(255,0,85,0.6);">BLITZ<span style="color:#ffffff;">STOCK</span></span>
+            <span style="font-size:2.05rem; font-weight:900; color:#ff0055; letter-spacing:0.5px; text-shadow:0 0 12px rgba(255,0,85,0.6);">BLITZ<span style="color:#ffffff;">CORE</span></span>
         </div>
         """, unsafe_allow_html=True)
         if os.path.isfile(ruta_logo_side):
@@ -2390,7 +2390,7 @@ with col_head_logo:
     if os.path.isfile(ruta_logo_ico):
         st.image(ruta_logo_ico, width=72)
 with col_head_txt:
-    st.markdown('<h1 class="blitz-title">BLITZ STOCK</h1>', unsafe_allow_html=True)
+    st.markdown('<h1 class="blitz-title">BLITZCORE</h1>', unsafe_allow_html=True)
     st.markdown('<p class="blitz-subtitle">CENTRO DE MANDO &bull; CONTROL DE INVENTARIO Y ESCANDALLOS</p>', unsafe_allow_html=True)
 
 if "ia_procesada" not in st.session_state:

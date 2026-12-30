@@ -122,14 +122,14 @@ def procesar_nuevo_albaran(ruta_completa, notificar=True):
                 f"🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n"
                 f"📍 <b>Centro:</b> {html.escape(str(centro))}\n"
                 f"📄 <b>Archivo:</b> <code>{html.escape(str(nom_archivo))}</code>\n\n"
-                f"👀 <i>Albarán subido desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>"
+                f"👀 <i>Albarán subido desde el centro. Ya disponible en BlitzCore para revisar y archivar.</i>"
             )
             enviar_telegram(mensaje)
             
             # 2. Notificación local en Windows (no bloqueante)
             try:
                 import threading
-                threading.Thread(target=lambda: toast("🍔 Blitz Stock", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
+                threading.Thread(target=lambda: toast("🍔 BlitzCore", f"Nuevo albarán en {centro}: {nom_archivo}", icon="🍔", duration="short"), daemon=True).start()
             except Exception:
                 pass
         else:
@@ -354,7 +354,7 @@ def limpiar_albaranes_antiguos(dias=75, carpetas=None):
 def vigilar_carpetas():
     import threading
     print("==================================================")
-    print("   VIGILANTE BLITZ STOCK ACTIVO (AVISOS TELEGRAM)")
+    print("   VIGILANTE BLITZCORE ACTIVO (AVISOS TELEGRAM)")
     print("==================================================")
     _log_vigilante(f"Vigilante iniciado (PID={os.getpid()})")
     archivos_conocidos = set()

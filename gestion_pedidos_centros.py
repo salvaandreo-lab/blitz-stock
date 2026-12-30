@@ -727,7 +727,7 @@ def render_interfaz_centro(centro_param):
                         f"🛢️ <b>¿Recoger aceite usado?:</b> <b>{_html.escape(str(respuesta_aceite).upper())}</b>\n\n"
                         f"📋 <b>Artículos agrupados por Proveedor ({len(items_pedidos)}):</b>{items_txt}"
                         f"{notas_txt}\n\n"
-                        f"✅ <i>Actualizado en tu panel de Blitz Stock.</i>"
+                        f"✅ <i>Actualizado en tu panel de BlitzCore.</i>"
                     )
                     enviar_telegram(msg_tel)
 

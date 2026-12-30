@@ -292,7 +292,7 @@ function enviarTelegram(centro, nombreArchivo, CONFIG) {
     `🔔 <b>¡TIENES UN ALBARÁN PENDIENTE!</b>\n\n` +
     `📍 <b>Centro:</b> ${escapeHtml(centro)}\n` +
     `📄 <b>Archivo:</b> <code>${escapeHtml(nombreArchivo)}</code>\n\n` +
-    `👀 <i>Albarán subido desde el centro. Ya disponible en Blitz Stock para revisar y archivar.</i>`;
+    `👀 <i>Albarán subido desde el centro. Ya disponible en BlitzCore para revisar y archivar.</i>`;
 
   const payload = {
     chat_id: CONFIG.TELEGRAM_CHAT_ID,
@@ -446,7 +446,7 @@ function enviarTelegramFactura(remitente, asunto, nombreArchivo, CONFIG) {
     `👤 <b>De:</b> ${escapeHtml(remitente)}\n` +
     `✉️ <b>Asunto:</b> ${escapeHtml(asunto)}\n` +
     `📄 <b>Archivo:</b> <code>${escapeHtml(nombreArchivo)}</code>\n\n` +
-    `👀 <i>Ya en Entrada_Facturas. Abre la pestaña 🧾 Facturas en Blitz Stock para cruzarla.</i>`;
+    `👀 <i>Ya en Entrada_Facturas. Abre la pestaña 🧾 Facturas en BlitzCore para cruzarla.</i>`;
 
   const options = {
     method: "post",

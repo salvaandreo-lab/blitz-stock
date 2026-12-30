@@ -84,7 +84,7 @@ def enviar_alerta_telegram_stock(df_bajo_minimo=None, origen="Panel"):
     total_roturas = int(df_bajo_minimo["Es_Rotura"].sum())
     
     mensaje = (
-        f"🚨 <b>ALERTA DE INVENTARIO BLITZ STOCK</b>\n"
+        f"🚨 <b>ALERTA DE INVENTARIO BLITZCORE</b>\n"
         f"━━━━━━━━━━━━━━━━━━━━\n"
         f"⚠️ Se han detectado <b>{total_articulos} artículos</b> bajo stock mínimo.\n"
         f"🔴 <b>Roturas críticas (Stock 0):</b> {total_roturas}\n\n"
@@ -107,7 +107,7 @@ def enviar_alerta_telegram_stock(df_bajo_minimo=None, origen="Panel"):
             mensaje += f"  <i>...y {len(grupo) - 5} artículos más bajo mínimos.</i>\n"
         mensaje += "\n"
         
-    mensaje += f"📱 <i>Consulta el asistente de pedidos en Blitz Stock para generar reposición.</i>"
+    mensaje += f"📱 <i>Consulta el asistente de pedidos en BlitzCore para generar reposición.</i>"
     
     try:
         from sync_repo import enviar_telegram_seguro
@@ -139,7 +139,7 @@ def enviar_alerta_windows_stock(df_bajo_minimo=None):
         def _lanzar_toast():
             try:
                 toast(
-                    "🚨 Blitz Stock - Alerta de Stock Mínimo",
+                    "🚨 BlitzCore - Alerta de Stock Mínimo",
                     cuerpo,
                     icon="🚨",
                     duration="short"

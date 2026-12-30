@@ -32,7 +32,7 @@ if not is_server_ready():
         from win11toast import toast
         def _toast_inicio():
             try:
-                toast("🍔 Blitz Stock", "Iniciando Centro de Mando en segundo plano...", duration="short")
+                toast("🍔 BlitzCore", "Iniciando Centro de Mando en segundo plano...", duration="short")
             except Exception:
                 pass
         threading.Thread(target=_toast_inicio, daemon=True).start()
