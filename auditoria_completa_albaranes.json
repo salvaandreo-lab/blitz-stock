@@ -3860,5 +3860,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "cf2deeb463c9e799ac546824fbcb23c6"
+  },
+  {
+    "proveedor": "Morales",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "29/12/2026",
+    "numero_albaran": "MA-46189",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 17.4,
+    "archivo": "Escaneado_ 20261230-1007 (1).jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "7a0383dcbee080fc30bfc9086d62fc47"
   }
 ]
