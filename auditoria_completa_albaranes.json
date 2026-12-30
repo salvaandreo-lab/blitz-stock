@@ -3874,5 +3874,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "7a0383dcbee080fc30bfc9086d62fc47"
+  },
+  {
+    "proveedor": "Makro",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "30/12/2026",
+    "numero_albaran": "9-278481662",
+    "numero_secundario": "0162026364/9-278481662",
+    "pagina_actual": 1,
+    "total_paginas": 2,
+    "base_imponible_total": 355.15,
+    "archivo": "Escaneado_ 20261230-1134 (1).jpg + Escaneado_ 20261230-1134.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "c188a8e79b319c1a745e91e7dc9481b4"
   }
 ]
