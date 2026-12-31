@@ -3958,5 +3958,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "ca6ec9d4251e1f91bb4222f58150b09e"
+  },
+  {
+    "proveedor": "Ángel Linares",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "30/12/2026",
+    "numero_albaran": "W151/4901",
+    "numero_secundario": "2026/W151/8873",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 46.13,
+    "archivo": "Escaneado_ 20261230-1328.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "d9e1e254c68cdde03d866a1b20ba4494"
   }
 ]
