@@ -3902,5 +3902,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "53102f9798d3ea0a46331bfb4a5f3a2f"
+  },
+  {
+    "proveedor": "Zambú",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "30/12/2026",
+    "numero_albaran": "ALB+26/163373",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 0.0,
+    "archivo": "Escaneado_ 20261230-1940.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "3c9efbd78f2564c6b40384a020f016b3"
   }
 ]
