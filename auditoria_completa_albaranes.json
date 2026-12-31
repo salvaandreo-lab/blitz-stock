@@ -3916,5 +3916,19 @@
     "carpeta": "Albaranes_Procesados",
     "centro_carpeta": "Blitz Juan de Borbón",
     "hash_md5": "3c9efbd78f2564c6b40384a020f016b3"
+  },
+  {
+    "proveedor": "Lucas Caballero",
+    "cliente_centro": "Blitz Juan de Borbón",
+    "fecha": "29/12/2026",
+    "numero_albaran": "12281",
+    "numero_secundario": "",
+    "pagina_actual": 1,
+    "total_paginas": 1,
+    "base_imponible_total": 263.88,
+    "archivo": "Escaneado_ 20261230-1410.jpg",
+    "carpeta": "Albaranes_Procesados",
+    "centro_carpeta": "Blitz Juan de Borbón",
+    "hash_md5": "00d464fcbe0f6251e2f46d92da970a0e"
   }
 ]
