@@ -590,6 +590,10 @@ def render_vista_previa_camarero10():
         "y compáralo con tus cierres del TPV y `Registro_Ventas_Diarias.csv`. "
         "No guarda nada automáticamente ni toca `Registro_Ventas_Semanales.csv` ni el stock."
     )
+    flash_c10 = st.session_state.pop("c10_save_flash", "")
+    if flash_c10:
+        st.success(flash_c10)
+    ui_nonce = int(st.session_state.get("c10_ui_nonce", 0) or 0)
 
     cfg = leer_config_camarero10()
     if not cfg["configured"]:
@@ -631,6 +635,8 @@ def render_vista_previa_camarero10():
                 pass
             res_rango = obtener_rango_ventas_api(f_ini, f_fin, store_code=sc_filtro, max_dias=14, cfg=cfg)
         st.session_state["c10_preview_res"] = res_rango
+        st.session_state["c10_ui_nonce"] = ui_nonce + 1
+        ui_nonce += 1
 
     res_prev = st.session_state.get("c10_preview_res")
     if not res_prev:
@@ -751,23 +757,23 @@ def render_vista_previa_camarero10():
             "Selecciona los días a guardar:",
             options=list(opciones_guardar.keys()),
             default=default_sel,
-            key="c10_sel_guardar",
+            key=f"c10_sel_guardar_{ui_nonce}",
         )
         permitir_sobre = st.checkbox(
             "Permitir sobrescribir días que ya existen en Registro_Ventas_Diarias.csv",
             value=False,
-            key="c10_chk_sobre",
+            key=f"c10_chk_sobre_{ui_nonce}",
         )
         conf_manual = st.checkbox(
             "🔒 Confirmo que he revisado estos importes frente a mi cierre del TPV",
             value=False,
-            key="c10_chk_confirmar",
+            key=f"c10_chk_confirmar_{ui_nonce}",
         )
         if st.button(
             "💾 Guardar selección en Ventas Diarias",
             type="primary",
             disabled=not (sel_keys and conf_manual),
-            key="btn_c10_guardar_manual",
+            key=f"btn_c10_guardar_manual_{ui_nonce}",
         ):
             regs_sel = [opciones_guardar[k][0] for k in sel_keys]
             res_g = guardar_ventas_diarias_manual(
@@ -780,13 +786,18 @@ def render_vista_previa_camarero10():
                 msg_ok = f"✅ Guardado completado: **{res_g['insertadas']}** nueva(s), **{res_g['actualizadas']}** actualizada(s)."
                 if res_g.get("sync_ok"):
                     msg_ok += " Sincronizado con GitHub."
-                st.success(msg_ok)
+                avisos_post = []
                 if res_g.get("bloqueadas_z"):
-                    st.error("🚨 Bloqueadas por cierre Z repetido: " + "; ".join(res_g["bloqueadas_z"]))
+                    avisos_post.append("🚨 Bloqueadas Z: " + "; ".join(res_g["bloqueadas_z"]))
                 if res_g.get("omitidas"):
-                    st.info("ℹ️ Omitidas (ya existían): " + "; ".join(res_g["omitidas"]))
+                    avisos_post.append("ℹ️ Omitidas (ya existían): " + "; ".join(res_g["omitidas"]))
+                st.session_state["c10_save_flash"] = msg_ok + (" · " + " | ".join(avisos_post) if avisos_post else "")
+                st.session_state["c10_ui_nonce"] = ui_nonce + 1
+                st.rerun()
             else:
                 st.error(f"⚠️ {res_g.get('error')}")
                 if res_g.get("bloqueadas_z"):
                     st.error("🚨 Bloqueadas por cierre Z repetido: " + "; ".join(res_g["bloqueadas_z"]))
+                if res_g.get("omitidas"):
+                    st.info("ℹ️ Ya estaban guardadas en el CSV (marca *Permitir sobrescribir* si quieres actualizarlas): " + "; ".join(res_g["omitidas"]))
 
